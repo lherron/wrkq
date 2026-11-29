@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strconv"
 
 	"github.com/lherron/wrkq/internal/nodeauth"
@@ -29,8 +28,7 @@ func (s *daemonServer) handleClientDownload(w http.ResponseWriter, r *http.Reque
 	query := r.URL.Query()
 	goos, arch := query.Get("os"), query.Get("arch")
 	if GitCommit == "" || GitCommit == "unknown" ||
-		!platformSelector.MatchString(goos) || !platformSelector.MatchString(arch) ||
-		goos != runtime.GOOS || arch != runtime.GOARCH {
+		!platformSelector.MatchString(goos) || !platformSelector.MatchString(arch) {
 		unavailable()
 		return
 	}

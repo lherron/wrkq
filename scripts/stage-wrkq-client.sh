@@ -10,6 +10,17 @@ tmp="$(mktemp "$clients/$revision/.wrkq.stage.XXXXXX")"
 trap 'rm -f "$tmp"' EXIT
 cp -p bin/wrkq "$tmp"
 mv -f "$tmp" "$clients/$revision/wrkq-$platform"
+
+# Client-only nodes on other platforms (Delta: linux/amd64) self-update from the
+# same route. They get the remote-only portable build, stamped like bin/wrkq.
+for target in linux/amd64; do
+  [ "$target" = "$(go env GOOS)/$(go env GOARCH)" ] && continue
+  tmp="$(mktemp "$clients/$revision/.wrkq.stage.XXXXXX")"
+  CGO_ENABLED=0 GOOS="${target%/*}" GOARCH="${target#*/}" \
+    go build -ldflags "$(scripts/ldflags.sh)" -o "$tmp" ./cmd/wrkq
+  chmod 755 "$tmp"
+  mv -f "$tmp" "$clients/$revision/wrkq-${target%/*}-${target#*/}"
+done
 touch "$clients/$revision"
 
 # Limit pruning to Git revision directories, sorted by staging time.
