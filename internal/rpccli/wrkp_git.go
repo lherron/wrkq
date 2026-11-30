@@ -175,7 +175,7 @@ func runWrkpGitPush(cmd *cobra.Command, deps wrkpGitDependencies, remote, url st
 			{"remote_sha", ref.RemoteSHA}, {"commits", fmt.Sprint(shape.commits)}, {"forced", fmt.Sprint(shape.forced)},
 		}
 		if len(shape.tasks) > 0 {
-			attributes = append(attributes, wrkpAttribute{"tasks", strings.Join(shape.tasks, " ")})
+			attributes = append(attributes, wrkpAttribute{"tasks", joinWrkpGitTasks(shape.tasks)})
 		}
 		task := ""
 		if shape.tasks != nil {
@@ -417,7 +417,9 @@ func wrkpGitPushShape(ctx context.Context, deps wrkpGitDependencies, repo, remot
 		return wrkpGitPushResult{}, err
 	}
 	if allZeroGitSHA(ref.RemoteSHA) {
-		count, tasks, err := wrkpGitRange(ctx, deps, repo, ref.LocalSHA)
+		// A new branch shares history with the remote; count only what the push
+		// adds, or the range spans the whole repository.
+		count, tasks, err := wrkpGitRange(ctx, deps, repo, ref.LocalSHA, "--not", "--remotes="+remote)
 		if err != nil {
 			return wrkpGitPushResult{}, err
 		}
@@ -460,8 +462,8 @@ func wrkpGitPushShape(ctx context.Context, deps wrkpGitDependencies, repo, remot
 	}, nil
 }
 
-func wrkpGitRange(ctx context.Context, deps wrkpGitDependencies, repo, revision string) (int, []string, error) {
-	rawCount, err := deps.git(ctx, repo, "rev-list", "--count", revision)
+func wrkpGitRange(ctx context.Context, deps wrkpGitDependencies, repo string, revision ...string) (int, []string, error) {
+	rawCount, err := deps.git(ctx, repo, append([]string{"rev-list", "--count"}, revision...)...)
 	if err != nil {
 		return 0, nil, err
 	}
@@ -469,7 +471,7 @@ func wrkpGitRange(ctx context.Context, deps wrkpGitDependencies, repo, revision 
 	if err != nil {
 		return 0, nil, fmt.Errorf("invalid git commit count %q", rawCount)
 	}
-	messages, err := deps.git(ctx, repo, "log", "--format=%B%x00", revision)
+	messages, err := deps.git(ctx, repo, append([]string{"log", "--format=%B%x00"}, revision...)...)
 	if err != nil {
 		return 0, nil, err
 	}
@@ -561,6 +563,23 @@ func postWrkpGitFact(cmd *cobra.Command, tr Transport, principal, project, task,
 		fmt.Fprintf(cmd.OutOrStdout(), "%s (existing)\n", result.UUID)
 	}
 	return nil
+}
+
+// joinWrkpGitTasks keeps whole task ids within wrkp's 1024-byte attribute
+// value limit, so a wide push range still records its fact.
+func joinWrkpGitTasks(tasks []string) string {
+	const limit = 1024
+	var b strings.Builder
+	for _, task := range tasks {
+		if b.Len()+len(task)+1 > limit {
+			break
+		}
+		if b.Len() > 0 {
+			b.WriteByte(' ')
+		}
+		b.WriteString(task)
+	}
+	return b.String()
 }
 
 func truncateWrkpGitSummary(value string, maxRunes int) string {
