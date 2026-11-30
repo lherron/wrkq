@@ -3,8 +3,8 @@
 wrkq keeps one SQLite store and serves it through `wrkqd`. Every client (`wrkq`, `wrkc`, `wrkf`, `wrkp`,
 `@wrkq/client`) reaches it over `rpc://host[:port]` (port 7171 by default) with a bearer token. `wrkqadm` owns
 the store's lifecycle: `init`, `migrate`, `doctor`, `db`, `state`, `attach`. Code: `cmd/wrkqd/main.go`,
-`internal/wrkqd/`, `internal/workrpc/commit_wait.go`, `internal/admincli/` (`initadm.go`, `migrateadm.go`, `doctoradm.go`), `internal/db/`
-(`sequences.go`) and `internal/rpccli/server.go`. Operations: AGENTS.md "Justfile is the lifecycle" and
+`internal/wrkqd/` (`daemon.go`, `handoff.go`, `client_download.go`, `request_log.go`), `internal/workrpc/commit_wait.go`, `internal/admincli/` (`initadm.go`, `migrateadm.go`, `doctoradm.go`), `internal/db/`
+(`sequences.go`) and `internal/rpccli/server.go` + `server_launchd.go`. Operations: AGENTS.md "Justfile is the lifecycle" and
 `docs/wrkq-operations.md`.
 
 ## Sub-features
@@ -23,25 +23,48 @@ the store's lifecycle: `init`, `migrate`, `doctor`, `db`, `state`, `attach`. Cod
   shutdown deadline and exited 1 (`context deadline exceeded`). A `monitor wait` parked across the stop ends rc=3
   with "daemon unreachable ... retrying is safe" on its next read. Driven 2026-11-23, T-14442 on a dedicated scratch
   (6 parked waits, exit 52 ms after TERM, 0 `deadline exceeded` lines; `evidence/t-14442-drain.wrkqd.log`). Send the
-  TERM yourself (`kill $(cat $WV_STATE/pid)`) and copy `wrkqd.log` out before `wv down`, which deletes it.
+  TERM yourself (`kill $(cat $WV_STATE/pid)`) and copy `wrkqd.log` out before `wv down`, which deletes it. Replayed
+  2026-11-30, T-14888: 6 waiters, exit 49 ms.
+- **SIGHUP hands the listener to a new image** (694983d). On HUP the daemon logs `daemon.handoff.begin`, drains
+  exactly as on SIGTERM (parked waits answer `changed:false` with their own token), then logs `daemon.handoff.exec
+  {executable}` and `exec`s its own binary in the **same pid**, passing the listening socket as `WRKQD_LISTEN_FD`. The
+  new image logs `http.listen` with `inherited:"true"`. Every response, 401s included, carries `X-Wrkqd-Instance`,
+  which changes per image, so a pre-HUP `commit.wait` token is foreign afterwards (`changed:true`, new token). A bad
+  inherited fd (`WRKQD_LISTEN_FD=2`) is refused `invalid WRKQD_LISTEN_FD value "2"`, exit 1, before the store opens.
+  Driven 2026-11-30, T-14888 on `t-14888-hup` with `kill -HUP`: same pid, new instance, parked wait answered 24 ms after
+  HUP, 60/60 health reads 200 across it. `wrkq server restart` sends the HUP through `launchctl kill`, watches
+  `X-Wrkqd-Instance` and reports `method: handoff|respawn|reload` (`--reload` forces bootout/bootstrap); that half needs
+  a launchd job (source-only).
+- **No initialize needed over HTTP** (c41b7fd). wrkqd skips the initialize gate: a bare `curl` POST of
+  `wrkq.commit.wait` or `wrkq.task.list` to `/v1/rpc` answers. A local `wrkq --db F rpc --stdio` still refuses a business
+  frame before `rpc.initialize` (`-32602 WRKQ_VALIDATION "rpc.initialize must be called first"`). Driven 2026-11-30,
+  T-14888.
 - **Init.** `wrkqadm --db P init` creates and migrates a store, creates `attachments/` next to it, and seeds the
   principal-owned and plain `inbox` projects.
 - **Serve.** `wrkqd -addr H:P -db P` takes either `-token` or `-node-tokens`/`-node-tokens-file`. With node
   tokens, each bearer credential maps to a `nodeId`, which task claims require (feature 4). It needs a wrkf hook
   catalog (`WRKF_HOOK_CATALOG`) and refuses to start without one. It also refuses a non-loopback listen without
   a token, unless it gets `-unsafe-no-token`.
-- **Routes.** wrkqd serves only `/v1/health` and `/v1/rpc` (9350dcd, T-12856). The old REST paths
-  (`/v1/tasks/*`, `/v1/containers/tree`, `/v1/comments/*`, `/v1/relations/*`) answer 404 `route: unmatched`, with
-  or without a token (driven 2026-11-16, T-13642).
+- **Routes.** wrkqd serves `/v1/health`, `/v1/rpc` and `/v1/client/wrkq` (9350dcd, T-12856; 914bc34). The old REST
+  paths (`/v1/tasks/*`, `/v1/containers/tree`, `/v1/comments/*`, `/v1/relations/*`) answer 404 `route: unmatched`,
+  with or without a token (driven 2026-11-16, T-13642).
+- **Client download** (914bc34, 362146f; frozen in `wrkq.rpc.remote-transport-locator`). `GET /v1/client/wrkq?os=&arch=`
+  with a token serves `$WRKQD_CLIENTS_DIR` (default `~/.local/share/wrkq/clients`)`/<daemon revision>/wrkq-<os>-<arch>`
+  for **any** staged platform: 200 `application/octet-stream` with `X-Wrkq-Revision: <40-hex>`. A selector outside
+  `^[a-z0-9]+$` (`Darwin`), a missing one, or an unstaged platform (`plan9`) is 404 `{"code":"client_unavailable"}`;
+  no token 401, POST 405. `just install` stages darwin/arm64 and linux/amd64 per revision (newest 5 kept). The route's
+  request-log lines carry `node` (the token's node id). Driven 2026-11-30, T-14888: both platforms, bytes equal to the
+  staged file. Feature 10 drives the client side (`wrkq self-update`).
 - **Health.** `wrkq server health --addr H:P` reads `/v1/health` with the caller's token. A node-token daemon
   answers 401 to an unauthenticated health read. With a wrong token, `server health` still exits 0 and prints
   `{"auth":"unauthorized","status":"ok"}` plus a stderr notice that the daemon rejected the caller's token, so
   check `auth`, not the exit code. `wrkq server status` reports this node's launchd job and pid
-  file, plus `binaryStale`.
+  file, plus `binaryStale`. Every response carries `X-Wrkqd-Instance` (above).
 - **Request log.** `wrkqd` writes one JSON line per HTTP request on **stdout**
   (`internal/wrkqd/request_log.go`, a01fa92..e36728f): `{level, component: "http", event: "http.request",
-  data: {method, path, route, listener, client, caller, status, durationMs, remote, op?, suppressed?, code?, message?}, ts}`,
-  plus one `http.listen` line per listener at startup. `client` is the User-Agent's leading `<name>/<version>`
+  data: {method, path, route, listener, client, caller, status, durationMs, remote, op?, suppressed?, code?, message?, node?}, ts}`,
+  plus one `http.listen` line per listener at startup (`inherited:"true"` after a SIGHUP handoff) and, from component
+  `daemon`, `daemon.handoff.begin`/`daemon.handoff.exec`. `node` appears only on `/v1/client/wrkq` lines. `client` is the User-Agent's leading `<name>/<version>`
   (`unknown` without one). Every wrkq binary, and the stdio bridge that `@wrkq/client` spawns, sends
   `wrkq/<version>`, so the caller's `rpc.initialize` `clientInfo` never reaches the log. `caller` (fef364a, T-12517)
   names the seat instead: the `X-Praesidium-Caller` header beats the frame's `caller` member, and a client fills them
@@ -141,7 +164,8 @@ curl -sS -o /dev/null -A "" -H "Authorization: Bearer $(cat "$WRKQD_TOKEN_FILE")
 tail -1 "$L" | jq -c '.data | {client, route, status}'                                          # unknown, unmatched, 404
 ```
 
-Never migrate, restart or bootout the canonical daemon in a verification drive.
+Never migrate, restart (`wrkq server restart` included: it HUPs this node's launchd job) or bootout the canonical
+daemon in a verification drive. `kill -HUP $(cat $WV_STATE/pid)` drives the handoff on a scratch.
 
 ## Gotchas
 
@@ -189,18 +213,21 @@ Never migrate, restart or bootout the canonical daemon in a verification drive.
 
 On a fresh `wv up`, health is ok with the token and 401 without it, a tokenless client gets the token refusal,
 a dead locator gets the "retrying is safe" refusal, `whoami` names the scratch locator, doctor reports every row
-ok, `migrate --status` lists every migration as applied (000075_envelope_unconfirmed last at b3301fd), and `migrate` refuses
+ok, `migrate --status` lists every migration as applied (000076_project_short last at 8c050b5), and `migrate` refuses
 the serving store. `WRKQ_PROFILE=1` prints the breakdown, the snapshot, `state verify` and `patch validate`
 reads succeed on the scratch file, `state verify` refuses a `--no-canonical` export (exit 4), and `patch rebase`
 emits no `remove` ops. The daemon log has an `http.listen` line and one `http.request` line per request
 with `client: wrkq/<installed version>`, a `caller` and an `op`, the refusals as `warn` lines with their code and
 message, and sampled polls with a `suppressed` count. `commit.wait` answers a fresh acquire `changed:true`, a
 current token `changed:false` after the 1 s clamp, and wakes within about 1 s of a write; on SIGTERM parked waits
-answer `changed:false` with their own token and the daemon exits well under 1 s. On the canonical daemon, read only:
+answer `changed:false` with their own token and the daemon exits well under 1 s; on SIGHUP the same pid serves a new
+instance with no refused request; `/v1/client/wrkq` serves the staged client and refuses bad selectors; a bare HTTP
+business call needs no initialize. On the canonical daemon, read only:
 health is ok and `rpc.initialize` names a revision.
 
-Driven 2026-11-23 on wv `t-14442` (T-14442 upkeep) with installed b3301fd: `var/wrkq-artifacts/T-14442/01-store-daemon/drive.txt`,
-`evidence/t-14442/` and `evidence/t-14442-drain.wrkqd.log`, live reads in `live/reads.txt` (canonical serves b3301fd,
-hash `sha256:3f36f085...`). Every feature's drive.txt starts with a replay of T-13642's drives (each entry after a
-`NOTE replay T-13642 ...` line, diffed in `replay/compare.txt`, triaged in `replay/triage.md`), then its drift drives
-after a `NOTE drift T-14442` line.
+Driven 2026-11-30 on wv `t-14888` (T-14888 upkeep) with installed 8c050b5: `var/wrkq-artifacts/T-14888/01-store-daemon/drive.txt`,
+`evidence/t-14888/` and `evidence/t-14888-hup/` (SIGHUP, client route), live reads in `live/reads.txt` (canonical serves
+362146f, hash `sha256:ec61561e...`, 191 methods). Every feature's drive.txt starts with a replay of T-14442's drives (each
+entry after a `NOTE replay T-14442 ...` line; its multi-line drift entries re-run from `replay/prior-drift/`, tagged
+`(prior-drift/<script>)`), diffed in `replay/compare.txt`, triaged in `replay/triage.md`, then its drift drives after a
+`NOTE drift T-14888` line.

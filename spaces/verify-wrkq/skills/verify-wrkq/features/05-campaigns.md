@@ -55,6 +55,11 @@ Run `eval "$(wv env <name>)"`, then create a container in the scratch project to
 
 ## Gotchas
 
+- **Campaign verbs take a project short** (cb84f74): `mkdir /<short>/camp --campaign=draft`, `campaign activate
+  /<short>/camp`, `set <task> --campaign /<short>/camp` and `timeline /<short>/camp` all land on the canonical
+  `<slug>/camp`, though `mkdir --json` echoes the input path. Campaign and portfolio rows may carry `short` (2026-11-30,
+  T-14888 `05-campaigns/drive.txt`).
+
 - Hard deletion refuses surviving external enrollments with `WRKQ_VALIDATION`, naming task IDs and paths
   in the message and `data.members` (the CLI's `--json` shows `error.data.members` since d1e7b9c; driven with an
   enrolled `W-` member 2026-11-16, T-13642). Both empty deletion and recursive purge refuse without mutation.
@@ -95,5 +100,5 @@ path and shows `membership: enrolled`. `find --campaign` returns both the reside
 `container.campaign_close_nudged`, recorded when the last direct member goes terminal. `mkdir --campaign` makes an
 active (or `=draft` a draft) campaign in one write, and a member under a subdirectory is not a member.
 
-Driven 2026-11-23 on wv `t-14442` (T-14442 upkeep) with installed b3301fd: `var/wrkq-artifacts/T-14442/05-campaigns/drive.txt`,
-the T-13642 replay, which covers its T-12762 replay and its W- straggler, enrolled workstream and `data.members` drives. T-10355 (one-char slug, `WRKQ_CONFLICT retryable:true`) still reproduces; no wrkq change in this feature since 4581b4f.
+Driven 2026-11-30 on wv `t-14888` (T-14888 upkeep) with installed 8c050b5: `var/wrkq-artifacts/T-14888/05-campaigns/drive.txt`,
+the T-14442 replay (W- straggler, enrolled workstream and `data.members` drives), then the campaign-through-a-short drive. T-10355 (one-char slug, `WRKQ_CONFLICT retryable:true`) still reproduces; the terminal-state refactor 7a2025a changed nothing observable.

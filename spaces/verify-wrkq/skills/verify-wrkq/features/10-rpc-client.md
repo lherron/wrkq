@@ -1,7 +1,8 @@
 # 10. RPC and @wrkq/client
 
 wrkq and wrkf share one JSON-RPC protocol (`protocolVersion` `2026-06-30`, pinned by `protocolSchemaHash`;
-`sha256:3f36f0853abde76a...` since c0e607e added `failureDetail`/`dischargedBy` to `WrkqEnvelope` (T-13013); it was
+`sha256:ec61561e0e7994d0...` since cb84f74 added `wrkq.project.setShort` and `short` (T-14699); `sha256:3f36f085...`
+from c0e607e (`failureDetail`/`dischargedBy` on `WrkqEnvelope`, T-13013); it was
 `sha256:7ef5b72a...` since `wrkq.commit.wait` and the `ext` methods (6c0582b..b3339db), `sha256:c79874ef...` from
 5fbf10c and `sha256:3d3ffa73...` from 95b3340).
 `wrkq rpc --stdio` and `wrkf rpc --stdio` serve it over stdin and stdout, either against a local store
@@ -20,7 +21,7 @@ stdio server and exposes `client.wrkq.*` and `client.wrkf.*`. Every CLI also rid
   more. An unknown method fails with JSON-RPC `-32601 method not found`. Domain errors carry
   `error.data.code` (`WRKQ_VALIDATION`, `WRKQ_CONFLICT`, ...) and `retryable`. An unknown param key is refused
   `-32602 invalid params: unknown field "tsak" for wrkq.task.show`, with `data.field`, so a misspelled selector
-  no longer slips through. `wrkq rpc` without `--stdio` is refused. The catalog at 401c525 has 190 methods, among them
+  no longer slips through. `wrkq rpc` without `--stdio` is refused. The catalog has 191 methods since cb84f74 (190 at 401c525), among them
   `wrkq.commit.wait` (feature 1) and `wrkq.ext.put|show|listView|delete` (feature 2); new codes include
   `WRKQ_EXT_INVALID`, `WRKQ_EXT_QUOTA`, `WRKQ_META_KEY_RESERVED`, `WRKQ_COVERS_REQUIRES_WORKSTREAM` and
   `WRKQ_WORKSTREAM_NOT_CLAIMABLE` (all but `WRKQ_EXT_QUOTA`, 256 records per subject by source read, driven
@@ -56,13 +57,27 @@ stdio server and exposes `client.wrkq.*` and `client.wrkf.*`. Every CLI also rid
   `rpc.initialize` before it resolves. An `rpc://` locator goes through `WRKQ_DB`, so the client never parses
   CLI output and never calls wrkqd HTTP itself. Errors are `WorkRpcError` with `domainCode` and `retryable`.
   `client.wrkq.commit.wait()` acquires (`changed:true`) and `commit.wait({since, timeoutMs:1000})` times out
-  `changed:false` with the same token (published `0.1.0-dev.20261118085100`, driven 2026-11-23, T-14442).
+  `changed:false` with the same token (published `0.1.0-dev.20261128190555`, driven 2026-11-30, T-14888).
 - **Publishing.** A main-checkout `just install` on a producer node with a clean tracked tree (source read: `justfile`) publishes a timestamped `@wrkq/client` to the node's
   Verdaccio (`npm view @wrkq/client dist-tags`). Consumers pin it. Only the **Go** client (every Go CLI over `rpc://`)
   refuses a server whose protocol hash differs (`pkg/client/transport.go#validateInitializeResult`, source-only). The TS client never
   compares: `createClient` only awaits `rpc.initialize` (`packages/client/src/client.ts#createClient`), so `0.1.0-dev.20261111054154`
-  (pinned `7ef5b72a`) ran `client-drive.ts` clean against `3f36f085` (2026-11-23, T-14442). The server refuses
+  (pinned `7ef5b72a`) ran `client-drive.ts` clean against `3f36f085` (2026-11-23, T-14442) and against `ec61561e`
+  (2026-11-30, T-14888). The server refuses
   only a wrong `protocolVersion`.
+- **`wrkq self-update`** (914bc34, d528ae8; only the `wrkq` binary). `wrkq self-update` replaces the installed
+  `~/.local/bin/wrkq` (resolved through `$HOME`) with the client the `rpc://` daemon serves at `/v1/client/wrkq`
+  (feature 1) when the revisions differ, keeps the old one as `wrkq.bak` and prints `wrkq: self-updated
+  ~/.local/bin/wrkq <old> -> <40-hex> to match wrkqd; previous kept as wrkq.bak` on stderr; at the same revision it says
+  `already at <commit>`. Any other path is refused `self-update requires the installed ~/.local/bin/wrkq`, a local
+  locator `self-update requires an rpc:// database locator`. Separately, with `client_self_update_endpoint: <host:port>`
+  in `~/.config/wrkq/config.yaml` matching the locator, every `wrkq` verb (not `rpc`, `version`, `help`, `info`,
+  `server`, ...) swaps and re-execs **only on a protocol-hash mismatch**; a same-hash daemon at another revision leaves it
+  alone. `wrkq version --json` carries `protocol_schema_hash`. wrkf, wrkc, wrkp and `@wrkq/client` still hard-fail on a
+  mismatch (the Go error now names `install-thestill`). Driven 2026-11-30, T-14888 with `HOME=$WV_STATE/home` and a
+  copy of the staged 914bc34 client (swap, `.bak`, already-at, both refusals, no swap on the same-hash auto path, 0
+  route GETs); the hash-mismatch auto swap is source-only (every reachable build carries `ec61561e`; T-14814 proved it
+  live).
 - **Cancel is a no-op.** `rpc.initialize` advertises `capabilities.cancel: true`, but `$/cancelRequest` does
   nothing on the stdio server (`internal/workrpc/server.go#Server.dispatch`) and the `rpc://` bridge drops notifications
   (`internal/workrpc/remote_stdio.go#ServeRemoteStdio`): a 3 s `commit.wait` cancelled at once still answered `changed:false` after 3.0 s.
@@ -132,11 +147,12 @@ On the scratch, raw frames return the protocol hash, `-32601` for an unknown met
 `task.show`, and the three bootstrap views page with a cursor and refuse a bad `limit`. The published client
 creates a task attributed to your principal, replays the same id on the same
 `idempotencyKey`, refuses a stale `expectEtag` with `WRKQ_CONFLICT`, and applies a correct CAS update (etag +1).
-The published client's three view methods and `commit.wait` answer. Live: `rpc.initialize` names the canonical
+The published client's three view methods and `commit.wait` answer. `wrkq self-update` swaps a stale installed copy
+to the daemon's revision and keeps `wrkq.bak`. Live: `rpc.initialize` names the canonical
 revision and the same hash.
 
-Driven 2026-11-23 on wv `t-14442` (T-14442 upkeep) with installed b3301fd: `var/wrkq-artifacts/T-14442/10-rpc-client/drive.txt`, published
-`@wrkq/client@0.1.0-dev.20261118085100` with `spaces/verify-wrkq/fixtures/client-drive.ts` and the prior passes'
-`fixtures/client-views.ts` (copied, `command` by install path), then initialize, the cancel no-op and the previous
-client `0.1.0-dev.20261111054154` after the NOTE drift line. Live: `live/reads.txt` (canonical serves b3301fd, hash
-`sha256:3f36f085...`, 190 methods).
+Driven 2026-11-30 on wv `t-14888` (T-14888 upkeep) with installed 8c050b5: `var/wrkq-artifacts/T-14888/10-rpc-client/drive.txt`, published
+`@wrkq/client@0.1.0-dev.20261128190555` with `spaces/verify-wrkq/fixtures/client-drive.ts` and the prior passes'
+`fixtures/client-views.ts` (copied, `command` by install path), the T-14442 initialize, cancel no-op and previous-client
+drives (re-run from `replay/prior-drift/`), then `wrkq self-update` on `t-14888-hup` after the NOTE drift line. Live:
+`live/reads.txt` (canonical serves 362146f, hash `sha256:ec61561e...`, 191 methods; installed 8c050b5 has the same hash).

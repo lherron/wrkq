@@ -96,6 +96,17 @@ Two more (2026-11-23, T-14442):
   first drain drive lost the braces of its JSON-RPC frames and parked nothing (kept in 01's drive.txt with a re-record
   NOTE).
 
+Two more (2026-11-30, T-14888):
+
+- Before T-14888, `wv rec` wrote a multi-line command as one `$ ` line followed by its other lines with no marker, so
+  `parse.py` took the first line as the command and the rest as output, and the replay ran only first lines. T-14442's
+  drain drive replayed as a bare `wv up t-14442-drain` and left that scratch running. `wv rec` now writes continuation
+  lines as `> <line>`, and T-14888's `replay/parse.py` joins them. A drive.txt from T-14442 or earlier still has
+  unmarked multi-line entries: re-run them from that pass's own `replay/drift*.sh` (T-14888's `replay/prior-drift/run.sh`
+  tags each with the prior index), and have `compare.py` drop the old continuation lines from the prior output.
+- Make `evidence/` before any drive that copies into it. A replayed drain drive `cp`s its daemon log there before
+  `wv down` deletes it; T-14888's copy failed because the directory did not exist yet.
+
 Run Doctor first, and again after any surprise. Drive each feature's "Driving it" section on the scratch, **plus
 every drift or new behavior that step 2 flagged**, with `wv rec` into `NN-<feature>/drive.txt`. Do the canonical
 read-only reads (SKILL.md "Launch") into `live/`. Check each result against "Proven when". Run

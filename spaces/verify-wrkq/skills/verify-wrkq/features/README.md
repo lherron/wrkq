@@ -5,8 +5,8 @@ and Proven when. The last lines of each file name the drive that last proved it 
 
 | # | Feature | File | Drive on |
 | --- | --- | --- | --- |
-| 1 | Store and daemon (`wrkqadm init/migrate/doctor`, `wrkqd` serve and auth, request log and `caller`, `wrkq.commit.wait`, health, locator precedence, whoami, `WRKQ_PROFILE`, offline `config`/`db`/`state`/`patch`) | [01-store-daemon.md](01-store-daemon.md) | scratch; health and initialize read-only on canonical |
-| 2 | Tasks and containers (create, `mkdir -p`, cat, etag set, update replay, ls/tree/find/search, mv, cp, rm/restore, container archive, rmdir, rename, named subtasks, relations, `ext` extensions, workstreams, apply, diff, ack, check-inbox, timeline, log) | [02-tasks-containers.md](02-tasks-containers.md) | scratch |
+| 1 | Store and daemon (`wrkqadm init/migrate/doctor`, `wrkqd` serve and auth, SIGHUP listener handoff, `/v1/client/wrkq`, request log and `caller`, `wrkq.commit.wait`, health, locator precedence, whoami, `WRKQ_PROFILE`, offline `config`/`db`/`state`/`patch`) | [01-store-daemon.md](01-store-daemon.md) | scratch; health and initialize read-only on canonical |
+| 2 | Tasks and containers (create, project shorts, `mkdir -p`, cat, etag set, update replay, ls/tree/find/search, mv, cp, rm/restore, container archive, rmdir, rename, named subtasks, relations, `ext` extensions, workstreams, apply, diff, ack, check-inbox, timeline, log) | [02-tasks-containers.md](02-tasks-containers.md) | scratch |
 | 3 | Comments, attachments and handoffs (comment add/ls, attach put/ls/get, handoff create/list/acknowledge, successor `--to`) | [03-comments-attachments-handoffs.md](03-comments-attachments-handoffs.md) | scratch |
 | 4 | Claims and promises (node-authenticated claim, takeover, release; promise add/ready/renew/resolve) | [04-claims-promises.md](04-claims-promises.md) | scratch |
 | 5 | Campaigns (convert, `mkdir --campaign`, activate, close, enrollment, members, portfolio) | [05-campaigns.md](05-campaigns.md) | scratch |
@@ -14,7 +14,7 @@ and Proven when. The last lines of each file name the drive that last proved it 
 | 7 | Project facts, wrkp (post and idempotency, show, log, cursor and follow, types, git producers, the `just` shim and `run.settled`, project roots) | [07-project-facts.md](07-project-facts.md) | scratch; types read-only on canonical |
 | 8 | Workflows, wrkf (templates, attach, next, evidence, blocked and checked transitions, inspect, timeline, watch) | [08-workflows.md](08-workflows.md) | scratch; template list read-only on canonical |
 | 9 | Monitor and webhooks (`monitor wait/watch`, container and global webhooks) | [09-monitor-webhooks.md](09-monitor-webhooks.md) | scratch with a local sink; global list read-only |
-| 10 | RPC and `@wrkq/client` (stdio JSON-RPC, errors, idempotency, CAS, the bootstrap views, the published client) | [10-rpc-client.md](10-rpc-client.md) | scratch; initialize read-only on canonical |
+| 10 | RPC and `@wrkq/client` (stdio JSON-RPC, errors, idempotency, CAS, the bootstrap views, the published client, `wrkq self-update`) | [10-rpc-client.md](10-rpc-client.md) | scratch; initialize read-only on canonical |
 
 ## Keeping the map honest
 

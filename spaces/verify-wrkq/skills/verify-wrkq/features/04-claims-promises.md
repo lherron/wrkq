@@ -4,8 +4,7 @@
 takeover supersedes the holder and bumps the generation, and only the current holder's token can release. A
 **promise** is a future-attention record about a task or container, with a review time and a review question.
 It is renewed, resolved or abandoned after review. Code: `internal/rpccli/claim.go`, `internal/rpccli/promise.go`,
-`internal/nodeauth/`, `internal/wrkqapi/` (`claims.go`, `task_update.go`, promises), and `internal/store/` (claims,
-promises, `envelope_lifecycle.go` for retry promises). Background: AGENTS.md "Federated Task Claims".
+`internal/nodeauth/`, `internal/wrkqapi/` (`claims.go`, `task_update.go`, promises), and `internal/store/` (promises, `envelope_lifecycle.go` for retry promises). Background: AGENTS.md "Federated Task Claims".
 
 ## Sub-features
 
@@ -13,7 +12,11 @@ promises, `envelope_lifecycle.go` for retry promises). Background: AGENTS.md "Fe
   `{claimedBy, claimedScope, claimedNode, claimGeneration, claimToken}`. The daemon derives `claimedNode` from
   the bearer credential. Claiming moves an open task to `in_progress`. A completed task is refused
   `wrong_state: completed`. A `blocked` task is claimable and moves to `in_progress` (driven 2026-10-20, T-11374).
-  Any other state is refused (source read, `claims.go`). A workstream (`W-<n>` since 1f59e43) is refused
+  So is an unclaimed `in_progress` task, the state a release leaves: the re-claim continues the generation (2 after
+  1). `cancelled` and every other state is refused `WRKQ_WRONG_STATE` with `data.state` (driven 2026-11-30, T-14888). A
+  `--scope` naming a different task is refused `WRKQ_VALIDATION "claim scope must name the claimed task"` with
+  `data.scopeTask` and `data.task`. A named subtask whose owner is archived or deleted is refused `wrong_state` with
+  `data.ownerState` (source read, `claims.go`). A workstream (`W-<n>` since 1f59e43) is refused
   `WRKQ_WORKSTREAM_NOT_CLAIMABLE` (000072; driven 2026-11-16, T-13642).
 - **Contention.** A second claimant is refused with `already_claimed: holder=... node=... scope=... generation=N`.
   Under `--json` the code is `WRKQ_ALREADY_CLAIMED` (and `WRKQ_CLAIM_SUPERSEDED` for a superseded holder), and
@@ -107,5 +110,5 @@ it drops it from `ready`, and resolving it leaves `state: resolved` with three `
 workstream is unclaimable, a claimed task completes only with the holder's credentials, and an on-behalf promise is
 owned by the other agent.
 
-Driven 2026-11-23 on wv `t-14442` (T-14442 upkeep) with installed b3301fd: `var/wrkq-artifacts/T-14442/04-claims-promises/drive.txt`,
-the T-13642 replay, which covers its T-12762 replay and its lane `--scope`, typed holder data and W- refusal drives. Only random claim tokens, T-12319 and the listView same-second order differed. T-11374's five zsh driver-error claims (see Gotchas) are not replayed.
+Driven 2026-11-30 on wv `t-14888` (T-14888 upkeep) with installed 8c050b5: `var/wrkq-artifacts/T-14888/04-claims-promises/drive.txt`,
+the T-14442 replay (lane `--scope`, typed holder data and W- refusal drives), then the re-claim, scope-mismatch and cancelled drift drives. Only random claim tokens, T-12319, the listView same-second order and a relative `readyFor` differed. T-11374's five zsh driver-error claims (see Gotchas) are not replayed.

@@ -45,7 +45,8 @@ downward) or global, on the internal root. Code: `internal/rpccli/monitor.go`, `
   expands to the task id and `{project_id}` to the subscribing container's `P-<n>`. The body carries `event`,
   `ticket_id`, `event_seq` and more. Every POST carries `User-Agent: wrkq/<version>` (0655f69; all 15 sink rows
   read `wrkq/v0.1.0-555-g401c525`, driven 2026-11-09, T-12762). A comment on a task posts `comment_added` to the `task` class.
-  An `ext put` writes a `task.ext.put` row to the raw feed and POSTs nothing, and a replayed `task.update`
+  An `ext put` writes a `task.ext.put` row to the raw feed and POSTs nothing (a `P-` subject's `container.ext.put`
+  too, even to a `*`-class URL: 0 sink lines, 2026-11-30, T-14888), and a replayed `task.update`
   idempotency key POSTs one `updated`, not two (driven 2026-11-09, T-12762).
   `--webhook-events` without a URL is refused. `--webhook-url` replaces the container's whole list, and
   `--add-webhook-url` appends. Without `--webhook-events` the result lists plain URL strings, with it
@@ -61,8 +62,9 @@ Run `eval "$(wv env <name>)"`. For webhooks, start a throwaway HTTP sink on a fr
 each POST to a file under `$WV_STATE` as `{path, user_agent, body}`. The 10-line Python sink is `~/praesidium/wrkq/spaces/verify-wrkq/fixtures/sink.py`. Subscribe a scratch
 container to it.
 
-Live, read only: `wrkq webhook list --output json` shows the global sinks: ACP on loopback and on the tailnet,
-and taskboard (three on 2026-10-05). Never add or remove one on
+Live, read only: `wrkq webhook list --output json` shows the global sinks: on 2026-11-30 two, ACP
+(`:18470/v1/webhooks/wrkq`) and taskboard (`:18450/api/webhooks/wrkq`), both on the max3 tailnet address; the
+loopback ACP sink of 2026-10-05 is gone. Never add or remove one on
 the canonical daemon.
 
 ## Driving it
@@ -101,8 +103,7 @@ timeout` with exit 1 for a state that never arrives. `watch --raw` streams event
 and then updating a task in it POSTs exactly two `task` events (`created`, `updated`) to `/hook/<task id>`, with
 increasing `event_seq` (a comment adds a third, `comment_added`).
 
-Driven 2026-11-23 on wv `t-14442` (T-14442 upkeep) with installed b3301fd: `var/wrkq-artifacts/T-14442/09-monitor-webhooks/drive.txt`
-and `evidence/t-14442/sink.jsonl` (with `user_agent`): the T-13642 replay (its T-12762 replay plus the W- wait and
-webhook path), then the event-class drive (bare, `collaboration`, `promise` and exact-name URLs on container
-`hooks14442`) after the NOTE drift line. Live read of the global sinks (three: ACP loopback and tailnet, taskboard):
-`live/reads.txt`.
+Driven 2026-11-30 on wv `t-14888` (T-14888 upkeep) with installed 8c050b5: `var/wrkq-artifacts/T-14888/09-monitor-webhooks/drive.txt`
+and `evidence/t-14888/sink.jsonl` (with `user_agent`): the T-14442 replay (its event-class drive re-run from
+`replay/prior-drift/`; T-14444 still reproduces), then the ext-put drive on container `hooks14888` after the NOTE drift
+line. Live read of the global sinks (two since T-14442: ACP and taskboard on the tailnet address): `live/reads.txt`.

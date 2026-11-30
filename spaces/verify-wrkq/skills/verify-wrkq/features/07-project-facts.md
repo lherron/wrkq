@@ -31,7 +31,9 @@ MAINTAIN.md. Code: `cmd/wrkp/`, `internal/rpccli/wrkp*.go` (`wrkp.go`, `wrkp_log
   instead of `cursor`, and `wrkp cursor a b` prints `a=C`/`b=C` lines usable as `--after` (`--json`: an array of
   `{project, cursor}`). Only with `--follow --ndjson`: without `--follow`, or without `--ndjson`, it is `WRKQ_USAGE`
   "more than one project is accepted only with --follow and --ndjson"; `--task/--before/--limit/--since`, a bare
-  `--after` and a project named twice ("project <p> is named twice") are exit 2. An unknown project fails before the
+  `--after` and a project named twice ("project <p> is named twice") are exit 2. The check compares the argument
+  text, so the same project named by slug and by short (`wvd wv-x-d`, or `/slug`) is admitted and every fact arrives
+  twice (product task T-14889, 2026-11-30, T-14888). An unknown project fails before the
   first entry, exit 1, with the server's typed error prefixed by the name (`no-such-proj: container not found: ...`).
   The daemon's request log shows one caller making sequential `wrkq.commit.wait` calls (3 in an 8 s follow with two
   posts); the per-project `timelineView` reads are sampled, so count them from `suppressed`. Driven 2026-11-16,
@@ -47,7 +49,14 @@ MAINTAIN.md. Code: `cmd/wrkp/`, `internal/rpccli/wrkp*.go` (`wrkp.go`, `wrkp_log
   is reported as one `wrkp git: ...` line on stderr. `wrkp git commit --project <slug>` skips the root lookup
   and posts from an unregistered checkout, but still needs a git checkout as its cwd. `wrkp git push <remote>
   <url>` reads pre-push ref lines on stdin and posts one `git.push` per ref (`local_ref`, `local_sha`,
-  `remote_ref`, `remote_sha`, `commits`, `forced`); with no ref lines it posts nothing (driven 2026-10-20, T-11374).
+  `remote_ref`, `remote_sha`, `commits`, `forced`, `tasks`); with no ref lines it posts nothing (driven 2026-10-20,
+  T-11374). A **new branch** counts only the commits the remote lacks (`<local> --not --remotes=<remote>`, 8c050b5): a
+  2-commit branch off a pushed main is `commits: 2`, a new name for a pushed commit is `0` with no `tasks`, but a push
+  by URL (`$1` is the URL) excludes nothing (5). `tasks` keeps whole `T-` ids within 1024 bytes, at most 128: a 130-commit
+  branch posts `commits: 130` with 128 ids in 1023 B (before, it was refused `value_too_long` and posted nothing).
+  Driven 2026-11-30, T-14888 with a throwaway repo, a bare remote and the tracked `tools/hooks/pre-push`. `--project`
+  and every wrkp project argument also take a P- id or a project short (cb84f74; `post`/`log`/`cursor wvd`, `git commit
+  --project wvd`, same day).
 - **just producer.** The shim at `~/.local/bin/just` (installed by `just install`) hands every invocation to
   `wrkp just` (always `$HOME/.local/bin/wrkp`, d2f7508, so a `WV_BIN` build is never exercised through it). On max3
   it leads PATH through `~/.local/shims/just`, a symlink to it, with `WRKP_JUST_BIN=/opt/homebrew/bin/just` naming the
@@ -135,7 +144,8 @@ posts a `git.commit` (sha, branch, author, `files_changed`, plus node, insertion
 just's exit code passes through (3). An unfiltered `wrkp log` shows a new task's `task.created` but not its
 `task.edited` or `task.moved`. A plain `just` posts (the shim leads PATH), an unknown recipe posts nothing, a
 followed post arrives within about 1 s and the follow ends with a `wrkp.log.terminal` row. A two-project follow
-delivers each project's post tagged with its `project` path and ends with `cursors` for both.
+delivers each project's post tagged with its `project` path and ends with `cursors` for both. A new-branch push counts
+only what the remote lacks, and the `tasks` attribute stops at 128 ids.
 
-Driven 2026-11-23 on wv `t-14442` (T-14442 upkeep) with installed b3301fd: `var/wrkq-artifacts/T-14442/07-project-facts/drive.txt`,
-the T-13642 replay, which covers its T-12762 replay and its `wrkp cursor a b`, two-project follow and usage refusal drives. Only the scratch uuid in the cursor and a wall-clock time differed; no wrkq change in this feature since 4581b4f. The follow's shutdown behaviour is feature 1's drain drive. Live reads: `live/reads.txt` (`wrkp types wrkq`).
+Driven 2026-11-30 on wv `t-14888` (T-14888 upkeep) with installed 8c050b5: `var/wrkq-artifacts/T-14888/07-project-facts/drive.txt`,
+the T-14442 replay (`wrkp cursor a b`, two-project follow and usage refusal drives; only the scratch uuid in the cursor and a wall-clock time differed), then the 8c050b5 push-count, short and follow-twice drives. The follow's shutdown behaviour is feature 1's drain drive. Live reads: `live/reads.txt` (`wrkp types wrkq`).

@@ -93,7 +93,7 @@ serve the agent guides.
 - **Keep an artifact that survives.** Put it under your task's `artifact_dir`
   (`~/praesidium/var/wrkq-artifacts/<task>/`), in this layout:
   - `NN-<feature>/drive.txt` for each feature, written by `wv rec`. Each entry is a `## <UTC time>` line (milliseconds since 2026-11-16), then
-    `$ <command>`, then its output, then `exit: <code>`. The file reruns as written after
+    `$ <command>` (a multi-line command continues on `> ` lines since 2026-11-30), then its output, then `exit: <code>`. The file reruns as written after
     `eval "$(wv env <name>)"`. Commands run under `bash -o pipefail`, so a failed command can't hide behind a
     pipe into `jq`. The flip side: a stream cut short by `| head` records `exit: 141` (SIGPIPE). Bound streams
     with `--timeout` and filter with `jq` instead;

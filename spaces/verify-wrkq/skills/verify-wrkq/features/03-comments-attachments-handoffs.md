@@ -69,8 +69,10 @@ H=$(printf 'Next: cody acks.\n' | ~/.local/bin/wrkq handoff create --to cody@wv-
 ## Gotchas
 
 - **Over `rpc://` the CLI reads the file and streams it** (source read, since 6245bea: `attach.go`), so
-  `attach put <task> <path>` should work from any node against any daemon. A scratch can't tell the two apart,
-  because its daemon is local. The client-side `cannot read attachment source` refusal for a missing path is
+  `attach put <task> <path>` should work from any node against any daemon. A scratch's client always takes the streamed
+  `wrkq.attachment.addBytes` path (wv exports only `rpc://`); its duplicate refusal names the task (`attachment with
+  filename "x" already exists for task T-n`), which is how you tell the paths apart. Both create through one shared
+  transaction since 26ed248 (`internal/wrkqapi/attachment*.go`). The client-side `cannot read attachment source` refusal for a missing path is
   consistent with streaming.
 - `attach put --json` (or a non-TTY stdout) prints JSON. Both `put` and `attach ls --json` carry the size as
   `size_bytes`. There is no `size` key, so `.size` reads null (2026-10-05, T-10349).
@@ -111,5 +113,5 @@ successor's scope with you as author, shows `From`, and the successor acknowledg
 idempotency key replays the handoff, a soft-deleted comment shows only with `--include-deleted`, and a raw frame for
 another agent is refused on the scope header.
 
-Driven 2026-11-23 on wv `t-14442` (T-14442 upkeep) with installed b3301fd: `var/wrkq-artifacts/T-14442/03-comments-attachments-handoffs/drive.txt`,
-the T-13642 replay, which covers its T-12762 replay and its stale-fence `comment rm`, duplicate attachment and handoff refusal drives. All replayed identically; no wrkq change in this feature since 4581b4f.
+Driven 2026-11-30 on wv `t-14888` (T-14888 upkeep) with installed 8c050b5: `var/wrkq-artifacts/T-14888/03-comments-attachments-handoffs/drive.txt`,
+the T-14442 replay (stale-fence `comment rm`, duplicate attachment and handoff refusal drives). All replayed identically; the only change since cb1d3a8 is the 26ed248 refactor.

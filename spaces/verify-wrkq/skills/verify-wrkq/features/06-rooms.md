@@ -74,7 +74,8 @@ and `internal/store/` (rooms, envelopes, `envelope_send.go`, `envelope_lifecycle
   (`updated_by_scope_ref` in handle form, 289acbd); a `--discharges` reply resolves it too, by the replier
   (9e1bc3a, T-12463). Driven 2026-11-09, T-12762. `wrkc withdraw EN-<n> --reason ...` withdraws unpresented mail and returns
   `{withdrawn[], refused[]}`. Only the sender (or a scope-less operator) may withdraw. The addressee gets
-  `WRKQ_FORBIDDEN`.
+  `WRKQ_FORBIDDEN`. Withdrawing a single presented envelope is a top-level `WRKQ_ALREADY_PRESENTED` error carrying
+  `data.presentation {memberRef, presentedAt}` (driven 2026-11-30, T-14888).
 - **Reads.** `wrkc show <EN|R>`, `wrkc log <room>`, `wrkc members <room>` (`items[].memberRef`, `source`),
   `wrkc ls` (a bare JSON array of rooms), and `hide`/`unhide`, `join`/`leave`/`invite`. `wrkc ack` is labelled
   operator-only, but the daemon doesn't enforce it: an agent scope acked an envelope (`terminalActor: agent:cody`).
@@ -82,10 +83,14 @@ and `internal/store/` (rooms, envelopes, `envelope_send.go`, `envelope_lifecycle
 - **Wait for the reply.** `wrkc say ... --wait --timeout 20s` parks on `wrkq.commit.wait` (feature 1) and returns
   when the addressee's reply lands (about 2 s after it here), with both envelopes `acked`. A timeout prints `wrkc say
   --wait ended timeout; still open: EN-<n>` and exits 1, with no `-32603` in the request log. Driven 2026-11-09,
-  T-12762. A `--wait` on an fyi can't finish on a scratch: an fyi is acked only at presentation.
+  T-12762. The reply it consumed is acked with reason `consumed_by_wait` (the original: `reply`, `dischargedBy` the
+  reply), rc 0; a member that fails, expires or is withdrawn ends it rc 1 (source read). A `--wait` on an fyi finishes
+  only at presentation, which a scratch gets from the raw frame below (2026-11-30, T-14888).
 - **Expiry.** `--ttl 2s` mail expires at the next sweep after its TTL. An inbox sweep stamps the reader's scope; a
   `wrkc show` sweep leaves `updated_by_scope_ref` null. The sender sees it in `inbox ... sentExpired`. Driven
-  2026-11-09, T-12762.
+  2026-11-09, T-12762. `sentExpired`, `sentFailed` and `sentWithdrawn` list only **reply_required** mail on a task that
+  is still open (or taskless mail under 24h): a `--fyi --ttl` envelope expires but never shows there, and completing
+  the room's task drops the row (driven 2026-11-30, T-14888).
 - **Failure reasons** (20fbafb, 000075, T-13690; c0e607e). The RPC-only `wrkq.envelope.fail {envelope, reason,
   detail?}` (no wrkc verb) fails mail with `runtime_terminated`, `ignored`, `undeliverable` or `unconfirmed`;
   `legacy` is migration-only (`WRKQ_VALIDATION "legacy is migration-only ..."`), an unknown reason lists the allowed
@@ -144,9 +149,13 @@ printf 'WV withdraw probe\n' | ~/.local/bin/wrkc say T-00004 --to cody@wv-<name>
   `agent:cody:...:task:primary/lane:main` is "invalid addressee" (`data.field: to`) (2026-11-16, T-13642 drift).
 
 - **HRC delivery can't be driven on a scratch.** HRC's kicker tails the canonical ledger, so a scratch envelope
-  is never presented, steered or woken: `presentedTo` stays `[]` and `delivery: queue`. On a scratch you prove
+  is never presented, steered or woken by HRC: `presentedTo` stays `[]` and `delivery: queue`. On a scratch you prove
   the ledger (obligations, acks, defer, withdraw, routing). Delivery is hrc-runtime's to verify. A scratch
-  reply with `--to` still acks a pending envelope that was never presented.
+  reply with `--to` still acks a pending envelope that was never presented. You can present by hand: the RPC-only
+  `wrkq.envelope.present {envelope}` as `agent:hrc` (`present` in T-14888's `replay/rooms.sh`) returns `{envelope,
+  historyHint, lastMessageAt, messageCount, recorded}`, acks an fyi `fyi_presented`, and puts reply_required mail in
+  `presented`, where `runtime_terminated` is admitted and withdraw refuses. That proves the ledger, not HRC
+  (2026-11-30, T-14888).
 - **A reply without `--to` doesn't ack.** `wrkc say EN-00001 -` as the addressee wrote an unaddressed log entry
   (`to: null`, `obligation: none`) and left EN-00001 `pending`. The same reply with
   `--to clod@...:primary` acked it (2026-10-05, T-10298 `06-rooms/drive.txt`). Reply with the envelope's exact
@@ -171,10 +180,11 @@ written acked and terminal with `note_recorded`, shows only in the addressee's `
 `--note` reply acks the envelope it answers. A `--retry-after` defer re-pends at its time with a `promise.resolved`,
 `--wait` returns on the reply, and `--ttl` mail lands in the sender's `sentExpired`. A handle ref with `--fyi`/`--note`
 works without `--to`; a reply sets the original's `dischargedBy`; an `unconfirmed` fail shows its detail in human
-show/log/inbox. `wrkc log`
+show/log/inbox; a hand-presented fyi acks `fyi_presented`; an fyi `--ttl` never reaches `sentExpired`. `wrkc log`
 shows every envelope with its sender and addressee. Live, read only: your own `wrkc inbox` matches what you
 know you owe.
 
-Driven 2026-11-23 on wv `t-14442` (T-14442 upkeep) with installed b3301fd: `var/wrkq-artifacts/T-14442/06-rooms/drive.txt`
-(the T-13642 replay, then `unconfirmed`, renderings, `dischargedBy` and the handle-ref implied `--to` after the NOTE
-drift line). T-10358 still reproduces at b3301fd (replayed identically). Live inbox read: `live/reads.txt`.
+Driven 2026-11-30 on wv `t-14888` (T-14888 upkeep) with installed 8c050b5: `var/wrkq-artifacts/T-14888/06-rooms/drive.txt`
+(the T-14442 replay, its multi-line drift entries from `replay/prior-drift/`, then present, withdraw-after-present,
+`sent*` filter and `consumed_by_wait` after the NOTE drift line). T-10358 and T-14443 still reproduce at 8c050b5. Live inbox read:
+`live/reads.txt`.
