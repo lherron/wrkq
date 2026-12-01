@@ -972,6 +972,8 @@ func dispatchURLs(urls []string, payload webhookTargetPayload) {
 	wg.Wait()
 }
 
+const webhookCaller = "wrkqd:webhooks"
+
 func sendWebhook(client *http.Client, endpoint string, body []byte) {
 	req, err := http.NewRequest(http.MethodPost, endpoint, bytes.NewReader(body))
 	if err != nil {
@@ -980,6 +982,9 @@ func sendWebhook(client *http.Client, endpoint string, body []byte) {
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", useragent.String())
+	// Name the sender so receivers' request logs (logging L3) tell webhook
+	// delivery apart from every other wrkq client.
+	req.Header.Set("X-Praesidium-Caller", webhookCaller)
 
 	resp, err := client.Do(req)
 	if err != nil {
