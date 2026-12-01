@@ -20,14 +20,31 @@ identity="${PRAESIDIUM_CODESIGN_IDENTITY:-Praesidium Local Code Signing}"
 
 [[ "$(uname -s)" == "Darwin" ]] || exit 0
 
+# Sign the way var/agents/references/macos-code-signing.md prescribes: unlock
+# the dedicated praesidium-codesign keychain from its password file, then sign
+# by the certificate's SHA-1 restricted to that keychain. Signing by name
+# without the unlock fails over ssh ("User interaction is not allowed") and
+# raises an unlock dialog on a GUI console, which hangs an unattended install.
+kc="${PRAESIDIUM_CODESIGN_KEYCHAIN:-$HOME/Library/Keychains/praesidium-codesign.keychain-db}"
+pwfile="${PRAESIDIUM_CODESIGN_KEYCHAIN_PASSWORD_FILE:-$HOME/praesidium/var/codesign/praesidium-codesign.keychain.password}"
+if [[ ! -f "$kc" || ! -r "$pwfile" ]]; then
+  echo "  codesign: no praesidium-codesign keychain on this node; $(basename "$binary") stays ad-hoc signed"
+  exit 0
+fi
+if ! security unlock-keychain -p "$(<"$pwfile")" "$kc" 2>&1; then
+  echo "  ✗ codesign: could not unlock $kc; TCC grants will not survive this build" >&2
+  exit 1
+fi
 # No -v: a self-signed identity is not "valid" (untrusted root) but codesign
 # signs with it all the same.
-if ! security find-identity -p codesigning 2>/dev/null | grep -qF "\"$identity\""; then
-  echo "  codesign: no \"$identity\" identity on this node; $(basename "$binary") stays ad-hoc signed"
+hash="$(security find-identity -p codesigning "$kc" 2>/dev/null |
+  awk -v q="\"$identity\"" 'index($0, q) && $1 ~ /^[0-9]+\)$/ { print $2; exit }')"
+if [[ -z "$hash" ]]; then
+  echo "  codesign: no \"$identity\" identity in $kc; $(basename "$binary") stays ad-hoc signed"
   exit 0
 fi
 
-if ! codesign -f -s "$identity" -i "$identifier" "$binary" 2>&1; then
+if ! codesign -f -s "$hash" --keychain "$kc" -i "$identifier" --timestamp=none "$binary" 2>&1; then
   echo "  ✗ codesign: signing $binary with \"$identity\" failed; TCC grants will not survive this build" >&2
   exit 1
 fi
