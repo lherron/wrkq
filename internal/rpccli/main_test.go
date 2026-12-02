@@ -2,6 +2,7 @@ package rpccli
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -14,13 +15,24 @@ import (
 // the package timeout (T-11948). Tests that need their own root still set
 // PRAESIDIUM_HOME themselves; the scratch root also hides the platform
 // .env.local, which config loads from the same directory.
+//
+// packageScratch also holds the production binaries the parity tests build
+// once and share, so they are removed with it instead of left in $TMPDIR.
 func TestMain(m *testing.M) {
-	home, err := os.MkdirTemp("", "rpccli-praesidium-home-")
+	scratch, err := os.MkdirTemp("", "rpccli-test-")
 	if err != nil {
+		panic(err)
+	}
+	packageScratch = scratch
+	home := filepath.Join(scratch, "praesidium-home")
+	if err := os.Mkdir(home, 0o755); err != nil {
 		panic(err)
 	}
 	_ = os.Setenv("PRAESIDIUM_HOME", home)
 	code := m.Run()
-	_ = os.RemoveAll(home)
+	_ = os.RemoveAll(scratch)
 	os.Exit(code)
 }
+
+// packageScratch is the package-run scratch root that TestMain removes.
+var packageScratch string

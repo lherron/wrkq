@@ -238,7 +238,7 @@ var (
 func buildProductionBinaries(t *testing.T) binaries {
 	t.Helper()
 	productionOnce.Do(func() {
-		dir, err := os.MkdirTemp("", "rpccli-contract-bins")
+		dir, err := os.MkdirTemp(packageScratch, "contract-bins-")
 		if err != nil {
 			t.Fatalf("mkdtemp: %v", err)
 		}

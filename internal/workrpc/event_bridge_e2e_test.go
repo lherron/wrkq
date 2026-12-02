@@ -52,10 +52,23 @@ import (
 
 var (
 	e2eBinOnce    sync.Once
+	e2eBinDir     string
 	e2eBinPath    string
 	e2eDaemonPath string
 	e2eBinErr     error
 )
+
+// TestMain removes the shared e2e binary directory once every test in the
+// package has finished. The binaries are built once and shared, so no single
+// test's t.TempDir() can own them; without this each run left ~33 MiB of
+// executables in $TMPDIR.
+func TestMain(m *testing.M) {
+	code := m.Run()
+	if e2eBinDir != "" {
+		_ = os.RemoveAll(e2eBinDir)
+	}
+	os.Exit(code)
+}
 
 // e2eBinary builds (once per test binary run) a real `wrkq` executable and
 // returns its path. Building a standalone binary — rather than `go run` —
@@ -70,6 +83,7 @@ func e2eBinary(t *testing.T) string {
 			e2eBinErr = err
 			return
 		}
+		e2eBinDir = dir
 		bin := filepath.Join(dir, "wrkq")
 		cmd := exec.Command("go", "build", "-tags", "sqlite_fts5,wrkq_local", "-o", bin, "./cmd/wrkq")
 		cmd.Dir = repoRoot(t)
