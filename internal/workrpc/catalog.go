@@ -24,6 +24,7 @@ func ErrorCodeCatalog() []string {
 		"WRKQ_META_KEY_RESERVED",
 		"WRKQ_COVERS_REQUIRES_WORKSTREAM",
 		"WRKQ_WORKSTREAM_NOT_CLAIMABLE",
+		"WRKQ_WORKSTREAM_KIND_FIXED",
 		CodeWRKQNotFound,
 		CodeWRKQValidation,
 		CodeWRKQConflict,

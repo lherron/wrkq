@@ -341,6 +341,12 @@ Every domain error must include:
 |---|---:|:---:|---|
 | `WRKQ_NOT_FOUND` | -32004 | false | task/comment/attachment/container/relation not found |
 | `WRKQ_VALIDATION` | -32602 | false | malformed wrkq params or invalid task mutation |
+| `WRKQ_EXT_INVALID` | -32602 | false | invalid extension subject, key, body, or parameters |
+| `WRKQ_EXT_QUOTA` | -32602 | false | extension count limit reached for the subject |
+| `WRKQ_META_KEY_RESERVED` | -32602 | false | metadata key is outside wrkq-owned task metadata |
+| `WRKQ_COVERS_REQUIRES_WORKSTREAM` | -32602 | false | only workstreams can specify covered subjects |
+| `WRKQ_WORKSTREAM_NOT_CLAIMABLE` | -32602 | false | workstreams cannot be claimed |
+| `WRKQ_WORKSTREAM_KIND_FIXED` | -32602 | false | a task cannot change between task and workstream kinds |
 | `WRKQ_CONFLICT` | -32021 | true | task update conflict, stale etag, or conflicting unique constraint |
 | `WRKQ_PERMISSION_DENIED` | -32022 | false | principal/scope cannot perform wrkq operation |
 | `WRKQ_DB_MIGRATION_REQUIRED` | -32023 | false | DB schema behind required migration |

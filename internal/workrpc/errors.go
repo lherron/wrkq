@@ -35,6 +35,13 @@ const (
 )
 
 var domainRPCCode = map[string]int{
+	"WRKQ_EXT_INVALID":                codeInvalidParams,
+	"WRKQ_EXT_QUOTA":                  codeInvalidParams,
+	"WRKQ_META_KEY_RESERVED":          codeInvalidParams,
+	"WRKQ_COVERS_REQUIRES_WORKSTREAM": codeInvalidParams,
+	"WRKQ_WORKSTREAM_NOT_CLAIMABLE":   codeInvalidParams,
+	"WRKQ_WORKSTREAM_KIND_FIXED":      codeInvalidParams,
+
 	CodeWRKQNotFound:                 -32004,
 	CodeWRKQValidation:               -32602,
 	CodeWRKQConflict:                 -32021,

@@ -8,7 +8,7 @@
 export const PROTOCOL_VERSION = "2026-06-30";
 
 /** Generated from the Go workrpc schema catalog (T-12364). */
-export const PROTOCOL_SCHEMA_HASH = "sha256:ec61561e0e7994d093933b9d5ed5f8522b7dd39a7c93ba529672911689c310fc";
+export const PROTOCOL_SCHEMA_HASH = "sha256:4ff5d34d6ea3e0e3f0659dffd1c88b00de532ff48f045f193e37b67f52184ff9";
 
 export interface InitializeParams {
   protocolVersion?: string;

@@ -64,6 +64,14 @@ func TestErrorMapper_Table(t *testing.T) {
 	}
 }
 
+func TestCataloguedDomainCodesHaveRPCMapping(t *testing.T) {
+	for _, code := range ErrorCodeCatalog() {
+		if _, ok := domainRPCCode[code]; !ok {
+			t.Errorf("catalogued domain code %q has no JSON-RPC mapping", code)
+		}
+	}
+}
+
 func TestErrorMapper_NonDomainError(t *testing.T) {
 	raw := errors.New("sensitive detail that must not reach the wire")
 	rpcErr := MapError(raw)

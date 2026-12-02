@@ -91,7 +91,8 @@ import (
 // T-12376 replaces META_KEY_MIGRATED with META_KEY_RESERVED for closed task metadata.
 // T-13013 adds failureDetail and dischargedBy to WrkqEnvelope.
 // T-14699 adds project short names and the fenced setShort method.
-const pinnedProtocolSchemaHash = "sha256:ec61561e0e7994d093933b9d5ed5f8522b7dd39a7c93ba529672911689c310fc"
+// T-13645 catalogs WRKQ_WORKSTREAM_KIND_FIXED.
+const pinnedProtocolSchemaHash = "sha256:4ff5d34d6ea3e0e3f0659dffd1c88b00de532ff48f045f193e37b67f52184ff9"
 
 func TestProtocolSchemaHashPinned(t *testing.T) {
 	if got := ProtocolSchemaHash(); got != pinnedProtocolSchemaHash {
@@ -111,7 +112,7 @@ func TestProtocolCatalogCardinality(t *testing.T) {
 		want int
 	}{
 		{"methods", len(MethodCatalog()), 191},
-		{"errorCodes", len(ErrorCodeCatalog()), 32},
+		{"errorCodes", len(ErrorCodeCatalog()), 33},
 		{"dtos", len(dtoCatalog), 178},
 	} {
 		if tc.got != tc.want {
