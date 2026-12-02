@@ -79,20 +79,11 @@ func (ts *TaskStore) WithUpdateTransaction(attr attribution.Attribution, via str
 	if err := requireAttribution(attr); err != nil {
 		return err
 	}
-	if via == "" {
-		via = "cli"
-	}
-	var pending []pendingWebhook
-	err := ts.store.withTx(func(tx *sql.Tx, ew *events.Writer) error {
-		update := func(taskUUID string, fields map[string]any, ifMatch int64, precondition func(*sql.Tx) error) (int64, error) {
-			return ts.updateFieldsTx(tx, ew, attr, taskUUID, fields, ifMatch, via, precondition, &pending)
-		}
-		return fn(tx, update)
+	return ts.WithTaskTransaction(via, func(tx *sql.Tx, w *TaskWriter) error {
+		return fn(tx, func(uuid string, fields map[string]any, ifMatch int64, precondition func(*sql.Tx) error) (int64, error) {
+			return w.Update(attr, uuid, fields, ifMatch, precondition)
+		})
 	})
-	if err == nil {
-		dispatchTaskWebhooks(ts.store.db, pending)
-	}
-	return err
 }
 
 func (ts *TaskStore) updateFieldsTx(tx *sql.Tx, ew *events.Writer, attr attribution.Attribution, taskUUID string, fields map[string]any, ifMatch int64, via string, precondition func(*sql.Tx) error, pending *[]pendingWebhook) (int64, error) {

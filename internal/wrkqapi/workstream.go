@@ -12,9 +12,6 @@ func coversKindError() error {
 	return newError("WRKQ_COVERS_REQUIRES_WORKSTREAM", "covers_requires_workstream: covers requires kind workstream", false, nil, nil)
 }
 
-func (a *API) validateCovers(kind string, covers *TaskCovers) (*string, error) {
-	return validateCoversOn(a.db, kind, covers)
-}
 func validateCoversOn(q taskQueryer, kind string, covers *TaskCovers) (*string, error) {
 	if covers == nil {
 		return nil, nil

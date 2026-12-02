@@ -89,6 +89,26 @@ and has never had an attached workflow; an unknown task rejects with typed
 `WRKQ_NOT_FOUND`. Populated history includes closed and superseded generations,
 ordered non-closed first, then newest `createdAt`, then newest `id`.
 
+## wrkq: add workstream coverage
+
+```ts
+const { task, workstream } = await client.wrkq.task.createLinked({
+  title: "Investigate workflow recovery",
+  workstreamId: "W-12345",
+  idempotencyKey: "create-recovery-investigation",
+});
+const { added } = await client.wrkq.workstream.linkTask({
+  workstreamId: workstream.id,
+  taskId: "T-12346.follow-up",
+  idempotencyKey: "link-recovery-follow-up",
+});
+```
+
+Both methods return committed snapshots and require a key. The kernel's
+`client.wrkq.task.createFromWorkstream` method additionally requires a caller
+scope for the requested W-id and can replay an eligible pre-cutover create.
+See the [coverage and replay contract](../../docs/wrkq-wrkf-rpc.md#workstream-coverage).
+
 ## wrkf: evidence / transition / run / effect
 
 ```ts

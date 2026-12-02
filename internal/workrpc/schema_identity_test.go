@@ -92,7 +92,8 @@ import (
 // T-13013 adds failureDetail and dischargedBy to WrkqEnvelope.
 // T-14699 adds project short names and the fenced setShort method.
 // T-13645 catalogs WRKQ_WORKSTREAM_KIND_FIXED.
-const pinnedProtocolSchemaHash = "sha256:4ff5d34d6ea3e0e3f0659dffd1c88b00de532ff48f045f193e37b67f52184ff9"
+// T-15243 adds atomic workstream coverage methods and their DTOs.
+const pinnedProtocolSchemaHash = "sha256:5a733f0411343dbe19a6e616f175340b49449d461d34907ec1dcd0458ed2c8da"
 
 func TestProtocolSchemaHashPinned(t *testing.T) {
 	if got := ProtocolSchemaHash(); got != pinnedProtocolSchemaHash {
@@ -111,9 +112,9 @@ func TestProtocolCatalogCardinality(t *testing.T) {
 		got  int
 		want int
 	}{
-		{"methods", len(MethodCatalog()), 191},
+		{"methods", len(MethodCatalog()), 194},
 		{"errorCodes", len(ErrorCodeCatalog()), 33},
-		{"dtos", len(dtoCatalog), 178},
+		{"dtos", len(dtoCatalog), 183},
 	} {
 		if tc.got != tc.want {
 			t.Errorf("%s catalog: want %d, got %d", tc.name, tc.want, tc.got)

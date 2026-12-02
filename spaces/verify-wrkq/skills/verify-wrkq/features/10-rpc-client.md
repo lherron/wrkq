@@ -1,7 +1,7 @@
 # 10. RPC and @wrkq/client
 
 wrkq and wrkf share one JSON-RPC protocol (`protocolVersion` `2026-06-30`, pinned by `protocolSchemaHash`;
-`sha256:ec61561e0e7994d0...` since cb84f74 added `wrkq.project.setShort` and `short` (T-14699); `sha256:3f36f085...`
+`sha256:5a733f0411343dbe...` for the three atomic workstream coverage methods (T-15243); `sha256:ec61561e0e7994d0...` since cb84f74 added `wrkq.project.setShort` and `short` (T-14699); `sha256:3f36f085...`
 from c0e607e (`failureDetail`/`dischargedBy` on `WrkqEnvelope`, T-13013); it was
 `sha256:7ef5b72a...` since `wrkq.commit.wait` and the `ext` methods (6c0582b..b3339db), `sha256:c79874ef...` from
 5fbf10c and `sha256:3d3ffa73...` from 95b3340).
@@ -21,7 +21,7 @@ stdio server and exposes `client.wrkq.*` and `client.wrkf.*`. Every CLI also rid
   more. An unknown method fails with JSON-RPC `-32601 method not found`. Domain errors carry
   `error.data.code` (`WRKQ_VALIDATION`, `WRKQ_CONFLICT`, ...) and `retryable`. An unknown param key is refused
   `-32602 invalid params: unknown field "tsak" for wrkq.task.show`, with `data.field`, so a misspelled selector
-  no longer slips through. `wrkq rpc` without `--stdio` is refused. The catalog has 191 methods since cb84f74 (190 at 401c525), among them
+  no longer slips through. `wrkq rpc` without `--stdio` is refused. The catalog has 194 methods with T-15243 (191 before it), among them
   `wrkq.commit.wait` (feature 1) and `wrkq.ext.put|show|listView|delete` (feature 2); new codes include
   `WRKQ_EXT_INVALID`, `WRKQ_EXT_QUOTA`, `WRKQ_META_KEY_RESERVED`, `WRKQ_COVERS_REQUIRES_WORKSTREAM` and
   `WRKQ_WORKSTREAM_NOT_CLAIMABLE` (all but `WRKQ_EXT_QUOTA`, 256 records per subject by source read, driven

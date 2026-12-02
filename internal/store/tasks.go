@@ -8,7 +8,6 @@ import (
 
 	"github.com/lherron/wrkq/internal/attribution"
 	"github.com/lherron/wrkq/internal/domain"
-	"github.com/lherron/wrkq/internal/events"
 	"github.com/lherron/wrkq/internal/webhooks"
 )
 
@@ -80,21 +79,26 @@ func (ts *TaskStore) Create(actorUUID string, params CreateParams) (*CreateResul
 // CreateWithAttribution creates a task using canonical external principal
 // attribution. Legacy actor UUIDs are optional display/cache metadata only.
 func (ts *TaskStore) CreateWithAttribution(attr attribution.Attribution, params CreateParams) (*CreateResult, error) {
+	var result *CreateResult
+	err := ts.WithTaskTransaction(params.Via, func(_ *sql.Tx, w *TaskWriter) error {
+		var err error
+		result, err = w.Create(attr, params)
+		return err
+	})
+	return result, err
+}
+
+// Create inserts a task and queues its webhook for dispatch after commit.
+func (w *TaskWriter) Create(attr attribution.Attribution, params CreateParams) (*CreateResult, error) {
 	if err := requireAttribution(attr); err != nil {
 		return nil, err
 	}
+	tx, ew := w.tx, w.events
 	if params.Meta != nil {
 		if err := CheckTaskMeta(json.RawMessage(*params.Meta)); err != nil {
 			return nil, err
 		}
 	}
-	var result *CreateResult
-	var webhookCtx webhooks.EventContext
-	via := params.Via
-	if via == "" {
-		via = "cli"
-	}
-
 	// Default kind to "task" if not provided
 	kind := params.Kind
 	if kind == "" {
@@ -105,233 +109,219 @@ func (ts *TaskStore) CreateWithAttribution(attr attribution.Attribution, params 
 		creatorScope = params.CreatorScopeRef
 	}
 
-	err := ts.store.withTx(func(tx *sql.Tx, ew *events.Writer) error {
-		// The server derives named-subtask identity and residency inside the write transaction.
-		taskID := ""
-		if params.SubtaskOwnerUUID != nil {
-			var ownerID, ownerState string
-			var ownerOwner sql.NullString
-			if err := tx.QueryRow("SELECT id, project_uuid, state, subtask_owner_uuid FROM tasks WHERE uuid = ?", *params.SubtaskOwnerUUID).Scan(&ownerID, &params.ProjectUUID, &ownerState, &ownerOwner); err != nil {
-				return fmt.Errorf("subtask owner not found: %w", err)
-			}
-			if ownerOwner.Valid {
-				return fmt.Errorf("subtask owner must be an ordinary task")
-			}
-			if ownerState == "archived" || ownerState == "deleted" {
-				return fmt.Errorf("cannot create subtask under archived or deleted owner")
-			}
-			if params.ParentTaskUUID != nil || params.CampaignUUID != nil {
-				return fmt.Errorf("subtask cannot have parent or campaign")
-			}
-			taskID = ownerID + "." + params.Slug
+	// The server derives named-subtask identity and residency inside the write transaction.
+	taskID := ""
+	if params.SubtaskOwnerUUID != nil {
+		var ownerID, ownerState string
+		var ownerOwner sql.NullString
+		if err := tx.QueryRow("SELECT id, project_uuid, state, subtask_owner_uuid FROM tasks WHERE uuid = ?", *params.SubtaskOwnerUUID).Scan(&ownerID, &params.ProjectUUID, &ownerState, &ownerOwner); err != nil {
+			return nil, fmt.Errorf("subtask owner not found: %w", err)
 		}
-		// Build query - include uuid column only if forcing a specific UUID
-		var query string
-		var args []interface{}
+		if ownerOwner.Valid {
+			return nil, fmt.Errorf("subtask owner must be an ordinary task")
+		}
+		if ownerState == "archived" || ownerState == "deleted" {
+			return nil, fmt.Errorf("cannot create subtask under archived or deleted owner")
+		}
+		if params.ParentTaskUUID != nil || params.CampaignUUID != nil {
+			return nil, fmt.Errorf("subtask cannot have parent or campaign")
+		}
+		taskID = ownerID + "." + params.Slug
+	}
+	// Build query - include uuid column only if forcing a specific UUID
+	var query string
+	var args []interface{}
 
-		if params.UUID != "" {
-			query = `INSERT INTO tasks (uuid, id, slug, title, description, specification, project_uuid, state, priority, kind,
-				parent_task_uuid, subtask_owner_uuid, assignee_principal_ref, requester_principal_ref, requester_scope_ref, requested_by_project_id, assigned_project_id, resolution,
-				workflow_preset, preset_version, phase, risk_class,
-				labels, meta, covers, due_at, start_at,
-				created_by_principal_ref, updated_by_principal_ref, created_by_scope_ref, updated_by_scope_ref)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-			args = append(args, params.UUID)
-		} else {
-			query = `INSERT INTO tasks (id, slug, title, description, specification, project_uuid, state, priority, kind,
-				parent_task_uuid, subtask_owner_uuid, assignee_principal_ref, requester_principal_ref, requester_scope_ref, requested_by_project_id, assigned_project_id, resolution,
-				workflow_preset, preset_version, phase, risk_class,
-				labels, meta, covers, due_at, start_at,
-				created_by_principal_ref, updated_by_principal_ref, created_by_scope_ref, updated_by_scope_ref)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-		}
-
-		// Common args for both cases
-		args = append(args,
-			taskID, // ordinary IDs auto-generated by trigger
-			params.Slug,
-			params.Title,
-			params.Description,
-			params.Specification,
-			params.ProjectUUID,
-			string(params.State),
-			params.Priority,
-			kind,
-			params.ParentTaskUUID,
-			params.SubtaskOwnerUUID,
-			params.AssigneePrincipalRef,
-			params.RequesterPrincipalRef,
-			params.RequesterScopeRef,
-			params.RequestedByProjectID,
-			params.AssignedProjectID,
-			params.Resolution,
-			params.WorkflowPreset,
-			params.PresetVersion,
-			params.Phase,
-			params.RiskClass,
-			params.Labels,
-			params.Meta,
-			params.Covers,
-			params.DueAt,
-			params.StartAt,
-			attr.PrincipalRef,
-			attr.PrincipalRef,
-			nullableScopeRef(creatorScope),
-			scopeSQL(attr),
-		)
-
-		res, err := tx.Exec(query, args...)
-		if err != nil {
-			return fmt.Errorf("failed to create task: %w", err)
-		}
-
-		// Get the UUID and ID of the created task
-		rowID, err := res.LastInsertId()
-		if err != nil {
-			return fmt.Errorf("failed to get last insert ID: %w", err)
-		}
-
-		var uuid, id string
-		var etag int64
-		err = tx.QueryRow("SELECT uuid, id, etag FROM tasks WHERE rowid = ?", rowID).Scan(&uuid, &id, &etag)
-		if err != nil {
-			return fmt.Errorf("failed to get task UUID: %w", err)
-		}
-		// Enrolment is staged before validation so create is a full admission
-		// path: wrkq.campaign.canonical-portfolio-authority requires create to
-		// be gated for RESIDENT and ENROLLED members alike, and the shared
-		// validator rejecting inside this transaction rolls the insert back.
-		if params.CampaignUUID != nil {
-			if _, err := tx.Exec("UPDATE tasks SET campaign_uuid = ? WHERE uuid = ?", *params.CampaignUUID, uuid); err != nil {
-				return fmt.Errorf("failed to enroll task in campaign: %w", err)
-			}
-		}
-		if params.SubtaskOwnerUUID == nil {
-			if err := validateEffectiveMembershipTx(tx, campaignValidation{
-				taskUUIDs:         []string{uuid},
-				residentAdmission: true,
-				enrollmentChange:  params.CampaignUUID != nil,
-			}); err != nil {
-				return err
-			}
-
-		}
-
-		// Insert causal lineage edges (caused_by) in the same transaction now that
-		// the new task UUID is known.
-		if len(params.CausedBy) > 0 {
-			if err := insertCausedByRows(tx, causedByAttribution{
-				principalRef: attr.PrincipalRef,
-				scope:        scopeSQL(attr),
-			}, uuid, params.CausedBy); err != nil {
-				return err
-			}
-		}
-
-		// Log event with structured payload
-		payload := map[string]interface{}{
-			"slug":     params.Slug,
-			"title":    params.Title,
-			"state":    string(params.State),
-			"priority": params.Priority,
-			"kind":     kind,
-		}
-		if params.ParentTaskUUID != nil {
-			payload["parent_task_uuid"] = *params.ParentTaskUUID
-		}
-		if params.AssigneePrincipalRef != nil {
-			payload["assignee_principal_ref"] = *params.AssigneePrincipalRef
-		}
-		if params.SubtaskOwnerUUID != nil {
-			payload["subtask_owner_uuid"] = *params.SubtaskOwnerUUID
-		}
-		if params.RequesterPrincipalRef != nil {
-			payload["requester_principal_ref"] = *params.RequesterPrincipalRef
-		}
-		if params.RequesterScopeRef != nil {
-			payload["requester_scope_ref"] = *params.RequesterScopeRef
-		}
-		if params.RequestedByProjectID != nil {
-			payload["requested_by_project_id"] = *params.RequestedByProjectID
-		}
-		if params.AssignedProjectID != nil {
-			payload["assigned_project_id"] = *params.AssignedProjectID
-		}
-		if params.Resolution != nil {
-			payload["resolution"] = *params.Resolution
-		}
-		if params.WorkflowPreset != nil {
-			payload["workflow_preset"] = *params.WorkflowPreset
-		}
-		if params.PresetVersion != nil {
-			payload["preset_version"] = *params.PresetVersion
-		}
-		if params.Phase != nil {
-			payload["phase"] = *params.Phase
-		}
-		if params.RiskClass != nil {
-			payload["risk_class"] = *params.RiskClass
-		}
-		if params.Labels != "" {
-			payload["labels"] = params.Labels
-		}
-		if params.DueAt != "" {
-			payload["due_at"] = params.DueAt
-		}
-		if params.StartAt != "" {
-			payload["start_at"] = params.StartAt
-		}
-		if params.Specification != "" {
-			payload["specification"] = params.Specification
-		}
-		if len(params.CausedBy) > 0 {
-			causedByIDs := make([]string, 0, len(params.CausedBy))
-			for _, ref := range params.CausedBy {
-				causedByIDs = append(causedByIDs, ref.FriendlyID)
-			}
-			payload["caused_by"] = causedByIDs
-		}
-
-		// The event carries the task's affiliation stamp so the project
-		// timeline can place the creation by production-time container, the
-		// same immutable stamp a state change carries. The webhook change set
-		// below is built from the unstamped fields.
-		eventPayload := make(map[string]interface{}, len(payload)+2)
-		for k, v := range payload {
-			eventPayload[k] = v
-		}
-		meta, err := logTaskEvent(tx, ew, attr, uuid, "task.created", &etag, eventPayload)
-		if err != nil {
-			return err
-		}
-		changed := sortedFieldNames(payload)
-		changes := make(map[string]webhooks.Change, len(payload))
-		for _, field := range changed {
-			changes[field] = webhooks.Change{From: nil, To: summarizeWebhookValue(field, payload[field])}
-		}
-		webhookCtx = webhooks.EventContext{
-			Metadata:     meta,
-			Event:        "created",
-			PrincipalRef: attr.PrincipalRef,
-			Via:          via,
-			Transition:   &webhooks.Transition{From: nil, To: stringPtr(string(params.State))},
-			Changed:      changed,
-			Changes:      changes,
-		}
-
-		result = &CreateResult{
-			UUID: uuid,
-			ID:   id,
-			ETag: etag,
-		}
-		return nil
-	})
-
-	if err == nil && result != nil {
-		webhooks.DispatchTaskEvent(ts.store.db, result.UUID, webhookCtx)
+	if params.UUID != "" {
+		query = `INSERT INTO tasks (uuid, id, slug, title, description, specification, project_uuid, state, priority, kind,
+			parent_task_uuid, subtask_owner_uuid, assignee_principal_ref, requester_principal_ref, requester_scope_ref, requested_by_project_id, assigned_project_id, resolution,
+			workflow_preset, preset_version, phase, risk_class,
+			labels, meta, covers, due_at, start_at,
+			created_by_principal_ref, updated_by_principal_ref, created_by_scope_ref, updated_by_scope_ref)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+		args = append(args, params.UUID)
+	} else {
+		query = `INSERT INTO tasks (id, slug, title, description, specification, project_uuid, state, priority, kind,
+			parent_task_uuid, subtask_owner_uuid, assignee_principal_ref, requester_principal_ref, requester_scope_ref, requested_by_project_id, assigned_project_id, resolution,
+			workflow_preset, preset_version, phase, risk_class,
+			labels, meta, covers, due_at, start_at,
+			created_by_principal_ref, updated_by_principal_ref, created_by_scope_ref, updated_by_scope_ref)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	}
 
-	return result, err
+	// Common args for both cases
+	args = append(args,
+		taskID, // ordinary IDs auto-generated by trigger
+		params.Slug,
+		params.Title,
+		params.Description,
+		params.Specification,
+		params.ProjectUUID,
+		string(params.State),
+		params.Priority,
+		kind,
+		params.ParentTaskUUID,
+		params.SubtaskOwnerUUID,
+		params.AssigneePrincipalRef,
+		params.RequesterPrincipalRef,
+		params.RequesterScopeRef,
+		params.RequestedByProjectID,
+		params.AssignedProjectID,
+		params.Resolution,
+		params.WorkflowPreset,
+		params.PresetVersion,
+		params.Phase,
+		params.RiskClass,
+		params.Labels,
+		params.Meta,
+		params.Covers,
+		params.DueAt,
+		params.StartAt,
+		attr.PrincipalRef,
+		attr.PrincipalRef,
+		nullableScopeRef(creatorScope),
+		scopeSQL(attr),
+	)
+
+	res, err := tx.Exec(query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create task: %w", err)
+	}
+
+	// Get the UUID and ID of the created task
+	rowID, err := res.LastInsertId()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get last insert ID: %w", err)
+	}
+
+	var uuid, id string
+	var etag int64
+	err = tx.QueryRow("SELECT uuid, id, etag FROM tasks WHERE rowid = ?", rowID).Scan(&uuid, &id, &etag)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get task UUID: %w", err)
+	}
+	// Enrolment is staged before validation so create is a full admission
+	// path: wrkq.campaign.canonical-portfolio-authority requires create to
+	// be gated for RESIDENT and ENROLLED members alike, and the shared
+	// validator rejecting inside this transaction rolls the insert back.
+	if params.CampaignUUID != nil {
+		if _, err := tx.Exec("UPDATE tasks SET campaign_uuid = ? WHERE uuid = ?", *params.CampaignUUID, uuid); err != nil {
+			return nil, fmt.Errorf("failed to enroll task in campaign: %w", err)
+		}
+	}
+	if params.SubtaskOwnerUUID == nil {
+		if err := validateEffectiveMembershipTx(tx, campaignValidation{
+			taskUUIDs:         []string{uuid},
+			residentAdmission: true,
+			enrollmentChange:  params.CampaignUUID != nil,
+		}); err != nil {
+			return nil, err
+		}
+
+	}
+
+	// Insert causal lineage edges (caused_by) in the same transaction now that
+	// the new task UUID is known.
+	if len(params.CausedBy) > 0 {
+		if err := insertCausedByRows(tx, causedByAttribution{
+			principalRef: attr.PrincipalRef,
+			scope:        scopeSQL(attr),
+		}, uuid, params.CausedBy); err != nil {
+			return nil, err
+		}
+	}
+
+	// Log event with structured payload
+	payload := map[string]interface{}{
+		"slug":     params.Slug,
+		"title":    params.Title,
+		"state":    string(params.State),
+		"priority": params.Priority,
+		"kind":     kind,
+	}
+	if params.ParentTaskUUID != nil {
+		payload["parent_task_uuid"] = *params.ParentTaskUUID
+	}
+	if params.AssigneePrincipalRef != nil {
+		payload["assignee_principal_ref"] = *params.AssigneePrincipalRef
+	}
+	if params.SubtaskOwnerUUID != nil {
+		payload["subtask_owner_uuid"] = *params.SubtaskOwnerUUID
+	}
+	if params.RequesterPrincipalRef != nil {
+		payload["requester_principal_ref"] = *params.RequesterPrincipalRef
+	}
+	if params.RequesterScopeRef != nil {
+		payload["requester_scope_ref"] = *params.RequesterScopeRef
+	}
+	if params.RequestedByProjectID != nil {
+		payload["requested_by_project_id"] = *params.RequestedByProjectID
+	}
+	if params.AssignedProjectID != nil {
+		payload["assigned_project_id"] = *params.AssignedProjectID
+	}
+	if params.Resolution != nil {
+		payload["resolution"] = *params.Resolution
+	}
+	if params.WorkflowPreset != nil {
+		payload["workflow_preset"] = *params.WorkflowPreset
+	}
+	if params.PresetVersion != nil {
+		payload["preset_version"] = *params.PresetVersion
+	}
+	if params.Phase != nil {
+		payload["phase"] = *params.Phase
+	}
+	if params.RiskClass != nil {
+		payload["risk_class"] = *params.RiskClass
+	}
+	if params.Labels != "" {
+		payload["labels"] = params.Labels
+	}
+	if params.DueAt != "" {
+		payload["due_at"] = params.DueAt
+	}
+	if params.StartAt != "" {
+		payload["start_at"] = params.StartAt
+	}
+	if params.Specification != "" {
+		payload["specification"] = params.Specification
+	}
+	if len(params.CausedBy) > 0 {
+		causedByIDs := make([]string, 0, len(params.CausedBy))
+		for _, ref := range params.CausedBy {
+			causedByIDs = append(causedByIDs, ref.FriendlyID)
+		}
+		payload["caused_by"] = causedByIDs
+	}
+
+	// The event carries the task's affiliation stamp so the project
+	// timeline can place the creation by production-time container, the
+	// same immutable stamp a state change carries. The webhook change set
+	// below is built from the unstamped fields.
+	eventPayload := make(map[string]interface{}, len(payload)+2)
+	for k, v := range payload {
+		eventPayload[k] = v
+	}
+	meta, err := logTaskEvent(tx, ew, attr, uuid, "task.created", &etag, eventPayload)
+	if err != nil {
+		return nil, err
+	}
+	changed := sortedFieldNames(payload)
+	changes := make(map[string]webhooks.Change, len(payload))
+	for _, field := range changed {
+		changes[field] = webhooks.Change{From: nil, To: summarizeWebhookValue(field, payload[field])}
+	}
+	w.pending = append(w.pending, pendingWebhook{taskUUID: uuid, ctx: webhooks.EventContext{
+		Metadata:     meta,
+		Event:        "created",
+		PrincipalRef: attr.PrincipalRef,
+		Via:          w.via,
+		Transition:   &webhooks.Transition{From: nil, To: stringPtr(string(params.State))},
+		Changed:      changed,
+		Changes:      changes,
+	}})
+	return &CreateResult{UUID: uuid, ID: id, ETag: etag}, nil
 }
 
 // GetByUUID retrieves a task by UUID.

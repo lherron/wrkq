@@ -157,7 +157,13 @@ import type {
   WrkqTaskClaimValidateParams,
   WrkqTaskCopyParams,
   WrkqTaskCopyResult,
+  WrkqTaskCreateFromWorkstreamParams,
+  WrkqTaskCreateFromWorkstreamResult,
+  WrkqTaskCreateLinkedParams,
+  WrkqTaskCreateLinkedResult,
   WrkqTaskCreateParams,
+  WrkqWorkstreamLinkTaskParams,
+  WrkqWorkstreamLinkTaskResult,
   WrkqTaskDeleteParams,
   WrkqTaskListParams,
   WrkqTaskListResult,
@@ -201,6 +207,8 @@ export interface WrkqTaskFacade {
  lsView(params: WrkqLsListViewParams): Promise<WrkqLsListView>;
  treeView(params: WrkqTreeViewParams): Promise<WrkqTreeView>;
   create(params: WrkqTaskCreateParams): Promise<WrkqTask>;
+  createLinked(params: WrkqTaskCreateLinkedParams): Promise<WrkqTaskCreateLinkedResult>;
+  createFromWorkstream(params: WrkqTaskCreateFromWorkstreamParams): Promise<WrkqTaskCreateFromWorkstreamResult>;
   show(params: WrkqTaskShowParams): Promise<WrkqTask>;
   list(params?: WrkqTaskListParams): Promise<WrkqTaskListResult>;
   findListView(params?: WrkqFindListViewParams): Promise<WrkqFindListView>;
@@ -446,10 +454,15 @@ export interface WrkqCommitFacade {
   wait(params?: WrkqCommitWaitParams): Promise<WrkqCommitWait>;
 }
 
+export interface WrkqWorkstreamFacade {
+  linkTask(params: WrkqWorkstreamLinkTaskParams): Promise<WrkqWorkstreamLinkTaskResult>;
+}
+
 export interface WrkqFacade {
   readonly commit: WrkqCommitFacade;
   readonly ext: WrkqExtFacade;
   readonly task: WrkqTaskFacade;
+  readonly workstream: WrkqWorkstreamFacade;
   readonly comment: WrkqCommentFacade;
   readonly attachment: WrkqAttachmentFacade;
   readonly relation: WrkqRelationFacade;

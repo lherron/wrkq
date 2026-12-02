@@ -41,4 +41,5 @@ export type {
   WrkqTaskFacade,
   WrkqWebhookFacade,
   WrkqWorkflowFacade,
+  WrkqWorkstreamFacade,
 } from "./facade.js";

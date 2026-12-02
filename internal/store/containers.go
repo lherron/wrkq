@@ -43,10 +43,22 @@ func (cs *ContainerStore) Create(actorUUID string, params ContainerCreateParams)
 
 // CreateWithAttribution creates a new container using canonical principal attribution.
 func (cs *ContainerStore) CreateWithAttribution(attr attribution.Attribution, params ContainerCreateParams) (*ContainerCreateResult, error) {
+	var result *ContainerCreateResult
+	err := cs.store.withTx(func(tx *sql.Tx, ew *events.Writer) error {
+		var err error
+		result, err = createContainerTx(tx, ew, attr, params)
+		return err
+	})
+	if err == nil && result.Campaign != nil {
+		dispatchCampaignConvert(cs.store, result.UUID, result.Campaign, attr)
+	}
+	return result, err
+}
+
+func createContainerTx(tx *sql.Tx, ew *events.Writer, attr attribution.Attribution, params ContainerCreateParams) (*ContainerCreateResult, error) {
 	if err := requireAttribution(attr); err != nil {
 		return nil, err
 	}
-	var result *ContainerCreateResult
 
 	// Default title to slug if not provided
 	title := params.Title
@@ -62,7 +74,7 @@ func (cs *ContainerStore) CreateWithAttribution(attr attribution.Attribution, pa
 	if err := domain.ValidateContainerKind(kind); err != nil {
 		return nil, err
 	}
-	rootUUID, err := RootContainerUUID(cs.store.db)
+	rootUUID, err := RootContainerUUID(tx)
 	if err != nil {
 		return nil, err
 	}
@@ -83,76 +95,69 @@ func (cs *ContainerStore) CreateWithAttribution(attr attribution.Attribution, pa
 		}
 	}
 
-	err = cs.store.withTx(func(tx *sql.Tx, ew *events.Writer) error {
-		if kind == string(domain.ContainerKindProject) {
-			if err := checkProjectSlugAgainstShort(tx, rootUUID, params.Slug); err != nil {
-				return err
-			}
+	if kind == string(domain.ContainerKindProject) {
+		if err := checkProjectSlugAgainstShort(tx, rootUUID, params.Slug); err != nil {
+			return nil, err
 		}
-		res, err := tx.Exec(`
-			INSERT INTO containers (
-				id, slug, title, parent_uuid, kind,
-				created_by_principal_ref, updated_by_principal_ref,
-				created_by_scope_ref, updated_by_scope_ref
-			)
-			VALUES ('', ?, ?, ?, ?, ?, ?, ?, ?)
-		`, params.Slug, title, params.ParentUUID, kind,
-			attr.PrincipalRef, attr.PrincipalRef,
-			scopeSQL(attr), scopeSQL(attr))
-		if err != nil {
-			return fmt.Errorf("failed to create container: %w", err)
-		}
-
-		// Get the UUID and ID of the created container
-		rowID, err := res.LastInsertId()
-		if err != nil {
-			return fmt.Errorf("failed to get last insert ID: %w", err)
-		}
-
-		var uuid, id string
-		var etag int64
-		err = tx.QueryRow("SELECT uuid, id, etag FROM containers WHERE rowid = ?", rowID).Scan(&uuid, &id, &etag)
-		if err != nil {
-			return fmt.Errorf("failed to get container UUID: %w", err)
-		}
-		if err := validateEffectiveMembershipTx(tx, campaignValidation{containers: true}); err != nil {
-			return err
-		}
-
-		// Log event with structured payload
-		payload := map[string]interface{}{
-			"slug":  params.Slug,
-			"title": title,
-			"kind":  kind,
-		}
-		if params.ParentUUID != nil {
-			payload["parent_uuid"] = *params.ParentUUID
-		}
-
-		if err := logContainerEvent(tx, ew, attr, uuid, "container.created", &etag, payload); err != nil {
-			return err
-		}
-
-		result = &ContainerCreateResult{
-			UUID: uuid,
-			ID:   id,
-			ETag: etag,
-		}
-		if params.CampaignState != "" {
-			campaign, err := convertCampaignTx(tx, ew, attr, uuid, params.CampaignState, nil, nil, nil, 0)
-			if err != nil {
-				return err
-			}
-			result.ETag = campaign.ETag
-			result.Campaign = campaign
-		}
-		return nil
-	})
-	if err == nil && result != nil && result.Campaign != nil {
-		dispatchCampaignConvert(cs.store, result.UUID, result.Campaign, attr)
+	}
+	res, err := tx.Exec(`
+		INSERT INTO containers (
+			id, slug, title, parent_uuid, kind,
+			created_by_principal_ref, updated_by_principal_ref,
+			created_by_scope_ref, updated_by_scope_ref
+		)
+		VALUES ('', ?, ?, ?, ?, ?, ?, ?, ?)
+	`, params.Slug, title, params.ParentUUID, kind,
+		attr.PrincipalRef, attr.PrincipalRef,
+		scopeSQL(attr), scopeSQL(attr))
+	if err != nil {
+		return nil, fmt.Errorf("failed to create container: %w", err)
 	}
 
-	return result, err
+	// Get the UUID and ID of the created container
+	rowID, err := res.LastInsertId()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get last insert ID: %w", err)
+	}
+
+	var uuid, id string
+	var etag int64
+	err = tx.QueryRow("SELECT uuid, id, etag FROM containers WHERE rowid = ?", rowID).Scan(&uuid, &id, &etag)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get container UUID: %w", err)
+	}
+	if err := validateEffectiveMembershipTx(tx, campaignValidation{containers: true}); err != nil {
+		return nil, err
+	}
+
+	// Log event with structured payload
+	payload := map[string]interface{}{
+		"slug":  params.Slug,
+		"title": title,
+		"kind":  kind,
+	}
+	if params.ParentUUID != nil {
+		payload["parent_uuid"] = *params.ParentUUID
+	}
+
+	if err := logContainerEvent(tx, ew, attr, uuid, "container.created", &etag, payload); err != nil {
+		return nil, err
+	}
+
+	result := &ContainerCreateResult{
+		UUID: uuid,
+		ID:   id,
+		ETag: etag,
+	}
+	if params.CampaignState != "" {
+		campaign, err := convertCampaignTx(tx, ew, attr, uuid, params.CampaignState, nil, nil, nil, 0)
+		if err != nil {
+			return nil, err
+		}
+		result.ETag = campaign.ETag
+		result.Campaign = campaign
+	}
+	return result, nil
 }
 
 func defaultContainerTitle(slug string) string {

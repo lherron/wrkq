@@ -167,6 +167,35 @@ type TaskCreateParams struct {
 	IdempotencyKey        string         `json:"idempotencyKey,omitempty"`
 }
 
+// TaskCreateLinkedParams adds a workstream and required receipt key to the flat create request.
+type TaskCreateLinkedParams struct {
+	TaskCreateParams
+	WorkstreamID   string `json:"workstreamId"`
+	IdempotencyKey string `json:"idempotencyKey"`
+}
+
+type TaskCreateLinkedResult struct {
+	Task       *WrkqTask `json:"task"`
+	Workstream *WrkqTask `json:"workstream"`
+}
+
+type TaskCreateFromWorkstreamResult struct {
+	Task         *WrkqTask `json:"task"`
+	Workstream   *WrkqTask `json:"workstream,omitempty"`
+	LegacyReplay bool      `json:"legacyReplay"`
+}
+
+type WorkstreamLinkTaskParams struct {
+	WorkstreamID   string `json:"workstreamId"`
+	TaskID         string `json:"taskId"`
+	IdempotencyKey string `json:"idempotencyKey"`
+}
+
+type WorkstreamLinkTaskResult struct {
+	Workstream *WrkqTask `json:"workstream"`
+	Added      bool      `json:"added"`
+}
+
 // TaskShowParams mirrors WrkqTaskShowParams.
 type TaskShowParams struct {
 	Task string `json:"task"`

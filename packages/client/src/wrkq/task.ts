@@ -47,8 +47,45 @@ export interface WrkqTaskCreateParams {
   riskClass?: WrkqRiskClass;
   /** Campaign ID/path to enroll the new task in; the task keeps its own project. */
   campaign?: string;
+  requestedBy?: string;
+  assignedProject?: string;
+  resolution?: "done" | "wont_do" | "duplicate" | "needs_info";
+  metaRaw?: string;
+  dueAt?: string;
+  startAt?: string;
+  causedBy?: string[];
+  forceUuid?: string;
   principalRef?: string;
   idempotencyKey?: string;
+}
+
+export interface WrkqTaskCreateLinkedParams extends WrkqTaskCreateParams {
+  workstreamId: string;
+  idempotencyKey: string;
+}
+
+export interface WrkqTaskCreateLinkedResult {
+  task: WrkqTask;
+  workstream: WrkqTask;
+}
+
+export type WrkqTaskCreateFromWorkstreamParams = WrkqTaskCreateLinkedParams;
+
+export interface WrkqTaskCreateFromWorkstreamResult {
+  task: WrkqTask;
+  workstream?: WrkqTask;
+  legacyReplay: boolean;
+}
+
+export interface WrkqWorkstreamLinkTaskParams {
+  workstreamId: string;
+  taskId: string;
+  idempotencyKey: string;
+}
+
+export interface WrkqWorkstreamLinkTaskResult {
+  workstream: WrkqTask;
+  added: boolean;
 }
 
 export interface WrkqTaskShowParams {

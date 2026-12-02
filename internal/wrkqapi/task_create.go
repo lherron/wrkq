@@ -23,32 +23,42 @@ const nsTaskCreate = "wrkq.task.create"
 // TaskCreate creates a task and returns the WrkqTask DTO. It enforces mandatory
 // idempotency when an idempotencyKey is supplied (§8.2).
 func (a *API) TaskCreate(ctx context.Context, p TaskCreateParams) (*WrkqTask, error) {
-	if err := ctx.Err(); err != nil {
+	if err := validateCreateTitle(ctx, p.Title); err != nil {
 		return nil, err
 	}
-	if strings.TrimSpace(p.Title) == "" {
-		return nil, NewValidationError("title is required", map[string]any{
+	var hash string
+	if p.IdempotencyKey != "" {
+		hash = ordinaryCreateHash(p)
+	}
+	return taskWriteWithReceipt(a, nsTaskCreate, p.IdempotencyKey, hash, nil,
+		func(tx *sql.Tx, writer *store.TaskWriter) (*WrkqTask, error) {
+			attr, err := a.attributionFor(ctx, p.PrincipalRef)
+			if err != nil {
+				return nil, err
+			}
+			return a.createTaskTx(ctx, tx, writer, attr, p)
+		})
+}
+
+func ordinaryCreateHash(p TaskCreateParams) string {
+	p.IdempotencyKey = ""
+	return canonicalRequestHash(p)
+}
+
+func validateCreateTitle(ctx context.Context, title string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if strings.TrimSpace(title) == "" {
+		return NewValidationError("title is required", map[string]any{
 			"field":    "title",
 			"expected": "non-empty string",
 		})
 	}
+	return nil
+}
 
-	var requestHash string
-	if p.IdempotencyKey != "" {
-		hp := p
-		hp.IdempotencyKey = ""
-		requestHash = canonicalRequestHash(hp)
-		if raw, ok, err := a.idempotentReplay(nsTaskCreate, p.IdempotencyKey, requestHash); err != nil {
-			return nil, err
-		} else if ok {
-			var dto WrkqTask
-			if err := json.Unmarshal(raw, &dto); err != nil {
-				return nil, NewInternalError(err)
-			}
-			return &dto, nil
-		}
-	}
-
+func (a *API) createTaskTx(ctx context.Context, tx *sql.Tx, writer *store.TaskWriter, attr attribution.Attribution, p TaskCreateParams) (*WrkqTask, error) {
 	var projectUUID, slug string
 	var subtaskOwnerUUID *string
 	var err error
@@ -59,7 +69,7 @@ func (a *API) TaskCreate(ctx context.Context, p TaskCreateParams) (*WrkqTask, er
 		if p.Path != "" || p.Project != "" || p.ParentTask != "" || p.Campaign != "" {
 			return nil, NewValidationError("subtaskOwner refuses path, project, parentTask and campaign", nil)
 		}
-		ownerUUID, ownerID, e := selectors.ResolveTask(a.db, p.SubtaskOwner)
+		ownerUUID, ownerID, e := selectors.ResolveTask(tx, p.SubtaskOwner)
 		if e != nil {
 			return nil, NewNotFoundError(p.SubtaskOwner, "task")
 		}
@@ -72,7 +82,7 @@ func (a *API) TaskCreate(ctx context.Context, p TaskCreateParams) (*WrkqTask, er
 		if p.Slug != "" {
 			return nil, NewValidationError("slug requires subtaskOwner", nil)
 		}
-		projectUUID, slug, err = a.resolveCreateTarget(ctx, p)
+		projectUUID, slug, err = a.resolveCreateTarget(ctx, tx, writer, p)
 		if err != nil {
 			return nil, err
 		}
@@ -119,7 +129,7 @@ func (a *API) TaskCreate(ctx context.Context, p TaskCreateParams) (*WrkqTask, er
 
 	var parentTaskUUID *string
 	if strings.TrimSpace(p.ParentTask) != "" {
-		uuid, _, rerr := selectors.ResolveTask(a.db, p.ParentTask)
+		uuid, _, rerr := selectors.ResolveTask(tx, p.ParentTask)
 		if rerr != nil {
 			return nil, NewNotFoundError(p.ParentTask, "task")
 		}
@@ -143,14 +153,14 @@ func (a *API) TaskCreate(ctx context.Context, p TaskCreateParams) (*WrkqTask, er
 		return nil, merr
 	}
 
-	covers, cerr := a.validateCovers(p.Kind, p.Covers)
+	covers, cerr := validateCoversOn(tx, p.Kind, p.Covers)
 	if cerr != nil {
 		return nil, cerr
 	}
 
 	var causedByRefs []store.CausedByRef
 	if len(p.CausedBy) > 0 {
-		refs, cerr := causedby.ResolveTokens(a.db, p.CausedBy, "")
+		refs, cerr := causedby.ResolveTokens(tx, p.CausedBy, "")
 		if cerr != nil {
 			return nil, NewValidationError(cerr.Error(), map[string]any{"field": "causedBy"})
 		}
@@ -162,18 +172,14 @@ func (a *API) TaskCreate(ctx context.Context, p TaskCreateParams) (*WrkqTask, er
 	// constraint: a campaign may enroll a task resident in any project.
 	var campaignUUID *string
 	if strings.TrimSpace(p.Campaign) != "" {
-		uuid, _, cerr := selectors.ResolveContainer(a.db, p.Campaign)
+		uuid, _, cerr := selectors.ResolveContainer(tx, p.Campaign)
 		if cerr != nil {
 			return nil, NewNotFoundError(p.Campaign, "campaign")
 		}
 		campaignUUID = &uuid
 	}
 
-	attr, aerr := a.attributionFor(ctx, p.PrincipalRef)
-	if aerr != nil {
-		return nil, aerr
-	}
-	result, err := a.store.Tasks.CreateWithAttribution(attr, store.CreateParams{
+	result, err := writer.Create(attr, store.CreateParams{
 		UUID:                  p.ForceUUID,
 		Slug:                  slug,
 		Title:                 p.Title,
@@ -199,7 +205,6 @@ func (a *API) TaskCreate(ctx context.Context, p TaskCreateParams) (*WrkqTask, er
 		RiskClass:             riskClass,
 		CausedBy:              causedByRefs,
 		CampaignUUID:          campaignUUID,
-		Via:                   "rpc",
 	})
 	if err != nil {
 		if isUniqueViolation(err) {
@@ -216,24 +221,15 @@ func (a *API) TaskCreate(ctx context.Context, p TaskCreateParams) (*WrkqTask, er
 		return nil, mapStoreError(err, "")
 	}
 
-	dto, err := a.loadTask(ctx, result.UUID)
-	if err != nil {
-		return nil, err
-	}
-	if p.IdempotencyKey != "" {
-		if serr := a.idempotentStore(nsTaskCreate, p.IdempotencyKey, requestHash, dto); serr != nil {
-			return nil, serr
-		}
-	}
-	return dto, nil
+	return loadTaskOn(ctx, tx, result.UUID)
 }
 
 // resolveCreateTarget resolves the destination project UUID and task slug for a
 // create request from its path/project selectors (or defaults).
-func (a *API) resolveCreateTarget(ctx context.Context, p TaskCreateParams) (projectUUID, slug string, err error) {
+func (a *API) resolveCreateTarget(ctx context.Context, tx *sql.Tx, writer *store.TaskWriter, p TaskCreateParams) (projectUUID, slug string, err error) {
 	switch {
 	case strings.TrimSpace(p.Path) != "":
-		parentUUID, finalSlug, _, rerr := selectors.ResolveParentContainer(a.db, p.Path)
+		parentUUID, finalSlug, _, rerr := selectors.ResolveParentContainer(tx, p.Path)
 		if rerr != nil {
 			// The missing thing is the parent container, not the task path being
 			// created: name the parent so the caller creates the right thing.
@@ -243,20 +239,20 @@ func (a *API) resolveCreateTarget(ctx context.Context, p TaskCreateParams) (proj
 		if parentUUID != nil {
 			projectUUID = *parentUUID
 		} else {
-			projectUUID, err = a.defaultProjectUUID(ctx)
+			projectUUID, err = a.defaultProjectUUID(ctx, tx, writer)
 			if err != nil {
 				return "", "", err
 			}
 		}
 	case strings.TrimSpace(p.Project) != "":
-		uuid, _, rerr := selectors.ResolveContainer(a.db, p.Project)
+		uuid, _, rerr := selectors.ResolveContainer(tx, p.Project)
 		if rerr != nil {
 			return "", "", NewNotFoundError(p.Project, "container")
 		}
 		projectUUID = uuid
 		slug = slugFromTitle(p.Title)
 	default:
-		projectUUID, err = a.defaultProjectUUID(ctx)
+		projectUUID, err = a.defaultProjectUUID(ctx, tx, writer)
 		if err != nil {
 			return "", "", err
 		}
@@ -268,9 +264,9 @@ func (a *API) resolveCreateTarget(ctx context.Context, p TaskCreateParams) (proj
 // defaultProjectUUID returns the first project container. Tasks cannot live
 // directly under the root container, so when no project exists yet (e.g. a
 // freshly migrated database) a default "inbox" project is auto-created.
-func (a *API) defaultProjectUUID(ctx context.Context) (string, error) {
+func (a *API) defaultProjectUUID(ctx context.Context, tx *sql.Tx, writer *store.TaskWriter) (string, error) {
 	var uuid string
-	err := a.db.QueryRow("SELECT uuid FROM containers WHERE kind = 'project' ORDER BY id LIMIT 1").Scan(&uuid)
+	err := tx.QueryRow("SELECT uuid FROM containers WHERE kind = 'project' ORDER BY id LIMIT 1").Scan(&uuid)
 	if err == nil {
 		return uuid, nil
 	}
@@ -281,15 +277,11 @@ func (a *API) defaultProjectUUID(ctx context.Context) (string, error) {
 	if aerr != nil {
 		return "", aerr
 	}
-	res, cerr := a.store.Containers.CreateWithAttribution(attr, store.ContainerCreateParams{
-		Slug:  "inbox",
-		Title: "Inbox",
-		Kind:  "project",
-	})
-	if cerr != nil {
-		return "", mapStoreError(cerr, "")
+	uuid, err = writer.CreateInbox(attr)
+	if err != nil {
+		return "", mapStoreError(err, "")
 	}
-	return res.UUID, nil
+	return uuid, nil
 }
 
 func slugFromTitle(title string) string {

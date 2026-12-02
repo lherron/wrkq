@@ -68,6 +68,9 @@ var methodCatalog = []string{
 	"rpc.exit",
 	"$/cancelRequest",
 	"wrkq.task.create",
+	"wrkq.task.createLinked",
+	"wrkq.task.createFromWorkstream",
+	"wrkq.workstream.linkTask",
 	"wrkq.task.show",
 	"wrkq.task.catView",
 	"wrkq.task.list",
@@ -257,6 +260,11 @@ var dtoCatalog = []string{
 	"RPCInitializeResult", // rpc.initialize compatibility handshake, including server build provenance
 	"WrkqTask",
 	"WrkqTaskCreateParams",
+	"WrkqTaskCreateLinkedParams",
+	"WrkqTaskCreateLinkedResult",
+	"WrkqTaskCreateFromWorkstreamResult",
+	"WrkqWorkstreamLinkTaskParams",
+	"WrkqWorkstreamLinkTaskResult",
 	"WrkqTaskListParams",
 	"WrkqTaskUpdateParams", // scoped writer attribution on task mutations
 	"WrkqCommentAddParams", // scoped writer attribution on comment mutations

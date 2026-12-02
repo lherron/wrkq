@@ -3,6 +3,7 @@
 package wrkqapi
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 )
@@ -21,6 +22,32 @@ func (p *TaskCreateParams) UnmarshalJSON(b []byte) error {
 		return err
 	}
 	*p = TaskCreateParams(out)
+	return nil
+}
+
+func (p *TaskCreateLinkedParams) UnmarshalJSON(b []byte) error {
+	// Decode the flat fields without promoting TaskCreateParams.UnmarshalJSON,
+	// which only knows the legacy request.
+	type createFields TaskCreateParams
+	var wire struct {
+		createFields
+		WorkstreamID   string          `json:"workstreamId"`
+		IdempotencyKey string          `json:"idempotencyKey"`
+		Actor          json.RawMessage `json:"actor"`
+	}
+	dec := json.NewDecoder(bytes.NewReader(b))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&wire); err != nil {
+		return err
+	}
+	if wire.Actor != nil {
+		return fmt.Errorf("unsupported task create field %q; use principalRef", "actor")
+	}
+	*p = TaskCreateLinkedParams{
+		TaskCreateParams: TaskCreateParams(wire.createFields),
+		WorkstreamID:     wire.WorkstreamID,
+		IdempotencyKey:   wire.IdempotencyKey,
+	}
 	return nil
 }
 

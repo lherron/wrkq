@@ -188,6 +188,12 @@ var dtoSchemaTypes = map[string]reflect.Type{
 	"WrkfActionClaimPredecessor":      dtoType[wrkfapi.ActionClaimPredecessor](),
 	"WrkfWatchSnapshot":               dtoType[wrkfapi.WatchSnapshot](),
 	"WrkfWatchEventsResult":           dtoType[wrkfapi.WatchEventsResult](),
+
+	"WrkqTaskCreateLinkedParams":         dtoType[wrkqapi.TaskCreateLinkedParams](),
+	"WrkqTaskCreateLinkedResult":         dtoType[wrkqapi.TaskCreateLinkedResult](),
+	"WrkqTaskCreateFromWorkstreamResult": dtoType[wrkqapi.TaskCreateFromWorkstreamResult](),
+	"WrkqWorkstreamLinkTaskParams":       dtoType[wrkqapi.WorkstreamLinkTaskParams](),
+	"WrkqWorkstreamLinkTaskResult":       dtoType[wrkqapi.WorkstreamLinkTaskResult](),
 }
 
 func dtoType[T any]() reflect.Type {

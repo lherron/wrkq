@@ -485,6 +485,9 @@ cursors with a limit+1 probe; `nextCursor` is omitted on the last page.
 
 ```
 wrkq.task.create      [required]
+wrkq.task.createLinked
+wrkq.task.createFromWorkstream
+wrkq.workstream.linkTask
 wrkq.task.show        [required]
 wrkq.task.catView     [CLI compatibility projection — see note]
 wrkq.task.lsView      [CLI compatibility list projection — see note]
@@ -778,7 +781,8 @@ interface WrkqTaskCreateParams {
   title: string;
   description?: string;
   specification?: string;
-  kind?: "task" | "subtask" | "spike" | "bug" | "chore";
+  kind?: "task" | "subtask" | "spike" | "bug" | "chore" | "workstream";
+  covers?: { container?: string; tasks?: string[] };
   priority?: number;
   state?: WrkqTaskState;
   riskClass?: string;
@@ -797,8 +801,27 @@ interface WrkqTaskCreateParams {
   causedBy?: string[];   // causal lineage: friendly task IDs (^T-[0-9]{5}$), ordered + de-duplicated server-side
   campaign?: string;  // campaign ENROLMENT at create time: container selector, no project constraint
   forceUuid?: string; // lowercase UUIDv4, mirrors `wrkq touch --force-uuid`
+  principalRef?: string;
   idempotencyKey?: string;
 }
+
+interface WrkqTaskCreateLinkedParams extends WrkqTaskCreateParams {
+  workstreamId: string;
+  idempotencyKey: string;
+}
+interface WrkqTaskCreateLinkedResult { task: WrkqTask; workstream: WrkqTask }
+type WrkqTaskCreateFromWorkstreamParams = WrkqTaskCreateLinkedParams;
+interface WrkqTaskCreateFromWorkstreamResult {
+  task: WrkqTask;
+  workstream?: WrkqTask;
+  legacyReplay: boolean;
+}
+interface WrkqWorkstreamLinkTaskParams {
+  workstreamId: string;
+  taskId: string;
+  idempotencyKey: string;
+}
+interface WrkqWorkstreamLinkTaskResult { workstream: WrkqTask; added: boolean }
 
 interface WrkqTaskShowParams { task: string }
 
@@ -2653,6 +2676,9 @@ These wrkq mutations enforce replay when a non-empty `idempotencyKey` is supplie
 
 ```
 wrkq.task.create
+wrkq.task.createLinked
+wrkq.task.createFromWorkstream
+wrkq.workstream.linkTask
 wrkq.task.update
 wrkq.task.copy
 wrkq.comment.add
@@ -2689,6 +2715,48 @@ Replay produces no extra event or webhook. Other methods retain their individual
 transaction/replay mechanisms; an accepted DTO field alone does not establish
 atomic replay for another method. See `internal/wrkqapi/task_update.go` and
 `internal/store/task_update.go`.
+
+#### Workstream coverage
+
+`wrkq.task.createLinked` accepts the flat create request and atomically creates
+the task and appends its ID to the workstream's `covers.tasks`.
+`wrkq.workstream.linkTask` appends the ID of an existing task. Both require a
+nonempty key and an exact canonical W-id or legacy T-id of a nonterminal
+workstream. An existing subject requires an exact T-id, including named
+subtasks, and may be from any project or a terminal state other than deleted.
+The subject must be a task distinct from the workstream. The add preserves
+`covers.container` and existing task IDs in order, including unresolved IDs.
+An already-covered subject under a fresh key returns `added: false` with the
+current snapshot and emits no workstream edit. Legacy `wrkq.task.update` still
+supports replacing or clearing covers with an optional etag fence.
+
+`wrkq.task.createFromWorkstream` uses the same flat request and atomic add
+for kernel automatic creation. The bound caller scope must name the exact
+canonical W-id. A fresh create returns the task and workstream with
+`legacyReplay: false`. During cutover it may replay a matching ordinary
+create receipt when the original `task.created` event records the same
+creator principal and normalized scope. Such a replay returns the original
+task and `legacyReplay: true`, with no workstream field. It preserves the
+original receipt and leaves coverage and events untouched, even if the
+workstream is no longer open or present. The legacy hash covers the original
+ordinary parameters, including any requester fields. Legacy receipts have
+no authenticated node identity.
+
+The three create methods share a receipt namespace. The two workstream
+create modes hash their mode, full request fields, effective writer principal
+and scope, and authenticated node. The explicit link method binds the same
+caller and node metadata in its own namespace. Changing a request or crossing
+create modes under a used key returns `WRKQ_CONFLICT`, subject to the automatic
+cutover replay above. Ordinary create retains its original hash and task result.
+Successful replays return the committed snapshot before lifecycle or selector
+checks. Attribution comes from the caller binding. A per-frame `principalRef`
+on a linked create must agree with that binding.
+
+Receipt lookup, task creation, workstream coverage, mutation events, and
+snapshots commit under one SQLite writer transaction. Workstream edits emit
+the existing `task.updated` event with the `covers` object. Webhook dispatch
+follows commit. Clients and owner must activate with the same strict catalog
+hash. An owner lacking these methods refuses them by name.
 
 ### 8.3 wrkf transition CAS
 

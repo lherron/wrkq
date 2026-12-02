@@ -107,6 +107,15 @@ func registerWrkqMethods(s *Server, api *wrkfapi.API, opts RegistryOptions) {
 	s.Register("wrkq.task.create", apiHandler(func(ctx context.Context, p wrkqapi.TaskCreateParams) (any, error) {
 		return wq.TaskCreate(ctx, p)
 	}))
+	s.Register("wrkq.task.createLinked", apiHandler(func(ctx context.Context, p wrkqapi.TaskCreateLinkedParams) (any, error) {
+		return wq.TaskCreateLinked(ctx, p)
+	}))
+	s.Register("wrkq.task.createFromWorkstream", apiHandler(func(ctx context.Context, p wrkqapi.TaskCreateLinkedParams) (any, error) {
+		return wq.TaskCreateFromWorkstream(ctx, p)
+	}))
+	s.Register("wrkq.workstream.linkTask", apiHandler(func(ctx context.Context, p wrkqapi.WorkstreamLinkTaskParams) (any, error) {
+		return wq.WorkstreamLinkTask(ctx, p)
+	}))
 	s.Register("wrkq.task.show", apiHandler(func(ctx context.Context, p wrkqapi.TaskShowParams) (any, error) {
 		return wq.TaskShow(ctx, p)
 	}))

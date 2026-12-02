@@ -138,6 +138,10 @@ class WorkClientImpl implements WorkClient {
       treeView: (p) => this.call("wrkq.task.treeView", p),
       create: async (p) =>
         this.call("wrkq.task.create", rejectLegacyActorAttribution(p)),
+      createLinked: async (p) =>
+        this.call("wrkq.task.createLinked", rejectLegacyActorAttribution(p)),
+      createFromWorkstream: async (p) =>
+        this.call("wrkq.task.createFromWorkstream", rejectLegacyActorAttribution(p)),
       show: (p) => this.call("wrkq.task.show", p),
       list: (p) => this.call("wrkq.task.list", p ?? {}),
       findListView: (p) => this.call("wrkq.task.findListView", p ?? {}),
@@ -150,6 +154,9 @@ class WorkClientImpl implements WorkClient {
       delete: (p) => this.call("wrkq.task.delete", p),
       restore: (p) => this.call("wrkq.task.restore", p),
       copy: (p) => this.call("wrkq.task.copy", p),
+    },
+    workstream: {
+      linkTask: (p) => this.call("wrkq.workstream.linkTask", p),
     },
     comment: {
       add: (p) => this.call("wrkq.comment.add", p),
