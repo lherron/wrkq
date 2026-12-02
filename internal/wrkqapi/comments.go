@@ -20,7 +20,7 @@ const nsCommentAdd = "wrkq.comment.add"
 
 // CommentAdd appends a comment to exactly one task or container and returns the
 // WrkqComment DTO.
-// Idempotency is honored when an idempotencyKey is supplied (§8.2).
+// With an idempotencyKey, the comment, event, and result receipt commit together.
 func (a *API) CommentAdd(ctx context.Context, p CommentAddParams) (*WrkqComment, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -34,17 +34,18 @@ func (a *API) CommentAdd(ctx context.Context, p CommentAddParams) (*WrkqComment,
 	if err := domain.ValidateCommentKind(p.Kind); err != nil {
 		return nil, NewValidationError(err.Error(), map[string]any{"field": "kind"})
 	}
-	parent, err := a.resolveCommentParent(p.Task, p.Container)
+	tx, err := a.db.Begin()
 	if err != nil {
-		return nil, err
+		return nil, NewInternalError(err)
 	}
+	defer func() { _ = tx.Rollback() }()
 
 	var requestHash string
 	if p.IdempotencyKey != "" {
 		hp := p
 		hp.IdempotencyKey = ""
 		requestHash = canonicalRequestHash(hp)
-		if raw, ok, rerr := a.idempotentReplay(nsCommentAdd, p.IdempotencyKey, requestHash); rerr != nil {
+		if raw, ok, rerr := idempotentReplayOn(tx, nsCommentAdd, p.IdempotencyKey, requestHash); rerr != nil {
 			return nil, rerr
 		} else if ok {
 			var dto WrkqComment
@@ -55,6 +56,10 @@ func (a *API) CommentAdd(ctx context.Context, p CommentAddParams) (*WrkqComment,
 		}
 	}
 
+	parent, err := resolveCommentParentOn(tx, p.Task, p.Container)
+	if err != nil {
+		return nil, err
+	}
 	attr, aerr := a.attributionForScope(ctx, p.Actor, p.ScopeRef)
 	if aerr != nil {
 		return nil, aerr
@@ -67,7 +72,8 @@ func (a *API) CommentAdd(ctx context.Context, p CommentAddParams) (*WrkqComment,
 	if p.Meta != nil {
 		metaStr = metaString(p.Meta)
 	}
-	result, err := a.store.Comments.CreateWithAttribution(attr, store.CommentCreateParams{
+	eventsWriter := events.NewWriter(a.db.DB)
+	result, err := a.store.Comments.CreateTxWithAttribution(tx, eventsWriter, attr, store.CommentCreateParams{
 		TaskUUID:      parent.taskUUID,
 		ContainerUUID: parent.containerUUID,
 		Kind:          p.Kind,
@@ -79,18 +85,21 @@ func (a *API) CommentAdd(ctx context.Context, p CommentAddParams) (*WrkqComment,
 	if err != nil {
 		return nil, mapStoreError(err, parent.selector)
 	}
-	if parent.taskUUID != "" {
-		webhooks.DispatchCommentCreated(a.db, parent.taskUUID, result.EventMeta, attr.PrincipalRef, "rpc")
-	}
-
-	dto, err := a.loadComment(result.UUID, parent.taskID, parent.containerID)
+	dto, err := loadCommentOn(tx, result.UUID, parent.taskID, parent.containerID)
 	if err != nil {
 		return nil, err
 	}
 	if p.IdempotencyKey != "" {
-		if serr := a.idempotentStore(nsCommentAdd, p.IdempotencyKey, requestHash, dto); serr != nil {
+		if serr := idempotentStoreOn(tx, nsCommentAdd, p.IdempotencyKey, requestHash, dto); serr != nil {
 			return nil, serr
 		}
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, NewInternalError(err)
+	}
+	eventsWriter.RunAfterCommit(a.db)
+	if parent.taskUUID != "" {
+		webhooks.DispatchCommentCreated(a.db, parent.taskUUID, result.EventMeta, attr.PrincipalRef, "rpc")
 	}
 	return dto, nil
 }
@@ -101,7 +110,7 @@ func (a *API) CommentList(ctx context.Context, p CommentListParams) (*WrkqCommen
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	parent, err := a.resolveCommentParent(p.Task, p.Container)
+	parent, err := resolveCommentParentOn(a.db, p.Task, p.Container)
 	if err != nil {
 		return nil, err
 	}
@@ -178,8 +187,12 @@ func (a *API) CommentList(ctx context.Context, p CommentListParams) (*WrkqCommen
 }
 
 func (a *API) taskFriendlyID(taskUUID string) (string, error) {
+	return taskFriendlyIDOn(a.db, taskUUID)
+}
+
+func taskFriendlyIDOn(q taskQueryer, taskUUID string) (string, error) {
 	var taskID string
-	err := a.db.QueryRow("SELECT id FROM tasks WHERE uuid = ?", taskUUID).Scan(&taskID)
+	err := q.QueryRow("SELECT id FROM tasks WHERE uuid = ?", taskUUID).Scan(&taskID)
 	if err == sql.ErrNoRows {
 		return "", NewNotFoundError(taskUUID, "task")
 	}
@@ -189,7 +202,7 @@ func (a *API) taskFriendlyID(taskUUID string) (string, error) {
 	return taskID, nil
 }
 
-func (a *API) resolveCommentParent(taskSelector, containerSelector string) (resolvedCommentParent, error) {
+func resolveCommentParentOn(q taskQueryer, taskSelector, containerSelector string) (resolvedCommentParent, error) {
 	if (strings.TrimSpace(taskSelector) == "") == (strings.TrimSpace(containerSelector) == "") {
 		return resolvedCommentParent{}, NewValidationError(
 			"exactly one of task or container is required",
@@ -197,23 +210,23 @@ func (a *API) resolveCommentParent(taskSelector, containerSelector string) (reso
 		)
 	}
 	if taskSelector != "" {
-		taskUUID, err := a.resolveTaskUUID(taskSelector)
+		taskUUID, err := resolveTaskUUIDOn(q, taskSelector)
 		if err != nil {
 			return resolvedCommentParent{}, err
 		}
-		taskID, err := a.taskFriendlyID(taskUUID)
+		taskID, err := taskFriendlyIDOn(q, taskUUID)
 		if err != nil {
 			return resolvedCommentParent{}, err
 		}
 		return resolvedCommentParent{selector: taskSelector, taskUUID: taskUUID, taskID: taskID}, nil
 	}
 
-	containerUUID, _, err := selectors.ResolveContainer(a.db, containerSelector)
+	containerUUID, _, err := selectors.ResolveContainer(q, containerSelector)
 	if err != nil {
 		return resolvedCommentParent{}, NewNotFoundError(containerSelector, "container")
 	}
 	var containerID string
-	if err := a.db.QueryRow("SELECT id FROM containers WHERE uuid = ?", containerUUID).Scan(&containerID); err != nil {
+	if err := q.QueryRow("SELECT id FROM containers WHERE uuid = ?", containerUUID).Scan(&containerID); err != nil {
 		return resolvedCommentParent{}, NewInternalError(err)
 	}
 	return resolvedCommentParent{
@@ -389,7 +402,11 @@ func (a *API) resolveComment(ref string) (commentUUID, taskUUID string, err erro
 }
 
 func (a *API) loadComment(commentUUID, taskID, containerID string) (*WrkqComment, error) {
-	row := a.db.QueryRow(
+	return loadCommentOn(a.db, commentUUID, taskID, containerID)
+}
+
+func loadCommentOn(q taskQueryer, commentUUID, taskID, containerID string) (*WrkqComment, error) {
+	row := q.QueryRow(
 		"SELECT uuid, id, task_uuid, container_uuid, kind, body, meta, etag, created_at, updated_at, deleted_at, created_by_principal_ref, created_by_host_session_id, created_by_generation FROM comments WHERE uuid = ?",
 		commentUUID,
 	)
