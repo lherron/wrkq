@@ -93,7 +93,8 @@ import (
 // T-14699 adds project short names and the fenced setShort method.
 // T-13645 catalogs WRKQ_WORKSTREAM_KIND_FIXED.
 // T-15243 adds atomic workstream coverage methods and their DTOs.
-const pinnedProtocolSchemaHash = "sha256:5a733f0411343dbe19a6e616f175340b49449d461d34907ec1dcd0458ed2c8da"
+// T-15311 adds optional campaign_state to WrkqContainerCatView.
+const pinnedProtocolSchemaHash = "sha256:7a64a8b686d1439176a0282ca62964920d83e0bffd6178b2b48384adc84636b7"
 
 func TestProtocolSchemaHashPinned(t *testing.T) {
 	if got := ProtocolSchemaHash(); got != pinnedProtocolSchemaHash {

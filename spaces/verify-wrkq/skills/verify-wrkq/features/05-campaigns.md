@@ -83,8 +83,9 @@ Run `eval "$(wv env <name>)"`, then create a container in the scratch project to
 - `mkdir --json` names no container id or state (`[{path, created[, converted]}]`). Read the id with
   `wrkq stat <path> --json` and the state from `portfolio`. A one-character slug under `--campaign` is
   `WRKQ_VALIDATION` like any container (2026-11-09, T-12762).
-- `wrkq stat <container> --json` returns an array, and `wrkq cat P-<n> --json --one` doesn't carry the
-  campaign state. Read the state from the `convert`/`activate`/`close` results or from `portfolio`.
+- `wrkq stat <container> --json` returns an array. `wrkq cat P-<n> --json --one` and
+  `wrkq container cat P-<n> --json` carry `campaign_state` for campaigns and omit it for ordinary
+  containers (T-15311, 2026-12-03, `05-campaigns/drive.txt`).
 - After `close`, the campaign drops out of the default `portfolio` aggregate.
 - Named subtasks can't enroll in campaigns. `touch --subtask T-<n>.s --campaign P-<m>` is refused client-side
   `--subtask cannot combine with --parent-task or --campaign`; `set T-<n>.s --campaign P-<m>` is refused `failed to

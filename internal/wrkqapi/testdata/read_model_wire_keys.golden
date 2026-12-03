@@ -224,6 +224,7 @@ slug: string
 title: string
 description: string
 kind: string
+campaign_state: string
 parent_id: string
 parent_uuid: string
 parent_path: string

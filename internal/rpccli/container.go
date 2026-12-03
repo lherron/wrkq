@@ -14,33 +14,31 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// containerCatModel mirrors the legacy `runContainerCat` local `Container` struct
-// (internal/rpccli/container.go) field-for-field and tag-for-tag. The server-owned
-// wrkq.container.catView returns this exact shape; the mirror decodes the raw RPC
-// result into this struct so every render mode is produced from the same
-// projection. Field order is load-bearing for JSON/NDJSON/porcelain; human
-// markdown localizes its timestamps at the presentation boundary.
+// containerCatModel mirrors the server-owned wrkq.container.catView response
+// for the CLI render modes. JSON/NDJSON/porcelain preserve this field order.
+// Markdown localizes timestamps at the presentation boundary.
 type containerCatModel struct {
-	Short       *string                   `json:"short,omitempty"`
-	ID          string                    `json:"id"`
-	UUID        string                    `json:"uuid"`
-	Slug        string                    `json:"slug"`
-	Title       string                    `json:"title"`
-	Description string                    `json:"description"`
-	Kind        string                    `json:"kind"`
-	ParentID    *string                   `json:"parent_id,omitempty"`
-	ParentUUID  *string                   `json:"parent_uuid,omitempty"`
-	ParentPath  *string                   `json:"parent_path,omitempty"`
-	Path        string                    `json:"path"`
-	WebhookURLs []webhooksub.Subscription `json:"webhook_urls,omitempty"`
-	SortIndex   int                       `json:"sort_index"`
-	Etag        int64                     `json:"etag"`
-	CreatedAt   string                    `json:"created_at"`
-	UpdatedAt   string                    `json:"updated_at"`
-	ArchivedAt  *string                   `json:"archived_at,omitempty"`
-	CreatedBy   string                    `json:"created_by"`
-	UpdatedBy   string                    `json:"updated_by"`
-	Promises    []promiseWire             `json:"promises"`
+	Short         *string                   `json:"short,omitempty"`
+	ID            string                    `json:"id"`
+	UUID          string                    `json:"uuid"`
+	Slug          string                    `json:"slug"`
+	Title         string                    `json:"title"`
+	Description   string                    `json:"description"`
+	Kind          string                    `json:"kind"`
+	CampaignState *string                   `json:"campaign_state,omitempty"`
+	ParentID      *string                   `json:"parent_id,omitempty"`
+	ParentUUID    *string                   `json:"parent_uuid,omitempty"`
+	ParentPath    *string                   `json:"parent_path,omitempty"`
+	Path          string                    `json:"path"`
+	WebhookURLs   []webhooksub.Subscription `json:"webhook_urls,omitempty"`
+	SortIndex     int                       `json:"sort_index"`
+	Etag          int64                     `json:"etag"`
+	CreatedAt     string                    `json:"created_at"`
+	UpdatedAt     string                    `json:"updated_at"`
+	ArchivedAt    *string                   `json:"archived_at,omitempty"`
+	CreatedBy     string                    `json:"created_by"`
+	UpdatedBy     string                    `json:"updated_by"`
+	Promises      []promiseWire             `json:"promises"`
 }
 
 // newContainerCmd mirrors `wrkq container`. `cat` is RPC-backed via the
@@ -418,6 +416,9 @@ func renderContainerMarkdown(out io.Writer, c *containerCatModel, noFrontmatter 
 		}
 		fmt.Fprintf(out, "title: %s\n", c.Title)
 		fmt.Fprintf(out, "kind: %s\n", c.Kind)
+		if c.CampaignState != nil {
+			fmt.Fprintf(out, "campaign_state: %s\n", *c.CampaignState)
+		}
 		fmt.Fprintf(out, "path: %s\n", c.Path)
 		if c.ParentID != nil {
 			fmt.Fprintf(out, "parent_id: %s\n", *c.ParentID)

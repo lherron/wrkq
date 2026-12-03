@@ -1427,6 +1427,9 @@ wrkq.container.deleteRecursive
 > before the snapshot). Campaign content fields are also canonical
 > `WrkqContainer` fields; the remaining legacy-only projection fields must not
 > be back-propagated.
+> The response includes `campaign_state` for campaigns and omits it for ordinary
+> containers. Its persisted value (`draft`, `active`, `completed`, or `cancelled`)
+> comes from the same container row and read transaction as `etag`.
 > Cataloged + fingerprinted. All `wrkq container cat` render modes
 > (json/ndjson/porcelain/markdown/raw) are produced **CLI-side** from this one
 > projection — no scalar is missing — so no per-mode RPC surface exists.
