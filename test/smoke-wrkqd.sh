@@ -42,48 +42,6 @@ print(port)
 PY
 }
 
-json_path() {
-  local path="$1"
-  python3 -c 'import json,sys; path=sys.argv[1].split("."); data=json.load(sys.stdin); 
-for key in path:
-    data = data[key]
-print(json.dumps(data) if isinstance(data,(dict,list)) else data)' "$path"
-}
-
-do_request() {
-  local method="$1"
-  local base_url="$2"
-  local path="$3"
-  local body="${4:-}"
-  local url="${base_url}${path}"
-  local tmp
-  tmp="$(mktemp)"
-  local code
-  if [[ "$method" == "GET" ]]; then
-    code=$(curl -sS -o "$tmp" -w "%{http_code}" \
-      -H "Content-Type: application/json" \
-      -H "X-Wrkq-Principal-Ref: agent:smoke-agent" \
-      "$url")
-  else
-    if [[ -z "$body" ]]; then
-      body="{}"
-    fi
-    code=$(curl -sS -o "$tmp" -w "%{http_code}" \
-      -H "Content-Type: application/json" \
-      -H "X-Wrkq-Principal-Ref: agent:smoke-agent" \
-      -X "$method" \
-      -d "$body" \
-      "$url")
-  fi
-  if [[ "$code" != "200" ]]; then
-    echo "Request $method $path failed ($code): $(cat "$tmp")" >&2
-    rm -f "$tmp"
-    exit 1
-  fi
-  cat "$tmp"
-  rm -f "$tmp"
-}
-
 wait_health() {
   local base_url="$1"
   for _ in {1..50}; do
@@ -130,90 +88,81 @@ PID1=$!
 
 wait_health "$BASE1"
 
-do_request "POST" "$BASE1" "/containers/tree" "{}" >/dev/null
+python3 - "$BASE1/rpc" <<'PY'
+import itertools
+import json
+import sys
+import urllib.error
+import urllib.request
 
-TASK_CREATE_JSON=$(do_request "POST" "$BASE1" "/tasks/create" "$(cat <<'JSON'
-{
-  "path": "inbox/smoke-task",
-  "fields": {
-    "title": "Smoke Task",
-    "description": "Initial smoke test task",
-    "priority": 2,
-    "labels": ["smoke", "wrkqd"]
-  }
-}
-JSON
-)")
+url = sys.argv[1]
+request_ids = itertools.count(1)
 
-TASK_ID="$(echo "$TASK_CREATE_JSON" | json_path "task.id")"
-TASK_UUID="$(echo "$TASK_CREATE_JSON" | json_path "task.uuid")"
 
-TASK_LIST_JSON=$(do_request "POST" "$BASE1" "/tasks/list" "$(cat <<'JSON'
-{
-  "project": "inbox",
-  "filter": "all",
-  "limit": 10
-}
-JSON
-)")
+def rpc(method, **params):
+    request_id = next(request_ids)
+    frame = {"jsonrpc": "2.0", "id": request_id, "method": method, "params": params}
+    request = urllib.request.Request(
+        url,
+        data=json.dumps(frame).encode(),
+        headers={
+            "Content-Type": "application/json",
+            "X-Wrkq-Principal-Ref": "agent:smoke-agent",
+        },
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=10) as response:
+            reply = json.load(response)
+    except urllib.error.HTTPError as error:
+        raise SystemExit(f"{method} failed (HTTP {error.code}): {error.read().decode()}") from error
+    assert reply["jsonrpc"] == "2.0" and reply["id"] == request_id, reply
+    if "error" in reply:
+        raise SystemExit(f"{method} failed: {reply['error']}")
+    return reply["result"]
 
-python3 -c 'import json,sys; task_uuid=sys.argv[1]; data=json.load(sys.stdin); 
-assert any(t["uuid"] == task_uuid for t in data.get("tasks", []))' "$TASK_UUID" <<<"$TASK_LIST_JSON"
 
-TASK_GET_JSON=$(do_request "POST" "$BASE1" "/tasks/get" "{\"selector\": \"$TASK_ID\"}")
-python3 -c 'import json,sys; uuid=sys.argv[1]; data=json.load(sys.stdin); 
-assert data["task"]["uuid"] == uuid' "$TASK_UUID" <<<"$TASK_GET_JSON"
+init = rpc("rpc.initialize", protocolVersion="2026-06-30", client={"name": "smoke", "version": "0"})
+assert init["protocolVersion"] == "2026-06-30", init
 
-do_request "POST" "$BASE1" "/tasks/update" "$(cat <<JSON
-{
-  "selector": "$TASK_ID",
-  "fields": {
-    "title": "Smoke Task Updated",
-    "state": "in_progress"
-  }
-}
-JSON
-)" >/dev/null
+tree = rpc("wrkq.task.treeView", path="inbox", states="any")
+assert tree["path"] == "inbox", tree
 
-do_request "POST" "$BASE1" "/comments/create" "{\"task\": \"$TASK_ID\", \"body\": \"Smoke test comment\"}" >/dev/null
-COMMENTS_JSON=$(do_request "POST" "$BASE1" "/comments/list" "{\"task\": \"$TASK_ID\"}")
-python3 -c 'import json,sys; data=json.load(sys.stdin); assert data.get("comments"), "expected comments"' <<<"$COMMENTS_JSON"
+task = rpc(
+    "wrkq.task.create",
+    path="inbox/smoke-task",
+    title="Smoke Task",
+    description="Initial smoke test task",
+    priority=2,
+    labels=["smoke", "wrkqd"],
+)
+selector = {"task": task["id"]}
+listed = rpc("wrkq.task.list", path="inbox", limit=10)
+assert any(item["uuid"] == task["uuid"] for item in listed["items"]), listed
 
-TASK2_JSON=$(do_request "POST" "$BASE1" "/tasks/create" "$(cat <<'JSON'
-{
-  "path": "inbox/smoke-task-2",
-  "fields": {
-    "title": "Smoke Task 2",
-    "description": "Second task"
-  }
-}
-JSON
-)")
-TASK2_ID="$(echo "$TASK2_JSON" | json_path "task.id")"
+shown = rpc("wrkq.task.show", **selector)
+assert shown["uuid"] == task["uuid"], shown
+patch = {"title": "Smoke Task Updated", "state": "in_progress"}
+rpc("wrkq.task.update", **selector, patch=patch)
+updated = rpc("wrkq.task.show", **selector)
+assert all(updated[key] == value for key, value in patch.items()), updated
 
-do_request "POST" "$BASE1" "/relations/create" "$(cat <<JSON
-{
-  "from": "$TASK_ID",
-  "kind": "relates_to",
-  "to": "$TASK2_ID"
-}
-JSON
-)" >/dev/null
+comment = rpc("wrkq.comment.add", **selector, body="Smoke test comment")
+comments = rpc("wrkq.comment.list", **selector)["items"]
+assert any(item["id"] == comment["id"] for item in comments), comments
 
-REL_JSON=$(do_request "POST" "$BASE1" "/relations/list" "{\"task\": \"$TASK_ID\"}")
-python3 -c 'import json,sys; data=json.load(sys.stdin); assert data.get("relations"), "expected relations"' <<<"$REL_JSON"
+second = rpc("wrkq.task.create", path="inbox/smoke-task-2", title="Smoke Task 2", description="Second task")
+relation = {"fromTask": task["id"], "kind": "relates_to", "toTask": second["id"]}
+added = rpc("wrkq.relation.add", **relation)
+relations = rpc("wrkq.relation.list", **selector)["items"]
+assert any(all(item[key] == added[key] for key in relation) for item in relations), relations
+rpc("wrkq.relation.remove", **relation)
+assert rpc("wrkq.relation.list", **selector)["items"] == []
 
-do_request "POST" "$BASE1" "/relations/delete" "$(cat <<JSON
-{
-  "from": "$TASK_ID",
-  "kind": "relates_to",
-  "to": "$TASK2_ID"
-}
-JSON
-)" >/dev/null
-
-do_request "POST" "$BASE1" "/tasks/archive" "{\"selector\": \"$TASK_ID\"}" >/dev/null
-do_request "POST" "$BASE1" "/tasks/restore" "{\"selector\": \"$TASK_ID\", \"state\": \"open\"}" >/dev/null
+archived = rpc("wrkq.task.delete", **selector, mode="archive")
+assert archived["state"] == "archived", archived
+restored = rpc("wrkq.task.restore", **selector, state="open")
+assert restored["state"] == "open" and restored["uuid"] == task["uuid"], restored
+PY
 
 kill "$PID1" >/dev/null 2>&1 || true
 wait "$PID1" >/dev/null 2>&1 || true
