@@ -1,134 +1,71 @@
 # AGENTS.md
 
-Guide for agents working on **wrkq** — a filesystem-flavored CLI for projects, subprojects, tasks, comments, and attachments on a SQLite backend.
+wrkq is the Go and SQLite owner for tasks, rooms, mail, project events, attachments, and workflows.
 
 ## Dogfooding
 
-**Use wrkq to track your own work in this repo.** The wrkq database tracks active tasks; agents working here should `wrkq ls`, `wrkq cat`, `wrkq comment add`, and `wrkq set --state` as part of normal flow.
+Use `prae` to track your own work in this repo. Use `prae task list`,
+`prae task get`, `prae task comment create`, and `prae task update` as part of
+normal flow. When testing an owner binary, run the binary under test by explicit
+path.
 
-@internal/rpccli/embedded/WRKQ-USAGE.md
+Use [pbc/](pbc/) as a concrete example of workflow templates, evidence
+contracts, descriptions, and generated explanatory artifacts.
 
-`wrkq info` serves this same agent guide. Use command-specific `--help` for the full option surface.
+## Build, validate, and release
 
-## Binaries
+Use `just --list` to find recipes and the [change validation guide](docs/change-validation.md)
+to choose a validation tier. For offline or sandboxed validation, use
+`scripts/agent-check.sh`. Keep `go.mod`, `vendor/`, and `vendor/modules.txt` in sync.
 
-Six binaries (built by `just build`):
+Commit before `just install`. Untracked files and the install-rewritten
+`packages/client/bun.lock` do not trip its dirty-tree check. Seed each fleet
+consumer's loopback registry with the exact immutable `@wrkq/client` version
+already published by the producer. Each producer install generates a new version.
 
-- **`wrkq`** — agent + human collab surface (task/container/comment CRUD, content editing, history).
-- **`wrkc`** — rooms, addressed envelopes, reply obligations, inbox.
-- **`wrkp`** — project events (foreign facts and the merged project timeline).
-- **`wrkf`** — workflow CLI (workflow engine surface).
-- **`wrkqd`** — daemon (TCP/unix socket, token auth) serving `/v1/rpc` and `/v1/health` for shared-DB access.
-- **`wrkqadm`** — admin surface (DB lifecycle, actor management, bundle apply, health).
+On the canonical daemon node, install and restart together. For migrations, take
+a file-level database backup, boot out the launchd job, and wait until both the
+job and its process are gone. Install and migrate before bootstrapping the plist.
+Migration dry-run and status use read-only connections and remain available.
+Never migrate under a serving daemon. Doing so corrupted the canonical store
+in T-10158.
 
-The wrkq/wrkqadm split exists so agents get a focused, safe API while admins retain DB lifecycle control.
+Upgrade mini first, then hrcdev and thestill because a new client refuses an old
+server. The [operations runbook](docs/wrkq-operations.md) covers daemon deployment,
+the [per-node upgrade steps](docs/wrkq-operations.md#upgrading-other-nodes-from-max3),
+and database configuration.
 
-`pbc/` is a sample wrkf workflow, not part of the core wrkq/wrkf runtime; use it as a concrete example of workflow templates, evidence contracts, descriptions, and generated explanatory artifacts.
+## Transport and claims
 
-## Justfile is the lifecycle
+Point smoke tests at a scratch database with `WRKQ_DB=<scratch.db>` or `--db`.
+For a conflicting legacy database locator, follow the diagnostic naming
+`WRKQ_DB`. Use environment variables or `_FILE` inputs for secrets. Keep tokens,
+SQLite files, and attachment contents out of Git. Start Bun operator bridges
+with `bun --env-file=/dev/null` when they require explicit transport authority.
 
-`just --list` for the full menu. Common: `just build`, `just test`, `just verify` (lint+test), `just install` (canonical install to `~/.local/bin` — Lance's validation flow), `just smoke` (build + wrkqd + wrkf smokes), `just db-migrate-local`, `just db-reset` (destructive, prompts).
-
-Main-checkout `just install` also publishes one timestamped immutable
-`@wrkq/client` snapshot to the current node's Verdaccio and, unless
-`no-sync=1` is passed, synchronizes local downstream consumers. Fleet consumer
-nodes must receive that exact package version in their own loopback registry;
-do not rerun a timestamp-generating producer install merely to seed another
-node.
-
-On the canonical daemon node, install and restart together. If the change
-carries a migration, first take a file-level database backup, then
-`launchctl bootout` the job (wait until it and its process are gone),
-run `just install`, `wrkqadm migrate`, and `launchctl bootstrap` the plist,
-in that order. Applying migrations refuses a serving database; dry-run/status
-use read-only connections and remain available. Never migrate under a serving
-daemon: that corrupted the canonical store (T-10158).
-Restarting before migration can leave the daemon unable to start. Check
-`wrkq server health` afterward; `wrkq server status` reports `binaryStale`
-when the running daemon holds an older installed binary.
-
-Upgrade mini first, then hrcdev and thestill: a new client refuses an old
-server. Per-node steps: [upgrading other nodes](docs/wrkq-operations.md#upgrading-other-nodes-from-max3).
-
-`just install` refuses uncommitted tracked changes. Commit first; use
-`just install allow-dirty=1` only for an intentional dirty install. Untracked
-files and the install-rewritten `packages/client/bun.lock` do not trip this check.
-See [daemon operations](docs/wrkq-operations.md) for launchd restart and
-codesigning details.
-
-## Deterministic local validation
-
-For no-network or sandboxed environments, use:
-
-```bash
-scripts/agent-check.sh
-```
-
-It builds from `vendor/` with downloads off (`GOPROXY=off`, `GOSUMDB=off`,
-`GOTOOLCHAIN=local`, `GOFLAGS=-mod=vendor -p=1`). Keep `go.mod`, `vendor/`, and `vendor/modules.txt` in sync:
-
-```bash
-go mod tidy
-go mod vendor
-go list -mod=vendor ./... >/dev/null
-```
-
-## Config precedence
-
-CLI flags → environment variables → nearest `./.env.local` → platform
-`~/praesidium/.env.local` → `~/.config/wrkq/config.yaml` → built-in defaults.
-
-Key authority and transport inputs:
-
-- `WRKQ_DB` selects a local SQLite path or `rpc://host[:port]`; remote locators
-  default to port `7171`.
-- `WRKQ_DB_PATH` / `WRKQ_DB_PATH_FILE` are local-path compatibility inputs and
-  reject `rpc://` values. When `WRKQ_DB` or a config locator names a different
-  database they refuse (naming `WRKQ_DB`) rather than lose silently; isolate
-  smoke tests with `WRKQ_DB=<scratch.db>` or `--db`.
-- `WRKQD_TOKEN` / `WRKQD_TOKEN_FILE` authenticate remote calls. An explicitly
-  supplied token file wins over a dotenv-loaded token.
-- `WRKQ_CLAIM_TOKEN` / `WRKQ_CLAIM_GENERATION` carry the active task claim into
-  a runtime and are forwarded by holder-guarded completion.
-- `WRKQ_PRINCIPAL_REF` supplies mutation attribution; legacy `WRKQ_ACTOR` and
-  `WRKQ_ACTOR_ID` are not caller authority.
-- `WRKQ_ATTACH_DIR` and `WRKQ_PROJECT_ROOT` retain their normal
-  storage/output/project roles.
-
-Secrets belong in environment variables or `_FILE` inputs. Never commit
-tokens, SQLite files, or attachment contents. Bun autoloads `.env.local` before
-application code; Bun operator bridges that require explicit transport
-authority should start with `bun --env-file=/dev/null` so ambient dotenv values
-cannot replace the intended locator or credential.
-
-## Federated Task Claims
-
-`wrkqd --node-tokens` / `--node-tokens-file` maps each bearer credential to one
-authenticated logical `nodeId`. The daemon derives `claimed_node` from that
-credential; clients must never infer or assert node identity from hostname or
-IP address.
-
-`wrkq claim <task>` establishes one holder and generation. `--take-over`
-supersedes the current holder and monotonically bumps the generation. Claimed
-runtimes receive the opaque claim token and generation, and completion is
-accepted only from the current holder. Preserve remote HTTP/auth errors (for
-example HTTP 401) rather than collapsing them into task-not-found.
+Use daemon-authenticated node identity for claims. A `prae task claim --take-over`
+supersedes the holder and advances the generation. Holder-guarded completion uses
+the current claimant's credentials. Preserve remote HTTP and auth errors through
+task lookup, including HTTP 401.
 
 ## Commits & PRs
 
-Conventional Commits with optional scopes (`fix(mcp): ...`); mention affected commands or migration IDs.
+Conventional Commits with optional scopes (`fix(mcp): ...`). Mention affected
+commands or migration IDs.
 
-Every wrkq owner-surface change must state in its delivery evidence:
-"projected in the praesidium kernel or declared human-only" (strangler rule S3).
-Include the concrete `prae describe <type>` or document readback showing the
-changed field/operation; for human-only coverage, cite the explicit ruling and scope.
+Every wrkq owner-surface change must state in its delivery evidence “projected
+in the praesidium kernel or declared human-only” (strangler rule S3). Include the
+concrete `prae describe <type>` or document readback showing the changed field
+or operation. For human-only coverage, cite the explicit ruling and scope.
 
-## Territory docs & further reading
+## Territory docs
 
-- [Durable architecture law](architecture/README.md) — canonical invariant/risk records, producer contracts, and their generated projections; consult and cite record ids before changing a recorded surface.
-- [Search index operations](internal/search/README.md) — FTS5, dense vectors, llama-server operating notes, and canonical launch args.
-- [wrkq product/domain/CLI/daemon spec](docs/SPEC.md) — domain resources, addressing, concurrency, attachments, comments, and CLI contracts.
-- [wrkq/wrkf RPC machine contract](docs/wrkq-wrkf-rpc.md) — maintained wire contract; [wrkf recovery guide](docs/wrkf-rpc.md) explains clients and recovery.
-- [wrkq change validation](docs/change-validation.md) — when to run verify / verify-full / install+smoke and where the wrkf template fits.
-- [Rule-authoring template](docs/rule-template.md) — author any new build-failing rule deliberately with a 7-field candidate and when-to-use policy.
-- [Embedded agent usage block](internal/rpccli/embedded/WRKQ-USAGE.md) — task lifecycle and wrkq command quick reference.
+- [Durable architecture law](architecture/README.md) holds the canonical
+  invariant and risk records, producer contracts, and generated projections.
+  Consult and cite record IDs before changing a recorded surface.
+- [Product and CLI spec](docs/SPEC.md)
+- [WorkRPC machine contract](docs/wrkq-wrkf-rpc.md) and [workflow recovery](docs/wrkf-rpc.md)
+- [Search index operations](internal/search/README.md)
+- [Embedded CLI guide](internal/rpccli/embedded/WRKQ-USAGE.md)
+- [Rule-authoring template](docs/rule-template.md) for the seven-field candidate
+  and when-to-use policy for any new build-failing rule.
