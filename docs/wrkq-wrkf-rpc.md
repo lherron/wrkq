@@ -2701,6 +2701,16 @@ same namespace + same key + different canonical request hash → WRKQ_CONFLICT
 
 Workflow-attach replay returns the stored task/instance with `attached: false`.
 
+`wrkq.comment.add` supports a receipt-presence check for an existing key in
+its comment-add namespace. In an authenticated WorkRPC session, supply only
+`body` (a non-empty internal marker) and `idempotencyKey`. The owner checks
+the receipt before requiring a task or container. `WRKQ_CONFLICT` with the
+same `data.idempotencyKey` means a receipt exists. `WRKQ_VALIDATION` with
+`data.fields: ["task", "container"]` means there is no receipt for the key.
+Treat any other response as unresolved. This check creates no comment, event,
+or receipt. It reports presence at the time of the check. Callers still use
+`comment.add` with a parent to publish or replay the actual comment.
+
 `wrkq.task.update` checks its owner receipt before resolving the task selector
 or evaluating its current etag. Repeating the same key and canonical request,
 including the original `expectEtag`, returns the original committed task DTO,

@@ -5,7 +5,10 @@ package workrpc_test
 // wrkqapi_comment_acceptance_test.go — wrkq.comment.add and wrkq.comment.list
 // over the real JSON-RPC stdio surface (T-04424 P2; docs/wrkq-wrkf-rpc.md §6.2).
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+)
 
 // TestWrkqCommentAdd_ReturnsWrkqComment verifies that wrkq.comment.add returns
 // a WrkqComment DTO with required camelCase fields and no DB column leaks.
@@ -39,6 +42,40 @@ func TestWrkqCommentAdd_UnknownTask_NotFound(t *testing.T) {
 	)
 	if code := p2ErrCode(frames[1]); code != "WRKQ_NOT_FOUND" {
 		t.Errorf("comment on unknown task: want WRKQ_NOT_FOUND, got %q", code)
+	}
+}
+
+func TestWrkqCommentAdd_ReceiptPresence(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping subprocess in short mode")
+	}
+	dbPath := migratedDB(t)
+	taskID, _ := createTaskRPC(t, dbPath, "Receipt Probe Host")
+	const key = "legacy-comment-key"
+	const probeBody = "comment receipt presence probe"
+	legacy := map[string]any{"task": taskID, "body": "Existing comment", "idempotencyKey": key}
+
+	frames := p2Run(t, dbPath,
+		mkRPC("add", "wrkq.comment.add", legacy),
+		mkRPC("occupied", "wrkq.comment.add", map[string]any{"body": probeBody, "idempotencyKey": key}),
+		mkRPC("unused", "wrkq.comment.add", map[string]any{"body": probeBody, "idempotencyKey": "unused-comment-key"}),
+		mkRPC("replay", "wrkq.comment.add", legacy),
+		mkRPC("list", "wrkq.comment.list", map[string]any{"task": taskID}),
+	)
+	if p2ErrCode(frames[2]) != "WRKQ_CONFLICT" || p2ErrDataField(frames[2], "idempotencyKey") != key {
+		t.Fatalf("occupied key: want keyed WRKQ_CONFLICT, got %v", frames[2])
+	}
+	if p2ErrCode(frames[3]) != "WRKQ_VALIDATION" || !reflect.DeepEqual(p2ErrDataField(frames[3], "fields"), []any{"task", "container"}) {
+		t.Fatalf("unused key: want missing-parent WRKQ_VALIDATION, got %v", frames[3])
+	}
+	first := p2ResultOrFail(t, frames[1], "original comment")
+	replay := p2ResultOrFail(t, frames[4], "exact legacy replay")
+	if !reflect.DeepEqual(first, replay) {
+		t.Fatalf("replay changed the original comment: got %v, want %v", replay, first)
+	}
+	listed := p2ResultOrFail(t, frames[5], "list comments after probes")
+	if items, _ := listed["items"].([]any); len(items) != 1 {
+		t.Fatalf("want one comment after both probes, got %v", listed)
 	}
 }
 
