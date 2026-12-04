@@ -44,7 +44,7 @@ func (a *API) ContainerCatView(ctx context.Context, p ContainerCatViewParams) (*
 	var (
 		id, slug, title, description, kind           string
 		parentUUID, archivedAt, webhookRaw, short    *string
-		campaignState                                *string
+		campaignState, root                          *string
 		sortIndex                                    int
 		etag                                         int64
 		createdAt, updatedAt                         string
@@ -54,12 +54,14 @@ func (a *API) ContainerCatView(ctx context.Context, p ContainerCatViewParams) (*
 		SELECT id, slug, title, description, kind,
 		       parent_uuid, webhook_urls, sort_index, campaign_state, etag,
 		       created_at, updated_at, archived_at,
-		       created_by_principal_ref, updated_by_principal_ref, short
+		       created_by_principal_ref, updated_by_principal_ref, short,
+		       CASE WHEN kind = 'project' AND parent_uuid = (SELECT uuid FROM containers WHERE kind = 'root')
+		            THEN root END
 		FROM containers WHERE uuid = ?`, containerUUID).Scan(
 		&id, &slug, &title, &description, &kind,
 		&parentUUID, &webhookRaw, &sortIndex, &campaignState, &etag,
 		&createdAt, &updatedAt, &archivedAt,
-		&createdByPrincipalRef, &updatedByPrincipalRef, &short,
+		&createdByPrincipalRef, &updatedByPrincipalRef, &short, &root,
 	); err != nil {
 		if err == sql.ErrNoRows {
 			return nil, NewNotFoundError(selector, "container")
@@ -95,7 +97,7 @@ func (a *API) ContainerCatView(ctx context.Context, p ContainerCatViewParams) (*
 	view := &WrkqContainerCatView{
 		ID: id, UUID: containerUUID, Slug: slug, Short: short, Title: title, Description: description,
 		Kind: kind, CampaignState: campaignState, ParentID: parentID, ParentUUID: parentUUID, ParentPath: parentPath,
-		Path: containerPath, WebhookURLs: webhookURLs, SortIndex: sortIndex, Etag: etag,
+		Path: containerPath, Root: root, WebhookURLs: webhookURLs, SortIndex: sortIndex, Etag: etag,
 		CreatedAt: createdAt, UpdatedAt: updatedAt, ArchivedAt: archivedAt,
 		CreatedBy: createdBySlug, UpdatedBy: updatedBySlug,
 	}

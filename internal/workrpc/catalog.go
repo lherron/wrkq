@@ -334,7 +334,7 @@ var dtoCatalog = []string{
 	"WrkqEnvelopePendingViewParams",
 	"WrkqEnvelopeFailParams",
 	"WrkqTaskCatView",        // CLI compatibility projection (cat --json); nested CatView* structs are part of this DTO
-	"WrkqContainerCatView",   // CLI compatibility projection (container cat)
+	"WrkqContainerCatView",   // Container detail, including optional stored project root
 	"WrkqCommentCatView",     // CLI compatibility projection (comment cat)
 	"WrkqCommentListView",    // CLI compatibility list projection (comment ls)
 	"WrkqAttachmentListView", // CLI compatibility list projection (attach ls)

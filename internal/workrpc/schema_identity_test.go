@@ -94,7 +94,8 @@ import (
 // T-13645 catalogs WRKQ_WORKSTREAM_KIND_FIXED.
 // T-15243 adds atomic workstream coverage methods and their DTOs.
 // T-15311 adds optional campaign_state to WrkqContainerCatView.
-const pinnedProtocolSchemaHash = "sha256:7a64a8b686d1439176a0282ca62964920d83e0bffd6178b2b48384adc84636b7"
+// T-15471 adds the optional stored project root to WrkqContainerCatView.
+const pinnedProtocolSchemaHash = "sha256:7818292bb254d064de23531b1ba64678f36db012385ee26f74f60116f3160c7e"
 
 func TestProtocolSchemaHashPinned(t *testing.T) {
 	if got := ProtocolSchemaHash(); got != pinnedProtocolSchemaHash {

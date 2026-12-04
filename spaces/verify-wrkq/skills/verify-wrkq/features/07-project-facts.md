@@ -71,7 +71,9 @@ MAINTAIN.md. Code: `cmd/wrkp/`, `internal/rpccli/wrkp*.go` (`wrkp.go`, `wrkp_log
   `argv, duration_ms, justfile, load1, ncpu, node, recipe, repo, source, started_at, status`. Driven 2026-11-09,
   T-12762.
 - **Project roots.** `wrkq set <project> --root <dir>` stores a top-level project's checkout root (as `~/...`
-  under `$HOME`). `wrkq projects --json` shows it as `root`.
+  under `$HOME`). `wrkq projects --json` shows it as `root` and returns `null` when unset.
+  `wrkq container cat <project> --json` and `prae project get <project> --json` read the stored root with
+  the same owner row's `etag`. Detail omits `root` when unset or when reading an ordinary container.
 
 ## How to get to it
 
@@ -149,3 +151,7 @@ only what the remote lacks, and the `tasks` attribute stops at 128 ids.
 
 Driven 2026-11-30 on wv `t-14888` (T-14888 upkeep) with installed 8c050b5: `var/wrkq-artifacts/T-14888/07-project-facts/drive.txt`,
 the T-14442 replay (`wrkp cursor a b`, two-project follow and usage refusal drives; only the scratch uuid in the cursor and a wall-clock time differed), then the 8c050b5 push-count, short and follow-twice drives. The follow's shutdown behaviour is feature 1's drain drive. Live reads: `live/reads.txt` (`wrkp types wrkq`).
+
+T-15471 drove the project-root detail round-trip on a disposable daemon, including stale fence refusal,
+literal tilde and absolute roots, clearing, and ordinary-container detail. See
+`var/wrkq-artifacts/T-15471/07-project-facts/drive.txt`.

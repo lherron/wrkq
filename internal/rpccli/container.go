@@ -30,6 +30,7 @@ type containerCatModel struct {
 	ParentUUID    *string                   `json:"parent_uuid,omitempty"`
 	ParentPath    *string                   `json:"parent_path,omitempty"`
 	Path          string                    `json:"path"`
+	Root          *string                   `json:"root,omitempty"`
 	WebhookURLs   []webhooksub.Subscription `json:"webhook_urls,omitempty"`
 	SortIndex     int                       `json:"sort_index"`
 	Etag          int64                     `json:"etag"`
@@ -420,6 +421,10 @@ func renderContainerMarkdown(out io.Writer, c *containerCatModel, noFrontmatter 
 			fmt.Fprintf(out, "campaign_state: %s\n", *c.CampaignState)
 		}
 		fmt.Fprintf(out, "path: %s\n", c.Path)
+		if c.Root != nil {
+			rootJSON, _ := json.Marshal(*c.Root)
+			fmt.Fprintf(out, "root: %s\n", rootJSON)
+		}
 		if c.ParentID != nil {
 			fmt.Fprintf(out, "parent_id: %s\n", *c.ParentID)
 		}

@@ -1430,6 +1430,11 @@ wrkq.container.deleteRecursive
 > The response includes `campaign_state` for campaigns and omits it for ordinary
 > containers. Its persisted value (`draft`, `active`, `completed`, or `cancelled`)
 > comes from the same container row and read transaction as `etag`.
+> For a top-level project with a registered checkout root, `root` is the
+> stored string from the same row as `etag`. This projection backs
+> `prae project get`. It omits `root` for an unset or cleared root and for
+> ordinary containers. `wrkq.project.listView` represents an unset root
+> as explicit `null`.
 > Cataloged + fingerprinted. All `wrkq container cat` render modes
 > (json/ndjson/porcelain/markdown/raw) are produced **CLI-side** from this one
 > projection — no scalar is missing — so no per-mode RPC surface exists.

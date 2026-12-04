@@ -11,7 +11,8 @@ type ContainerCatViewParams struct {
 // WrkqContainerCatView is the server-owned COMPATIBILITY read model for
 // `wrkq container cat` (T-05090 / list-view ruling). It preserves the legacy
 // snake_case fields, including friendly parent_id, sort_index, webhook_urls,
-// and actor slugs, and includes campaign_state when the container is a campaign.
+// and actor slugs. It includes campaign_state for campaigns and root for
+// top-level projects with a registered checkout root.
 type WrkqContainerCatView struct {
 	Short         *string                   `json:"short,omitempty"`
 	ID            string                    `json:"id"`
@@ -25,6 +26,7 @@ type WrkqContainerCatView struct {
 	ParentUUID    *string                   `json:"parent_uuid,omitempty"`
 	ParentPath    *string                   `json:"parent_path,omitempty"`
 	Path          string                    `json:"path"`
+	Root          *string                   `json:"root,omitempty"`
 	WebhookURLs   []webhooksub.Subscription `json:"webhook_urls,omitempty"`
 	SortIndex     int                       `json:"sort_index"`
 	Etag          int64                     `json:"etag"`
