@@ -488,6 +488,11 @@ wrkq.task.create      [required]
 wrkq.task.createLinked
 wrkq.task.createFromWorkstream
 wrkq.workstream.linkTask
+wrkq.workstream.taskSummary
+wrkq.workstream.taskGraph
+wrkq.workstream.taskDone
+wrkq.workstream.timelineKeys
+wrkq.workstream.timelineRows
 wrkq.task.show        [required]
 wrkq.task.catView     [CLI compatibility projection — see note]
 wrkq.task.lsView      [CLI compatibility list projection — see note]
@@ -2982,6 +2987,22 @@ while coverage remains set refuses `covers_requires_workstream`.
 `wrkq.task.findListView {kind: "workstream"}` filter by the singular wire field
 `kind`.
 
+
+### Workstream set reads
+
+These read-only methods are available through WorkRPC and the matching Go and TypeScript workstream clients. Each call uses one owner read snapshot. Completed, archived and cancelled workstreams remain readable, including legacy T-id workstreams. The batch reads omit unknown and deleted workstreams. Single-workstream reads return `WRKQ_NOT_FOUND` for those IDs.
+
+| Method and parameters | Result |
+| --- | --- |
+| `taskSummary {workstreamIds}` | `{workstreams: [{workstreamId, coverageEtag, active, doneCount}]}` with directly covered active task rows and the exact terminal count. |
+| `taskGraph {workstreamIds, originTaskIds?}` | `{workstreams: [{workstreamId, coverageEtag, active}], activeOrigins}` with active `{id, project}` selectors. Supply empty `workstreamIds` for an origin-only read. |
+| `taskDone {workstreamId, cursor?, limit?}` | `{workstreamId, coverageEtag, doneCount, items, nextCursor?}` with terminal task rows in ascending binary canonical-ID order. The default page is 20 rows and the maximum is 200. |
+| `timelineKeys {workstreamId}` | `{workstreamId, coverageEtag, sourceRevision, comments, tasks, actionLinks, evidence, attachments}`. The comment keys carry identity and reference tokens, plus image claim metadata when present. The task keys carry canonical IDs, timestamps, states and etags. Action links and evidence carry the existing ACP thread extension bodies or null. Attachment keys cover thread-owned attachments claimed by the visible thought comments. |
+| `timelineRows {workstreamId, sourceRevision, commentIds, taskIds}` | `{sourceRevision, comments, tasks}` with up to 40 requested IDs combined. Matching live comments use the ordinary comment DTO and matching covered tasks use the plain task row. |
+
+Coverage comes from exact public IDs in `covers.tasks`, with missing, deleted and workstream targets omitted. The coverage etag is the workstream's task etag. Active states are `idea`, `draft`, `open`, `in_progress` and `blocked`. Done states are `completed`, `archived` and `cancelled`. Graph traversal follows both ordinary and named edges through live terminal ancestors. Each selector uses the task's resident root project slug. Plain task rows carry `id`, `project`, `path`, `title`, `state`, `createdAt` and optional `completedAt`, `archivedAt`, `outcome` and `assigneePrincipalRef`.
+
+A Done cursor binds its workstream, exclusive ID boundary and the revision of the ordered terminal ID/state set and coverage etag. Title and outcome edits on covered tasks preserve the cursor. Timeline hydration checks the view-local source revision against the same snapshot it uses to return bodies. A changed fence returns `WRKQ_CONFLICT` with `data.reason = "cursor_changed"` and `data.retryable = true`, with no result rows. The client should restart the affected read from its first page or key projection.
 
 ### Envelope terminal event fields
 

@@ -22,12 +22,13 @@ type Client struct {
 	scopeRef      string
 	scopeExplicit bool
 
-	Ext       ExtService
-	Task      TaskService
-	Comment   CommentService
-	Promise   PromiseService
-	Container ContainerService
-	Room      RoomService
+	Ext        ExtService
+	Workstream WorkstreamService
+	Task       TaskService
+	Comment    CommentService
+	Promise    PromiseService
+	Container  ContainerService
+	Room       RoomService
 }
 
 type newOptions struct {
@@ -155,6 +156,7 @@ func New(ctx context.Context, options ...Option) (*Client, error) {
 		scopeExplicit: opts.scopeExplicit,
 	}
 	client.Ext = ExtService{client: client}
+	client.Workstream = WorkstreamService{client: client}
 	client.Task = TaskService{client: client}
 	client.Comment = CommentService{client: client}
 	client.Promise = PromiseService{client: client}

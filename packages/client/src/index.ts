@@ -65,3 +65,4 @@ export type * from "./wrkf/role.js";
 export type * from "./wrkf/run.js";
 export type * from "./wrkf/template.js";
 export type * from "./wrkf/transition.js";
+export type * from "./wrkq/workstream.js";

@@ -156,6 +156,11 @@ class WorkClientImpl implements WorkClient {
       copy: (p) => this.call("wrkq.task.copy", p),
     },
     workstream: {
+      taskSummary: (p) => this.call("wrkq.workstream.taskSummary", p),
+      taskGraph: (p) => this.call("wrkq.workstream.taskGraph", p),
+      taskDone: (p) => this.call("wrkq.workstream.taskDone", p),
+      timelineKeys: (p) => this.call("wrkq.workstream.timelineKeys", p),
+      timelineRows: (p) => this.call("wrkq.workstream.timelineRows", p),
       linkTask: (p) => this.call("wrkq.workstream.linkTask", p),
     },
     comment: {

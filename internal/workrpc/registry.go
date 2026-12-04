@@ -116,6 +116,21 @@ func registerWrkqMethods(s *Server, api *wrkfapi.API, opts RegistryOptions) {
 	s.Register("wrkq.workstream.linkTask", apiHandler(func(ctx context.Context, p wrkqapi.WorkstreamLinkTaskParams) (any, error) {
 		return wq.WorkstreamLinkTask(ctx, p)
 	}))
+	s.Register("wrkq.workstream.taskSummary", apiHandler(func(ctx context.Context, p wrkqapi.WorkstreamTaskSummaryParams) (any, error) {
+		return wq.WorkstreamTaskSummary(ctx, p)
+	}))
+	s.Register("wrkq.workstream.taskGraph", apiHandler(func(ctx context.Context, p wrkqapi.WorkstreamTaskGraphParams) (any, error) {
+		return wq.WorkstreamTaskGraph(ctx, p)
+	}))
+	s.Register("wrkq.workstream.taskDone", apiHandler(func(ctx context.Context, p wrkqapi.WorkstreamTaskDoneParams) (any, error) {
+		return wq.WorkstreamTaskDone(ctx, p)
+	}))
+	s.Register("wrkq.workstream.timelineKeys", apiHandler(func(ctx context.Context, p wrkqapi.WorkstreamTimelineKeysParams) (any, error) {
+		return wq.WorkstreamTimelineKeys(ctx, p)
+	}))
+	s.Register("wrkq.workstream.timelineRows", apiHandler(func(ctx context.Context, p wrkqapi.WorkstreamTimelineRowsParams) (any, error) {
+		return wq.WorkstreamTimelineRows(ctx, p)
+	}))
 	s.Register("wrkq.task.show", apiHandler(func(ctx context.Context, p wrkqapi.TaskShowParams) (any, error) {
 		return wq.TaskShow(ctx, p)
 	}))

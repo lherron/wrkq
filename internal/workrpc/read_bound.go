@@ -99,6 +99,11 @@ func isBoundedRead(method string) bool {
 }
 
 var boundedReadMethods = map[string]struct{}{
+	"wrkq.workstream.taskSummary":      {},
+	"wrkq.workstream.taskGraph":        {},
+	"wrkq.workstream.taskDone":         {},
+	"wrkq.workstream.timelineKeys":     {},
+	"wrkq.workstream.timelineRows":     {},
 	"wrkq.task.show":                   {},
 	"wrkq.task.catView":                {},
 	"wrkq.task.list":                   {},

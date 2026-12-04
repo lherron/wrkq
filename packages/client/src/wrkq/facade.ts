@@ -173,6 +173,18 @@ import type {
   WrkqTaskShowParams,
   WrkqTaskUpdateParams,
 } from "./task.js";
+import type {
+  WrkqWorkstreamTaskSummaryParams,
+  WrkqWorkstreamTaskSummaryResult,
+  WrkqWorkstreamTaskGraphParams,
+  WrkqWorkstreamTaskGraphResult,
+  WrkqWorkstreamTaskDoneParams,
+  WrkqWorkstreamTaskDoneResult,
+  WrkqWorkstreamTimelineKeysParams,
+  WrkqWorkstreamTimelineKeysResult,
+  WrkqWorkstreamTimelineRowsParams,
+  WrkqWorkstreamTimelineRowsResult,
+} from "./workstream.js";
 import type { WrkqContainerTimelineView, WrkqContainerTimelineViewParams } from "./timeline.js";
 import type {
   WrkqWebhookListViewParams,
@@ -455,6 +467,11 @@ export interface WrkqCommitFacade {
 }
 
 export interface WrkqWorkstreamFacade {
+  taskSummary(params: WrkqWorkstreamTaskSummaryParams): Promise<WrkqWorkstreamTaskSummaryResult>;
+  taskGraph(params: WrkqWorkstreamTaskGraphParams): Promise<WrkqWorkstreamTaskGraphResult>;
+  taskDone(params: WrkqWorkstreamTaskDoneParams): Promise<WrkqWorkstreamTaskDoneResult>;
+  timelineKeys(params: WrkqWorkstreamTimelineKeysParams): Promise<WrkqWorkstreamTimelineKeysResult>;
+  timelineRows(params: WrkqWorkstreamTimelineRowsParams): Promise<WrkqWorkstreamTimelineRowsResult>;
   linkTask(params: WrkqWorkstreamLinkTaskParams): Promise<WrkqWorkstreamLinkTaskResult>;
 }
 

@@ -43,3 +43,4 @@ export type {
   WrkqWorkflowFacade,
   WrkqWorkstreamFacade,
 } from "./facade.js";
+export type * from "./workstream.js";

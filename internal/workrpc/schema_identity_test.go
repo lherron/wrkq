@@ -95,7 +95,7 @@ import (
 // T-15243 adds atomic workstream coverage methods and their DTOs.
 // T-15311 adds optional campaign_state to WrkqContainerCatView.
 // T-15471 adds the optional stored project root to WrkqContainerCatView.
-const pinnedProtocolSchemaHash = "sha256:7818292bb254d064de23531b1ba64678f36db012385ee26f74f60116f3160c7e"
+const pinnedProtocolSchemaHash = "sha256:5a5297a62d278274af8bfb5443c3c5a95d754152cd2278267a6e5637c3d40106"
 
 func TestProtocolSchemaHashPinned(t *testing.T) {
 	if got := ProtocolSchemaHash(); got != pinnedProtocolSchemaHash {
@@ -114,9 +114,9 @@ func TestProtocolCatalogCardinality(t *testing.T) {
 		got  int
 		want int
 	}{
-		{"methods", len(MethodCatalog()), 194},
+		{"methods", len(MethodCatalog()), 199},
 		{"errorCodes", len(ErrorCodeCatalog()), 33},
-		{"dtos", len(dtoCatalog), 183},
+		{"dtos", len(dtoCatalog), 193},
 	} {
 		if tc.got != tc.want {
 			t.Errorf("%s catalog: want %d, got %d", tc.name, tc.want, tc.got)
