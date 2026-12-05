@@ -7,6 +7,7 @@ type WorkstreamService struct{ client *Client }
 
 type WorkstreamTaskSelector = wrkqapi.WorkstreamTaskSelector
 type WorkstreamTaskRow = wrkqapi.WorkstreamTaskRow
+type WorkstreamActiveTaskRow = wrkqapi.WorkstreamActiveTaskRow
 type WorkstreamTaskSummary = wrkqapi.WorkstreamTaskSummary
 type WorkstreamTaskGraph = wrkqapi.WorkstreamTaskGraph
 type WorkstreamTimelineCommentKey = wrkqapi.WorkstreamTimelineCommentKey

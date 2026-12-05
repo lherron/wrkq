@@ -17,6 +17,11 @@ export interface WrkqWorkstreamTaskRow extends WrkqWorkstreamTaskSelector {
   assigneePrincipalRef?: string;
 }
 
+export interface WrkqWorkstreamActiveTaskRow extends WrkqWorkstreamTaskRow {
+  updatedAt: string;
+  claimedScope?: string;
+}
+
 export interface WrkqWorkstreamTaskSummaryParams {
   workstreamIds: string[];
 }
@@ -25,7 +30,7 @@ export interface WrkqWorkstreamTaskSummaryResult {
   workstreams: {
     workstreamId: string;
     coverageEtag: number;
-    active: WrkqWorkstreamTaskRow[];
+    active: WrkqWorkstreamActiveTaskRow[];
     doneCount: number;
   }[];
 }

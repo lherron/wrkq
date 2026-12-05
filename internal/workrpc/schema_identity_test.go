@@ -95,7 +95,8 @@ import (
 // T-15243 adds atomic workstream coverage methods and their DTOs.
 // T-15311 adds optional campaign_state to WrkqContainerCatView.
 // T-15471 adds the optional stored project root to WrkqContainerCatView.
-const pinnedProtocolSchemaHash = "sha256:5a5297a62d278274af8bfb5443c3c5a95d754152cd2278267a6e5637c3d40106"
+// T-15624 adds update time and claim scope to active workstream summary rows.
+const pinnedProtocolSchemaHash = "sha256:8bad5cda395c70059bb57afe6288e6fc4f3ab878dc29643beb1b1a9afbc2f454"
 
 func TestProtocolSchemaHashPinned(t *testing.T) {
 	if got := ProtocolSchemaHash(); got != pinnedProtocolSchemaHash {

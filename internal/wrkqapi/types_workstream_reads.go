@@ -19,15 +19,21 @@ type WorkstreamTaskRow struct {
 	AssigneePrincipalRef string  `json:"assigneePrincipalRef,omitempty"`
 }
 
+type WorkstreamActiveTaskRow struct {
+	WorkstreamTaskRow
+	UpdatedAt    string `json:"updatedAt"`
+	ClaimedScope string `json:"claimedScope,omitempty"`
+}
+
 type WorkstreamTaskSummaryParams struct {
 	WorkstreamIDs []string `json:"workstreamIds"`
 }
 
 type WorkstreamTaskSummary struct {
-	WorkstreamID string              `json:"workstreamId"`
-	CoverageETag int64               `json:"coverageEtag"`
-	Active       []WorkstreamTaskRow `json:"active"`
-	DoneCount    int                 `json:"doneCount"`
+	WorkstreamID string                    `json:"workstreamId"`
+	CoverageETag int64                     `json:"coverageEtag"`
+	Active       []WorkstreamActiveTaskRow `json:"active"`
+	DoneCount    int                       `json:"doneCount"`
 }
 
 type WorkstreamTaskSummaryResult struct {

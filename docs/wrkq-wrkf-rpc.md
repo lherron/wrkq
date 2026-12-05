@@ -3002,6 +3002,10 @@ These read-only methods are available through WorkRPC and the matching Go and Ty
 
 Coverage comes from exact public IDs in `covers.tasks`, with missing, deleted and workstream targets omitted. The coverage etag is the workstream's task etag. Active states are `idea`, `draft`, `open`, `in_progress` and `blocked`. Done states are `completed`, `archived` and `cancelled`. Graph traversal follows both ordinary and named edges through live terminal ancestors. Each selector uses the task's resident root project slug. Plain task rows carry `id`, `project`, `path`, `title`, `state`, `createdAt` and optional `completedAt`, `archivedAt`, `outcome` and `assigneePrincipalRef`.
 
+Active summary rows also carry `updatedAt` (RFC3339) and, when claimed,
+`claimedScope`. Both match `wrkq.task.show` for the task as observed in the
+summary snapshot.
+
 A Done cursor binds its workstream, exclusive ID boundary and the revision of the ordered terminal ID/state set and coverage etag. Title and outcome edits on covered tasks preserve the cursor. Timeline hydration checks the view-local source revision against the same snapshot it uses to return bodies. A changed fence returns `WRKQ_CONFLICT` with `data.reason = "cursor_changed"` and `data.retryable = true`, with no result rows. The client should restart the affected read from its first page or key projection.
 
 ### Envelope terminal event fields

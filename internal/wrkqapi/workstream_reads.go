@@ -96,7 +96,7 @@ func (a *API) WorkstreamTaskSummary(ctx context.Context, p WorkstreamTaskSummary
 	result := &WorkstreamTaskSummaryResult{Workstreams: []WorkstreamTaskSummary{}}
 	index := make(map[string]int)
 	for rows.Next() {
-		row := WorkstreamTaskSummary{Active: []WorkstreamTaskRow{}}
+		row := WorkstreamTaskSummary{Active: []WorkstreamActiveTaskRow{}}
 		if err := rows.Scan(&row.WorkstreamID, &row.CoverageETag, &row.DoneCount); err != nil {
 			return nil, NewInternalError(err)
 		}
@@ -107,7 +107,7 @@ func (a *API) WorkstreamTaskSummary(ctx context.Context, p WorkstreamTaskSummary
 		return nil, NewInternalError(err)
 	}
 	active, err := tx.QueryContext(ctx, "WITH "+workstreamCoverageSQL+`
-		SELECT c.workstream_id, `+workstreamTaskColumns+`
+		SELECT c.workstream_id, t.updated_at, COALESCE(t.claimed_scope_ref, ''), `+workstreamTaskColumns+`
 		FROM covered c JOIN tasks t ON t.uuid = c.uuid JOIN v_task_paths paths ON paths.uuid = c.uuid
 		WHERE c.state IN `+workstreamActiveStates+` ORDER BY c.workstream_id, c.id`, ids)
 	if err != nil {
@@ -116,10 +116,11 @@ func (a *API) WorkstreamTaskSummary(ctx context.Context, p WorkstreamTaskSummary
 	defer func() { _ = active.Close() }()
 	for active.Next() {
 		var workstreamID string
-		var row WorkstreamTaskRow
-		if err := scanWorkstreamTask(active, &row, &workstreamID); err != nil {
+		var row WorkstreamActiveTaskRow
+		if err := scanWorkstreamTask(active, &row.WorkstreamTaskRow, &workstreamID, &row.UpdatedAt, &row.ClaimedScope); err != nil {
 			return nil, NewInternalError(err)
 		}
+		row.UpdatedAt = toRFC3339(row.UpdatedAt)
 		summary := &result.Workstreams[index[workstreamID]]
 		summary.Active = append(summary.Active, row)
 	}
