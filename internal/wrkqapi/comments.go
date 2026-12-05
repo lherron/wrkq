@@ -242,7 +242,7 @@ func (a *API) CommentShow(ctx context.Context, p CommentShowParams) (*WrkqCommen
 	if strings.TrimSpace(p.ID) == "" {
 		return nil, NewValidationError("comment id is required", map[string]any{"field": "id"})
 	}
-	commentUUID, taskUUID, err := a.resolveComment(p.ID)
+	commentUUID, taskUUID, err := resolveCommentOn(a.db, p.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -277,43 +277,37 @@ func (a *API) CommentDelete(ctx context.Context, p CommentDeleteParams) (*WrkqCo
 			"expected": "soft | purge",
 		})
 	}
-	commentUUID, taskUUID, err := a.resolveComment(p.ID)
-	if err != nil {
-		return nil, err
-	}
-	taskID, err := a.taskFriendlyID(taskUUID)
-	if err != nil {
-		return nil, err
-	}
-
-	if p.IfMatch > 0 {
-		var etag int64
-		if serr := a.db.QueryRow("SELECT etag FROM comments WHERE uuid = ?", commentUUID).Scan(&etag); serr != nil {
-			return nil, NewInternalError(serr)
-		}
-		if etag != p.IfMatch {
-			return nil, NewConflictError("comment etag precondition failed", map[string]any{
-				"currentEtag":  etag,
-				"expectedEtag": p.IfMatch,
-			})
-		}
-	}
-
-	preDTO, err := a.loadComment(commentUUID, taskID, "")
-	if err != nil {
-		return nil, err
-	}
-
 	attr, aerr := a.attributionFor(ctx, p.Actor)
 	if aerr != nil {
 		return nil, aerr
 	}
 
+	// The immediate write transaction serializes the etag check with the
+	// deletion, so a waiting writer observes the committed etag.
 	tx, err := a.db.Begin()
 	if err != nil {
 		return nil, NewInternalError(err)
 	}
 	defer func() { _ = tx.Rollback() }()
+
+	commentUUID, taskUUID, err := resolveCommentOn(tx, p.ID)
+	if err != nil {
+		return nil, err
+	}
+	taskID, err := taskFriendlyIDOn(tx, taskUUID)
+	if err != nil {
+		return nil, err
+	}
+	preDTO, err := loadCommentOn(tx, commentUUID, taskID, "")
+	if err != nil {
+		return nil, err
+	}
+	if p.IfMatch > 0 && preDTO.ETag != p.IfMatch {
+		return nil, NewConflictError("comment etag precondition failed", map[string]any{
+			"currentEtag":  preDTO.ETag,
+			"expectedEtag": p.IfMatch,
+		})
+	}
 
 	if mode == "purge" {
 		if _, eerr := tx.Exec("DELETE FROM comments WHERE uuid = ?", commentUUID); eerr != nil {
@@ -354,10 +348,9 @@ func (a *API) CommentDelete(ctx context.Context, p CommentDeleteParams) (*WrkqCo
 		return nil, NewInternalError(eerr)
 	}
 
-	// Read back the bumped etag for the event (legacy re-fetches after the UPDATE).
-	var newEtag int64
-	if eerr := tx.QueryRow("SELECT etag FROM comments WHERE uuid = ?", commentUUID).Scan(&newEtag); eerr != nil {
-		return nil, NewInternalError(eerr)
+	deleted, err := loadCommentOn(tx, commentUUID, taskID, "")
+	if err != nil {
+		return nil, err
 	}
 
 	payloadData := map[string]any{"task_id": taskUUID, "comment_id": preDTO.ID, "deleted_by_principal_ref": attr.PrincipalRef, "soft_delete": true}
@@ -374,7 +367,7 @@ func (a *API) CommentDelete(ctx context.Context, p CommentDeleteParams) (*WrkqCo
 		ResourceType: "comment",
 		ResourceUUID: &commentUUID,
 		EventType:    "comment.deleted",
-		ETag:         &newEtag,
+		ETag:         &deleted.ETag,
 		Payload:      &payload,
 	}); eerr != nil {
 		return nil, NewInternalError(eerr)
@@ -383,12 +376,12 @@ func (a *API) CommentDelete(ctx context.Context, p CommentDeleteParams) (*WrkqCo
 		return nil, NewInternalError(cerr)
 	}
 
-	return a.loadComment(commentUUID, taskID, "")
+	return deleted, nil
 }
 
-// resolveComment resolves a comment id or uuid to (commentUUID, taskUUID).
-func (a *API) resolveComment(ref string) (commentUUID, taskUUID string, err error) {
-	scanErr := a.db.QueryRow(
+// resolveCommentOn resolves a comment id or uuid to (commentUUID, taskUUID).
+func resolveCommentOn(q taskQueryer, ref string) (commentUUID, taskUUID string, err error) {
+	scanErr := q.QueryRow(
 		"SELECT uuid, task_uuid FROM comments WHERE id = ? OR uuid = ? LIMIT 1",
 		ref, ref,
 	).Scan(&commentUUID, &taskUUID)
