@@ -16,7 +16,7 @@ the foundry resident when they run in project wrkq.
 
 Name every owner CLI by its install path: `~/.local/bin/wrkq`, `wrkc`, `wrkf` and `wrkp` there, and
 `~/.bun/bin/hrc` and `~/.bun/bin/asp`. A prae seat's PATH filter hides the bare names, so `wrkq ...` is
-`command not found` there, and putting `~/.local/bin` back on PATH defeats the filter (T-12646 D2). The code
+`command not found` there, and putting `~/.local/bin` back on PATH defeats the filter. The code
 blocks in this skill already use the paths. A bare name in prose (`wrkq log`) names the verb, not a command
 to paste. `wv` runs the installed binaries from `~/.local/bin` itself.
 
@@ -29,9 +29,9 @@ You can drive on a scratch daemon or read the live one:
   (`~/.local/bin`) on a free loopback port, with a stub wrkf hook catalog (`wv_pass`, `wv_fail`), node tokens for
   nodes `wv` and `wv2`, and its own attachment dir. It also creates the scratch project `wv-<name>`. Then
   `eval "$(wv env <name>)"` points `wrkq`, `wrkc`, `wrkf`, `wrkp` and `@wrkq/client` at it as node `wv`. Use
-  the scratch for every drive that writes. Name it after your task (`--name T-10298` becomes `t-10298`), so its
+  the scratch for every drive that writes. Name it after your task (`--name T-<n>` becomes `t-<n>`), so its
   ids and facts start empty.
-- **What the scratch doesn't isolate** (2026-10-05, T-10349). `wv env` leaves the seat's `HRC_SESSION_REF`,
+- **What the scratch doesn't isolate.** `wv env` leaves the seat's `HRC_SESSION_REF`,
   `AGENT_SCOPE_REF` and `ASP_*` in place. Scratch writes still carry your real canonical scope as `scope_ref`
   (`wrkq whoami`, `wrkp show`), and an unattributed write resolves your agent from `ASP_AGENT_ID`, not a refusal.
   Feature 6 unsets `HRC_SESSION_REF`. A scratch task's `artifact_dir` is a host hint that points into the
@@ -39,8 +39,7 @@ You can drive on a scratch daemon or read the live one:
   empty `T-00001.*` dirs from earlier scratch drives already sit in the canonical root). Never write
   evidence there. It goes under the pass task's own `artifact_dir`.
 - **Live (read-only).** The canonical daemon runs on mini (`WRKQ_DB=rpc://mini` from `~/praesidium/.env.local`; a
-  prae seat's process env already carries `WRKQ_DB=rpc://100.117.215.92:7171`, mini's tailnet address, which wins,
-  2026-11-16, T-13642).
+  prae seat's process env already carries `WRKQ_DB=rpc://100.117.215.92:7171`, mini's tailnet address, which wins).
   On any node, read only: `wrkq whoami`, `wrkq server health --addr mini:7171`, an `rpc.initialize` frame through
   `wrkq rpc --stdio` (pass `protocolVersion`, feature 10, and read `.result.server.revision`; without it the frame
   is refused, though `error.data.serverRevision` still names the build), `wrkq projects`, `wrkp types <project>`,
@@ -80,7 +79,7 @@ file, which only mini has, so don't run doctor against the canonical store from 
    evidence).
 
 In zsh, brace a variable before a colon: `${WP}:task:T-2`, never `$WP:task:T-2`. zsh reads `:t` as its tail
-modifier and silently builds a different scope (2026-10-20, T-11374, feature 4).
+modifier and silently builds a different scope (feature 4).
 
 `<binary> --help` and `<binary> <verb> --help` give the live surface. `wrkq info`, `wrkc info` and `wrkp info`
 serve the agent guides.
@@ -117,7 +116,7 @@ serve the agent guides.
 
 `wv down <name>` stops the scratch's `wrkqd` (only the pid that `up` recorded, and only while it still serves
 that store), reports `stop_ms`, and removes its state directory. If the daemon is still running 10 s after SIGTERM,
-it refuses `still_running` and keeps the state (pid, log), so it never orphans a live daemon (2026-11-23, T-14442). `wv down <name> --dry-run` shows the plan first. `wv list` shows
+it refuses `still_running` and keeps the state (pid, log), so it never orphans a live daemon. `wv down <name> --dry-run` shows the plan first. `wv list` shows
 every scratch with its pid, port and liveness. Also stop anything you started next to the scratch, such as a
 webhook sink (feature 9). The evidence directories stay.
 
