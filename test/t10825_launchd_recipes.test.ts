@@ -211,7 +211,7 @@ describe.skipIf(process.platform !== "darwin")("launchd-install / launchd-uninst
 
   test("unknown job names and sibling recipe names refuse without acting", () => {
     for (const recipe of ["launchd-install", "launchd-uninstall"]) {
-      for (const bogus of ["launchd-uninstall", "nope"]) {
+      for (const bogus of ["launchd-uninstall", "nope", "./com.praesidium.wrkq-claim-replay"]) {
         const r = just([recipe, bogus]);
         expect(r.status).not.toBe(0);
         expect(r.err).toContain(`no launchd job ${bogus}`);
@@ -220,6 +220,17 @@ describe.skipIf(process.platform !== "darwin")("launchd-install / launchd-uninst
       const flag = just([recipe, "--forse"]);
       expect(flag.status).not.toBe(0);
       expect(flag.err).toContain("unknown flag --forse");
+    }
+  });
+
+  test("the mini claim replay schedule requires separate activation", () => {
+    for (const command of ["launchd-install", "launchd-uninstall"]) {
+      for (const job of ["wrkq-claim-replay", "com.praesidium.wrkq-claim-replay"]) {
+        const r = just([command, job]);
+        expect(r.status).toBe(2);
+        expect(r.err).toContain("claim replay is activated separately on mini");
+        expect(r.calls).toEqual([]);
+      }
     }
   });
 

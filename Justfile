@@ -387,7 +387,7 @@ install-probe-test:
 # an unknown name refuses. Reload is bootout + bootstrap, never kickstart -k.
 # llama-server (dense embeddings for search) answers curl http://127.0.0.1:18480/health.
 
-# Copy, adopt and bootstrap launchd/ jobs; pass --force or job names (macOS)
+# Copy, adopt and bootstrap shared launchd/ jobs; pass --force or job names (macOS)
 launchd-install *args:
   #!/usr/bin/env bash
   set -euo pipefail
@@ -420,7 +420,7 @@ launchd-install *args:
 # Same T-08044 guard: an installed copy that differs from the repo plist (mini's
 # canonical wrkqd) is not this repo's job to remove, so it refuses unless --force.
 
-# Boot out and remove installed launchd/ jobs; pass --force or job names (macOS)
+# Boot out and remove installed shared launchd/ jobs; pass --force or job names (macOS)
 launchd-uninstall *args:
   #!/usr/bin/env bash
   set -euo pipefail

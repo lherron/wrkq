@@ -84,7 +84,9 @@ attribute is a string on the wire.
      --owner http://127.0.0.1:7171 \
      --token-file "$HOME/.config/wrkq/node-token"
    ```
-4. Load the committed launchd job after the first measurement and run it once.
+4. Activate the committed launchd job explicitly on mini after the first
+   measurement and run it once. The shared `just launchd-install` and
+   `just launchd-uninstall` recipes operate on shared jobs.
    Its initial schedule is daily at 4:20 a.m. mini local time with a 30-second
    measurement budget. The freshness window defaults to 36 hours. Verify the
    job exit, its JSON line, and the new keyed fact. Confirm the fact's revisions
@@ -92,9 +94,9 @@ attribute is a string on the wire.
    ```sh
    replay_job=com.praesidium.wrkq-claim-replay
    replay_domain="gui/$(id -u)"
-   plutil -lint "launchd/mini/$replay_job.plist"
+   plutil -lint "launchd/$replay_job.plist"
    mkdir -p "$HOME/Library/LaunchAgents" "$HOME/praesidium/var/logs/wrkq"
-   install -m 644 "launchd/mini/$replay_job.plist" "$HOME/Library/LaunchAgents/$replay_job.plist"
+   install -m 644 "launchd/$replay_job.plist" "$HOME/Library/LaunchAgents/$replay_job.plist"
    launchctl bootstrap "$replay_domain" "$HOME/Library/LaunchAgents/$replay_job.plist"
    launchctl kickstart "$replay_domain/$replay_job"
    launchctl print "$replay_domain/$replay_job"
