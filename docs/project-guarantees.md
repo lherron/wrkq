@@ -126,9 +126,10 @@ attribute is a string on the wire.
    baseline and transition `baselined` with its evidence. Foundry starts
    enforcement when the workflow is `closed/active`.
 
-A matching fresh pass is green. A comparable mismatch is red. A missing head
-or a missing, stale, wrong-revision, unavailable, or zero-coverage fact emits
-amber on the same subject.
+A matching fresh pass is green. A comparable mismatch is red. A missing,
+stale, wrong-revision, unavailable, or zero-coverage fact emits amber on the
+same subject. When Foundry has no usable `code.head`, the probe reports
+unavailable coverage and preserves the prior measurement and findings.
 
 Foundry supplies the expected checker revision from `code.head`. When main
 advances, including a documentation-only push, fast-forward mini's checker

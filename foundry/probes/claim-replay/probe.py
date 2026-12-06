@@ -11,6 +11,10 @@ REVISION = re.compile(r"[0-9a-f]{40}")
 
 def measure(ctx):
     checker = ctx.get("head")
+    if not isinstance(checker, str) or not REVISION.fullmatch(checker):
+        # A failed reading preserves prior findings. An empty result resolves them.
+        raise RuntimeError("Foundry has no usable wrkq head for claim replay")
+
     owner = ctx.params.get("expected_owner_revision")
     detail = {"expected": {"owner_revision": owner}}
     count = 0
@@ -19,8 +23,6 @@ def measure(ctx):
         detail["reason"] = reason
         return [Measurement("current-state", count, "tasks", level, summary, detail)]
 
-    if not isinstance(checker, str) or not REVISION.fullmatch(checker):
-        return result("amber", "missing-head", "Foundry has no usable wrkq head for claim replay")
     if not isinstance(owner, str) or not REVISION.fullmatch(owner):
         return result("amber", "unconfigured", "Claim replay activation needs the expected serving owner revision")
     if not ctx.facts:
