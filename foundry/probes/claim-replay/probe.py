@@ -1,4 +1,4 @@
-"""Read the latest wrkq replay fact and compare it with the activated revision pair."""
+"""Compare the latest replay fact with Foundry's head and the activated owner."""
 
 from datetime import datetime
 import re
@@ -10,16 +10,19 @@ REVISION = re.compile(r"[0-9a-f]{40}")
 
 
 def measure(ctx):
-    expected = {key: ctx.params.get("expected_" + key) for key in ("checker_revision", "owner_revision")}
-    detail = {"expected": expected}
+    checker = ctx.get("head")
+    owner = ctx.params.get("expected_owner_revision")
+    detail = {"expected": {"owner_revision": owner}}
     count = 0
 
     def result(level, reason, summary):
         detail["reason"] = reason
         return [Measurement("current-state", count, "tasks", level, summary, detail)]
 
-    if not all(isinstance(value, str) and REVISION.fullmatch(value) for value in expected.values()):
-        return result("amber", "unconfigured", "Claim replay activation needs both expected revisions")
+    if not isinstance(checker, str) or not REVISION.fullmatch(checker):
+        return result("amber", "missing-head", "Foundry has no usable wrkq head for claim replay")
+    if not isinstance(owner, str) or not REVISION.fullmatch(owner):
+        return result("amber", "unconfigured", "Claim replay activation needs the expected serving owner revision")
     if not ctx.facts:
         return result("amber", "missing", "No claim replay measurement in the fact window")
     fact = ctx.facts[-1]
@@ -43,8 +46,10 @@ def measure(ctx):
         return result("amber", "stale", "Claim replay measurement is outside the freshness window")
     if attrs.get("outcome") == "unavailable" and attrs.get("reason") != "zero-coverage":
         return result("amber", "unavailable", "Claim replay measurement is unavailable")
-    if any(attrs.get(key) != value for key, value in expected.items()):
-        return result("amber", "wrong-revision", "Claim replay measurement is for a different revision pair")
+    if attrs.get("checker_revision") != checker:
+        return result("amber", "wrong-revision", "Claim replay measurement is for a different checker revision")
+    if attrs.get("owner_revision") != owner:
+        return result("amber", "wrong-revision", "Claim replay measurement is for a different serving owner revision")
     if count == 0:
         return result("amber", "zero-coverage", "Claim replay compared zero tasks")
     if attrs.get("outcome") == "mismatch" and mismatches > 0:

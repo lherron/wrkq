@@ -106,16 +106,17 @@ attribute is a string on the wire.
 5. On the wrkq Foundry resident, reload project probes from the delivered
    checkout. File a dedicated `wrkq/fitkit/standup-project-probe` task and set
    `REPLAY_STANDUP_TASK` to its T-id. Attach `fitkit-standup@3` with the
-   resident role and configure the probe with that task and the full revisions
-   selected at activation. Retain any other configured probe names.
+   resident role. Configure `project-probe@3` with that task and the full
+   serving owner revision selected at activation. Retain any other configured
+   probe names and claim-replay overrides such as `max_age_seconds`.
    ```sh
    "$HOME/.local/bin/foundry" direct providers.reload '{}'
    "$HOME/.local/bin/foundry" direct fitkit.status '{"check":"project-probe"}'
    "$HOME/.local/bin/wrkf" task attach "$REPLAY_STANDUP_TASK" --workflow fitkit-standup@3 --role resident
    replay_params=$(jq -nc --arg task "$REPLAY_STANDUP_TASK" \
-     --arg checker "$EXPECTED_CHECKER_REV" --arg owner "$EXPECTED_OWNER_REV" \
-     '{check:"project-probe",enabled:true,standup_task:$task,
-       params:{probes:["claim-replay"],"claim-replay":{expected_checker_revision:$checker,expected_owner_revision:$owner}}}')
+     --arg owner "$EXPECTED_OWNER_REV" \
+     '{check:"project-probe",version:3,enabled:true,standup_task:$task,
+       params:{probes:["claim-replay"],"claim-replay":{expected_owner_revision:$owner}}}')
    "$HOME/.local/bin/foundry" direct fitkit.configure "$replay_params"
    "$HOME/.local/bin/foundry" direct fitkit.status '{"check":"project-probe"}'
    ```
@@ -125,6 +126,12 @@ attribute is a string on the wire.
    baseline and transition `baselined` with its evidence. Foundry starts
    enforcement when the workflow is `closed/active`.
 
-A matching fresh pass is green. A comparable mismatch is red. Missing, stale,
-wrong-revision, unavailable, and zero-coverage results emit amber on the same
-subject. Update the expected tuple when activating a new checker or owner.
+A matching fresh pass is green. A comparable mismatch is red. A missing head
+or a missing, stale, wrong-revision, unavailable, or zero-coverage fact emits
+amber on the same subject.
+
+Foundry supplies the expected checker revision from `code.head`. When main
+advances, including a documentation-only push, fast-forward mini's checker
+checkout and run the existing job once to publish a fact for the new head.
+Update `expected_owner_revision` when the serving daemon changes. The checker
+checkout and the serving owner can be on different revisions.
