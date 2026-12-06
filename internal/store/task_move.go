@@ -42,19 +42,19 @@ func (ts *TaskStore) MoveWithViaAttribution(attr attribution.Attribution, taskUU
 		}
 		type moveTask struct {
 			uuid             string
-			currentETag      int64
 			oldProjectUUID   string
-			parentTaskUUID   sql.NullString
 			oldContainerPath string
 		}
 
 		var root moveTask
+		var currentETag int64
+		var parentTaskUUID sql.NullString
 		err := tx.QueryRow(`
 			SELECT t.uuid, t.etag, t.project_uuid, t.parent_task_uuid, COALESCE(cp.path, '')
 			FROM tasks t
 			LEFT JOIN v_container_paths cp ON cp.uuid = t.project_uuid
 			WHERE t.uuid = ?
-		`, taskUUID).Scan(&root.uuid, &root.currentETag, &root.oldProjectUUID, &root.parentTaskUUID, &root.oldContainerPath)
+		`, taskUUID).Scan(&root.uuid, &currentETag, &root.oldProjectUUID, &parentTaskUUID, &root.oldContainerPath)
 		if err != nil {
 			if err == sql.ErrNoRows {
 				return fmt.Errorf("task not found: %s", taskUUID)
@@ -62,13 +62,13 @@ func (ts *TaskStore) MoveWithViaAttribution(attr attribution.Attribution, taskUU
 			return fmt.Errorf("failed to get task: %w", err)
 		}
 
-		if err := checkETag(root.currentETag, ifMatch); err != nil {
+		if err := checkETag(currentETag, ifMatch); err != nil {
 			return err
 		}
 
-		if root.parentTaskUUID.Valid && root.oldProjectUUID != newProjectUUID {
+		if parentTaskUUID.Valid && root.oldProjectUUID != newProjectUUID {
 			var parentProjectUUID string
-			err := tx.QueryRow("SELECT project_uuid FROM tasks WHERE uuid = ?", root.parentTaskUUID.String).Scan(&parentProjectUUID)
+			err := tx.QueryRow("SELECT project_uuid FROM tasks WHERE uuid = ?", parentTaskUUID.String).Scan(&parentProjectUUID)
 			if err != nil {
 				return fmt.Errorf("failed to load parent task: %w", err)
 			}
@@ -86,7 +86,7 @@ func (ts *TaskStore) MoveWithViaAttribution(attr attribution.Attribution, taskUU
 				  JOIN subtree s ON t.parent_task_uuid = s.uuid
 				 WHERE t.project_uuid = s.project_uuid AND `+taskmember.Filter("t", false)+`
 			)
-			SELECT t.uuid, t.etag, t.project_uuid, t.parent_task_uuid, COALESCE(cp.path, '')
+			SELECT t.uuid, t.project_uuid, COALESCE(cp.path, '')
 			  FROM tasks t
 			  JOIN subtree s ON s.uuid = t.uuid
 			  LEFT JOIN v_container_paths cp ON cp.uuid = t.project_uuid
@@ -98,7 +98,7 @@ func (ts *TaskStore) MoveWithViaAttribution(attr attribution.Attribution, taskUU
 		moveSet := []moveTask{}
 		for rows.Next() {
 			var mt moveTask
-			if err := rows.Scan(&mt.uuid, &mt.currentETag, &mt.oldProjectUUID, &mt.parentTaskUUID, &mt.oldContainerPath); err != nil {
+			if err := rows.Scan(&mt.uuid, &mt.oldProjectUUID, &mt.oldContainerPath); err != nil {
 				_ = rows.Close()
 				return fmt.Errorf("failed to scan task subtree: %w", err)
 			}
@@ -126,7 +126,7 @@ func (ts *TaskStore) MoveWithViaAttribution(attr attribution.Attribution, taskUU
 			if err := validateEffectiveMembershipTx(tx, campaignValidation{taskUUIDs: moveUUIDs, move: true}); err != nil {
 				return err
 			}
-			newETag = root.currentETag
+			newETag = currentETag
 			return nil
 		}
 
@@ -157,7 +157,10 @@ func (ts *TaskStore) MoveWithViaAttribution(attr attribution.Attribution, taskUU
 				return fmt.Errorf("failed to move task: %w", err)
 			}
 
-			taskETag := mt.currentETag + 1
+			var taskETag int64
+			if err := tx.QueryRow("SELECT etag FROM tasks WHERE uuid = ?", mt.uuid).Scan(&taskETag); err != nil {
+				return fmt.Errorf("failed to read moved task etag: %w", err)
+			}
 			if mt.uuid == taskUUID {
 				newETag = taskETag
 			}
