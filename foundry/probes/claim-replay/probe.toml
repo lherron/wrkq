@@ -1,0 +1,7 @@
+contract = 1
+name = "claim-replay"
+title = "wrkq claim history replay"
+owner = { agent = "mable", project = "wrkq" }
+consumes = ["guarantee.claim_replay"]
+since = "48h"
+timeout = "PT20S"

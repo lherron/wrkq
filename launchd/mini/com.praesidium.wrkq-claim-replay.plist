@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.praesidium.wrkq-claim-replay</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/bin/env</string>
+    <string>python3</string>
+    <string>-B</string>
+    <string>/Users/lherron/praesidium/wrkq/tools/guarantees/run_claim_replay.py</string>
+    <string>--db</string>
+    <string>/Users/lherron/.praesidium-data/wrkq/wrkq.db</string>
+    <string>--owner</string>
+    <string>http://127.0.0.1:7171</string>
+    <string>--token-file</string>
+    <string>/Users/lherron/.config/wrkq/node-token</string>
+    <string>--publish</string>
+    <string>wrkq</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>HOME</key>
+    <string>/Users/lherron</string>
+    <key>PATH</key>
+    <string>/opt/homebrew/bin:/Users/lherron/.local/bin:/usr/bin:/bin</string>
+  </dict>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>4</integer>
+    <key>Minute</key>
+    <integer>20</integer>
+  </dict>
+  <key>ProcessType</key>
+  <string>Background</string>
+  <key>StandardOutPath</key>
+  <string>/Users/lherron/praesidium/var/logs/wrkq/claim-replay.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/lherron/praesidium/var/logs/wrkq/claim-replay.err.log</string>
+</dict>
+</plist>

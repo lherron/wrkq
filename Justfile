@@ -795,8 +795,12 @@ client-integration: build client-install
     WRKQD_BIN="$repo_root/bin/wrkqd" \
     bun run test:integration
 
-# Full RPC verification: repo-local Go build + TS unit + isolated TS integration
-verify-rpc: client-test client-integration
+# The ruled task guarantees run offline against a disposable daemon and SQLite store.
+guarantee-gate: build
+  python3 -B tools/guarantees/scratch.py
+
+# Full RPC verification: repo-local Go build + TS unit + isolated integration
+verify-rpc: client-test client-integration guarantee-gate
   @echo "✓ verify-rpc passed (@wrkq/client unit + integration green)"
 
 # Build @wrkq/client dist (tsc → dist/{index,wrkq,wrkf,testing})

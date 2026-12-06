@@ -1,0 +1,32 @@
+guarantees:
+  - id: task-history-atomicity
+    statement: When a wrkq task or thread command changes the record it acts on, the change and its history entry are saved together.
+    gate: just guarantee-gate
+    strength: property
+    violation: python3 -B tools/guarantees/scratch.py --plant history
+    ruled: 2026-12-05 Lance
+    limits:
+      - Applies to direct task and workstream targets. A cross-container child detached by parent deletion is indirect.
+      - Post-commit attachment and webhook effects follow their own contracts.
+  - id: current-holder-completion
+    statement: A claimed task can be marked complete through the task edit command only with its current holder’s credentials.
+    gate: just guarantee-gate
+    strength: model
+    violation: python3 -B tools/guarantees/scratch.py --plant holder
+    ruled: 2026-12-05 Lance
+    limits:
+      - Applies to task.update completion under wrkq.task-claim.authority. Cancellation, deletion, and workflow transitions follow their own authority.
+  - id: claim-history-replay
+    statement: For a task with complete claim history, replaying its claims and releases yields its current holder and claim generation.
+    gate: just guarantee-gate
+    strength: differential
+    violation: python3 -B tools/guarantees/scratch.py --plant replay
+    ruled: 2026-12-05 Lance
+    limits:
+      - Compare the public principal, scope, node, and generation from one snapshot. Count and exclude unanchored histories and purged rows.
+      - A missing intermediate release can be undetectable when the next acquisition carries takeOver=true.
+      - >-
+        Scheduled run-once command on mini is python3 -B tools/guarantees/run_claim_replay.py
+        --db "$HOME/.praesidium-data/wrkq/wrkq.db" --owner http://127.0.0.1:7171
+        --token-file "$HOME/.config/wrkq/node-token" --publish wrkq.
+        See docs/project-guarantees.md for activation and the fact-only Foundry check.
