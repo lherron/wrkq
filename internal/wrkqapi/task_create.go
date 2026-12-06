@@ -239,6 +239,20 @@ func (a *API) resolveCreateTarget(ctx context.Context, tx *sql.Tx, writer *store
 		if parentUUID != nil {
 			projectUUID = *parentUUID
 		} else {
+			var matchesProject bool
+			if err := tx.QueryRowContext(ctx, `
+				SELECT EXISTS (
+					SELECT 1 FROM containers
+					WHERE slug = ? AND kind = 'project'
+					  AND parent_uuid = (SELECT uuid FROM containers WHERE kind = 'root')
+				)`, slug).Scan(&matchesProject); err != nil {
+				return "", "", NewInternalError(err)
+			}
+			if matchesProject {
+				return "", "", NewValidationError(fmt.Sprintf(
+					"Bare task path %q matches an existing project. Use --project %s without a path or specify a full task path such as %s/task-slug.",
+					p.Path, slug, slug), map[string]any{"field": "path", "project": slug})
+			}
 			projectUUID, err = a.defaultProjectUUID(ctx, tx, writer)
 			if err != nil {
 				return "", "", err
