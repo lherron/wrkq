@@ -60,6 +60,7 @@ or operation. For human-only coverage, cite the explicit ruling and scope.
 
 ## Territory docs
 
+- [Documentation catalog](docs/README.md) lists every contract, guide and runbook.
 - [Durable architecture law](architecture/README.md) holds the canonical
   invariant and risk records, producer contracts, and generated projections.
   Consult and cite record IDs before changing a recorded surface.

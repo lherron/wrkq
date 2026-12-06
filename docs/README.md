@@ -33,6 +33,7 @@
 | [Database and daemon operations](wrkq-operations.md) | guide | | |
 | [Search index operations](../internal/search/README.md) | guide | | |
 | [Change validation](change-validation.md) | guide | | |
+| [Project guarantees and activation runbook](project-guarantees.md): scratch guarantee gates, the claim replay observation, and primary acceptance on mini | guide | | |
 | [Rule authoring](rule-template.md) | guide | | |
 | [Hook duration measurement and replay](../tools/hooks/README.md) | guide | | |
 | [MCP server setup](../mcp-server/README.md) | guide | | |
