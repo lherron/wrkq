@@ -101,5 +101,5 @@ path and shows `membership: enrolled`. `find --campaign` returns both the reside
 `container.campaign_close_nudged`, recorded when the last direct member goes terminal. `mkdir --campaign` makes an
 active (or `=draft` a draft) campaign in one write, and a member under a subdirectory is not a member.
 
-Driven 2026-11-30 on wv `t-14888` (T-14888 upkeep) with installed 8c050b5: `var/wrkq-artifacts/T-14888/05-campaigns/drive.txt`,
-the T-14442 replay (W- straggler, enrolled workstream and `data.members` drives), then the campaign-through-a-short drive. T-10355 (one-char slug, `WRKQ_CONFLICT retryable:true`) still reproduces; the terminal-state refactor 7a2025a changed nothing observable.
+Driven 2026-12-07 on wv `t-15949` (T-15949 upkeep) with installed 161d208: `var/wrkq-artifacts/T-15949/05-campaigns/drive.txt`,
+the T-14888 replay, then `campaign_state` in `container cat` (JSON and TTY front matter: `draft`, then `active`; absent on a plain container). T-10355 (one-char slug, `WRKQ_CONFLICT retryable:true`) still reproduces.

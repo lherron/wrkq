@@ -107,6 +107,15 @@ Two more (2026-11-30, T-14888):
 - Make `evidence/` before any drive that copies into it. A replayed drain drive `cp`s its daemon log there before
   `wv down` deletes it; T-14888's copy failed because the directory did not exist yet.
 
+Three more (2026-12-07, T-15949):
+
+- Every T-14888 entry has a millisecond stamp and that pass ran serially, so `replay/gen.py` now just sorts by timestamp.
+  It skips one entry, a truncated drain drive that would leave a scratch running.
+- Export `WV_HOME=~/praesidium/var/state/wrkq-wv` before the replay. The `wv down` still-running drive builds
+  `$WV_HOME/fake`, and without it aims at `/fake` (`replay/rerun64.sh` re-ran it).
+- The self-update drives name staged client revisions, and only the newest 5 stay staged. Map them in `gen.py`'s `SUB`
+  to the installed revision and an older one with the same `protocol_schema_hash`.
+
 Run Doctor first, and again after any surprise. Drive each feature's "Driving it" section on the scratch, **plus
 every drift or new behavior that step 2 flagged**, with `wv rec` into `NN-<feature>/drive.txt`. Do the canonical
 read-only reads (SKILL.md "Launch") into `live/`. Check each result against "Proven when". Run

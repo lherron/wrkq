@@ -4,7 +4,7 @@ This is the core ledger: projects, containers and tasks addressed by `T-<n>`/`W-
 create, read, update with etags, list, tree, find, search, move, soft delete and restore, container archive with
 its cascade, named subtasks, relations, subject extensions (`wrkq ext`), workstreams, the edit round trip (`cat --output raw` and `apply`), and history
 (`log`). Code: `internal/rpccli/` (`touch.go`, `set.go`, `ls.go`, `tree.go`, `mv.go`, `rm.go`, `search.go`,
-`apply.go`, `relation.go`, `log.go`, `ext.go`, `containers.go`), `internal/wrkqapi/` (`ext.go`, `workstream.go`,
+`apply.go`, `relation.go`, `log.go`, `ext.go`, `containers.go`), `internal/wrkqapi/` (`ext.go`, `workstream*.go`, `task_create.go`,
 `task_update.go`, `projectroots.go`), `internal/store/` (`project_short.go`), `internal/selectors/selectors_local.go`
 (project shorts) and `internal/workrpc/`. Guide:
 `internal/rpccli/embedded/WRKQ-USAGE.md` (`wrkq info`).
@@ -20,7 +20,7 @@ its cascade, named subtasks, relations, subject extensions (`wrkq ext`), workstr
   project's short is `WRKQ_CONFLICT` with `data.holder`; so is `mkdir`/`rename-container` of a project slug that a
   short holds (`mkdir -p /<short>` answers `created:false`, the holder). A bad format is `WRKQ_VALIDATION`; `--short`
   on a task id, a non-project, with `--root` or with a task field is refused. Raw `wrkq.project.setShort {project,
-  short}` (191st method) refuses a missing `short` and unknown keys `-32602`. Driven 2026-11-30, T-14888.
+  short}` refuses a missing `short` and unknown keys `-32602`. Driven 2026-11-30, T-14888.
 - **Create.** `wrkq mkdir <path> [--kind project|directory|...]` and `wrkq touch <container>/<slug> -t ... -d ...`.
   A leading `/` is root-absolute, which is how you reach another project or make a new one. Mutations are
   attributed to `--as`/`WRKQ_PRINCIPAL_REF` (`created_by_principal_ref`). `mkdir -p a/b/c` (988b172, T-12731)
@@ -60,6 +60,22 @@ its cascade, named subtasks, relations, subject extensions (`wrkq ext`), workstr
   can't be claimed (`WRKQ_WORKSTREAM_NOT_CLAIMABLE`, feature 4), lists in `find --type t --kind workstream` (the
   `--kind` help text doesn't name `workstream` yet; `set --kind` help still offers it), and its `covers` is lost by
   `state export` (T-12717, feature 1). Driven 2026-11-16, T-13642.
+- **Workstream coverage writes** (563ca91; RPC and `@wrkq/client` only, no CLI verb). `wrkq.task.createLinked
+  {workstreamId, idempotencyKey, ...create}` creates a task and appends it to the workstream's `covers.tasks` in one
+  transaction; `wrkq.workstream.linkTask {workstreamId, taskId, idempotencyKey}` appends an existing `T-` task or named
+  subtask and returns `{workstream, added}` (`added:false`, same etag and no edit when it is already covered). A missing
+  key, a path, a `W-` subject or a non-workstream target is `WRKQ_VALIDATION`, an unknown task `WRKQ_NOT_FOUND`, a
+  completed workstream `WRKQ_WRONG_STATE`. The key binds the request, the caller scope and the node, and shares
+  `wrkq.task.create`'s namespace: changing any of them, or the method, is `WRKQ_CONFLICT`. `wrkq.task.createFromWorkstream`
+  also needs a caller scope naming that `W-` id; under a key that an ordinary create from the same scope used, it returns
+  that task with `legacyReplay:true`, no `workstream`, and adds no coverage. Driven 2026-12-07, T-15949.
+- **Workstream reads** (44ccf3b, 1af571d; read-only, no CLI verb). `wrkq.workstream.taskSummary {workstreamIds}` gives
+  active rows (`updatedAt`, and `claimedScope` when claimed) and `doneCount`, and omits unknown ids. `taskGraph` adds
+  descendants, also below a completed parent, and `originTaskIds` keeps only the active ones. `taskDone {workstreamId,
+  limit 1-200, cursor}` pages terminal tasks: a title edit keeps the cursor, a reopened member refuses it.
+  `timelineKeys` returns comment refs, task keys, the `acp thread actions|evidence` ext bodies and a `sourceRevision`;
+  `timelineRows` hydrates at most 40 ids under it. A moved cursor or revision is `WRKQ_CONFLICT` with `data.reason:
+  "cursor_changed"`: restart that read. A completed workstream stays readable. Driven 2026-12-07, T-15949.
 - **Read.** `wrkq cat <sel> --json --one` (one object; without `--one`, JSON `cat` returns an array),
   `--output raw` (the task as Markdown), and `wrkq stat`.
 - **Bare numbers.** A bare 1-4 digit number names the numerically **highest task whose id ends in exactly those
@@ -82,7 +98,8 @@ its cascade, named subtasks, relations, subject extensions (`wrkq ext`), workstr
   `{query, stale, status, results[].resource_id}`. Dense search uses the local embedding model, so a word can
   match a neighbouring task. The indexer wakes on every commit (876f20a): a task touched 3 s earlier is the top
   hit without `wrkq index update` (2026-11-09, T-12762).
-- **Move.** `wrkq mv <task> <container>/`. `wrkq mv /<project> /<new-slug>` renames a top-level project, which stays
+- **Move.** `wrkq mv <task> <container>/`. Each `task.moved` event carries the row's final etag (1e0dd85), for the task
+  and its moved child tasks; a named subtask follows its owner with no event of its own (2026-12-07, T-15949). `wrkq mv /<project> /<new-slug>` renames a top-level project, which stays
   kind project (d284a2b; before it every top-level rename was refused). Moving a non-project to the top level is
   refused "only project containers can be top-level", and a destination that resolves to an existing project (its
   slug or short) nests and is refused "project containers must remain top-level". Driven 2026-11-30, T-14888.
@@ -156,6 +173,11 @@ export WRKQ_PRINCIPAL_REF=agent:<you>
   stored short; read it back from `wrkq projects --json`. `mkdir --json` echoes the input path (`wvb/camp2`) while
   every read answers the canonical one (2026-11-30, T-14888 `02-tasks-containers/drive.txt`).
 
+- **A one-segment create path lands in the first project, not the one you named.** `wrkq touch /x` and a raw
+  `wrkq.task.create {path:"x"}` create `inbox/x` on a scratch. A path equal to a top-level project's **slug** is refused
+  `WRKQ_VALIDATION` with `data.project` (161d208). A project's **short** is not: `touch /wvd` created `inbox/wvd`. The
+  guard leaves aliases out by its spec (T-15739). Pass `<project>/<slug>` (2026-12-07, T-15949
+  `02-tasks-containers/drive.txt`).
 - **`wrkq archive` is for containers only.** `wrkq archive T-00002` fails with `container not found: T-00002`.
   Archive a task with `wrkq rm`.
 - `touch --json` returns an array (`.[0].id`), `cat --json` returns an array unless you pass `--one`, and
@@ -205,12 +227,13 @@ kind fixed, and a replayed `task.update` key returns the first
 result.
 
 Shorts set, resolve, refuse and clear, `mv` renames a project, and a T- subject's ext puts stop at 256 while a P-
-subject's don't.
+subject's don't. A linked create and a link both land in `covers.tasks`, a replayed key returns the first result, and
+a stale Done cursor is refused.
 
-Driven 2026-11-30 on wv `t-14888` (T-14888 upkeep) with installed 8c050b5: `var/wrkq-artifacts/T-14888/02-tasks-containers/drive.txt`,
-the T-14442 replay (its W- id, kind-fixed, subtask, bare-number, typed-refusal and search drives), then the shorts,
-project-rename and ext-quota drift drives. T-10355 (task half), T-12318 and T-12319 still reproduce at 8c050b5. `search`
-may answer with index `status: indexing` right after a write; the ids are unaffected.
+Driven 2026-12-07 on wv `t-15949` (T-15949 upkeep) with installed 161d208: `var/wrkq-artifacts/T-15949/02-tasks-containers/drive.txt`,
+the T-14888 replay (shorts, project rename and ext quota included), then the move-etag, bare-path, coverage-write and
+workstream-read drives. T-10355 (task half), T-12318 and T-12319 still reproduce at 161d208. `search` may answer with
+index `status: indexing` right after a write; the ids are unaffected.
 
 T-12376 candidate drive, 2026-11-04Z: `var/wrkq-artifacts/T-12376/rehearsal-drive.txt`
 uses the built CLI against a migrated canonical-snapshot copy. It proves ACP/HCS/

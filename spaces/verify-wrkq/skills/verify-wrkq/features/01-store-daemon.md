@@ -24,7 +24,7 @@ the store's lifecycle: `init`, `migrate`, `doctor`, `db`, `state`, `attach`. Cod
   with "daemon unreachable ... retrying is safe" on its next read. Driven 2026-11-23, T-14442 on a dedicated scratch
   (6 parked waits, exit 52 ms after TERM, 0 `deadline exceeded` lines; `evidence/t-14442-drain.wrkqd.log`). Send the
   TERM yourself (`kill $(cat $WV_STATE/pid)`) and copy `wrkqd.log` out before `wv down`, which deletes it. Replayed
-  2026-11-30, T-14888: 6 waiters, exit 49 ms.
+  2026-12-07, T-15949: 6 waiters, exit 61 ms.
 - **SIGHUP hands the listener to a new image** (694983d). On HUP the daemon logs `daemon.handoff.begin`, drains
   exactly as on SIGTERM (parked waits answer `changed:false` with their own token), then logs `daemon.handoff.exec
   {executable}` and `exec`s its own binary in the **same pid**, passing the listening socket as `WRKQD_LISTEN_FD`. The
@@ -194,10 +194,9 @@ daemon in a verification drive. `kill -HUP $(cat $WV_STATE/pid)` drives the hand
   and stamped without the lane, while a handle with a lane (`probe@wv-<name>/lane:main`) and an empty lane
   (`.../lane:`) are refused `WRKQ_VALIDATION "invalid sessionRef: ..."` (2026-11-16, T-13642 drift).
 - **A `-32603` in the request log is not always a daemon fault.** The cancelled-wait false `-32603` is gone since
-  dc2c881 (T-12764; 0 of 4 cancelled waits logged one, 2026-11-16, T-13642). But typed refusals whose code has no
-  `domainRPCCode` entry (`WRKQ_META_KEY_RESERVED`, `WRKQ_EXT_INVALID`, `WRKQ_COVERS_REQUIRES_WORKSTREAM`,
-  `WRKQ_WORKSTREAM_NOT_CLAIMABLE`, `WRKQ_WORKSTREAM_KIND_FIXED`) still go out, and log, as `warn` `-32603` with
-  their own message: 21 of the scratch's 24 `-32603` lines (product task T-13645). Read `message`, not `code`.
+  dc2c881 (T-12764), and the typed ext, meta, covers and workstream refusals log as `-32602` since 203fe16. The
+  scratch's only `-32603` lines are 3 `wrkf.transition.apply` "internal error" rows, the closed-instance product gap
+  T-10356 (2026-12-07, T-15949 `10-rpc-client/drive.txt`).
 - In an agent seat an unattributed write doesn't reach the "principalRef is required" refusal: the CLI resolves
   the principal from `ASP_AGENT_ID`/`AGENT_ACTOR` even with `WRKQ_PRINCIPAL_REF`, `HRC_SESSION_REF` and
   `AGENT_SCOPE_REF` unset (T-10349).
@@ -213,7 +212,7 @@ daemon in a verification drive. `kill -HUP $(cat $WV_STATE/pid)` drives the hand
 
 On a fresh `wv up`, health is ok with the token and 401 without it, a tokenless client gets the token refusal,
 a dead locator gets the "retrying is safe" refusal, `whoami` names the scratch locator, doctor reports every row
-ok, `migrate --status` lists every migration as applied (000076_project_short last at 8c050b5), and `migrate` refuses
+ok, `migrate --status` lists every migration as applied (000076_project_short last at 161d208), and `migrate` refuses
 the serving store. `WRKQ_PROFILE=1` prints the breakdown, the snapshot, `state verify` and `patch validate`
 reads succeed on the scratch file, `state verify` refuses a `--no-canonical` export (exit 4), and `patch rebase`
 emits no `remove` ops. The daemon log has an `http.listen` line and one `http.request` line per request
@@ -225,9 +224,8 @@ instance with no refused request; `/v1/client/wrkq` serves the staged client and
 business call needs no initialize. On the canonical daemon, read only:
 health is ok and `rpc.initialize` names a revision.
 
-Driven 2026-11-30 on wv `t-14888` (T-14888 upkeep) with installed 8c050b5: `var/wrkq-artifacts/T-14888/01-store-daemon/drive.txt`,
-`evidence/t-14888/` and `evidence/t-14888-hup/` (SIGHUP, client route), live reads in `live/reads.txt` (canonical serves
-362146f, hash `sha256:ec61561e...`, 191 methods). Every feature's drive.txt starts with a replay of T-14442's drives (each
-entry after a `NOTE replay T-14442 ...` line; its multi-line drift entries re-run from `replay/prior-drift/`, tagged
-`(prior-drift/<script>)`), diffed in `replay/compare.txt`, triaged in `replay/triage.md`, then its drift drives after a
-`NOTE drift T-14888` line.
+Driven 2026-12-07 on wv `t-15949` (T-15949 upkeep) with installed 161d208: `var/wrkq-artifacts/T-15949/01-store-daemon/drive.txt`,
+`evidence/t-15949/` and `evidence/t-15949-hup/` (SIGHUP: same pid, parked wait answered in 24 ms, 60/60 health reads
+200), live reads in `live/reads.txt` (canonical serves 161d208, hash `sha256:8bad5cda...`, 199 methods). Every feature's
+drive.txt starts with a replay of T-14888's drives (each entry after a `NOTE replay T-14888 ...` line), diffed in
+`replay/compare.txt`, triaged in `replay/triage.md`, then any drift drives after a `NOTE drift T-15949` line.

@@ -149,8 +149,8 @@ followed post arrives within about 1 s and the follow ends with a `wrkp.log.term
 delivers each project's post tagged with its `project` path and ends with `cursors` for both. A new-branch push counts
 only what the remote lacks, and the `tasks` attribute stops at 128 ids.
 
-Driven 2026-11-30 on wv `t-14888` (T-14888 upkeep) with installed 8c050b5: `var/wrkq-artifacts/T-14888/07-project-facts/drive.txt`,
-the T-14442 replay (`wrkp cursor a b`, two-project follow and usage refusal drives; only the scratch uuid in the cursor and a wall-clock time differed), then the 8c050b5 push-count, short and follow-twice drives. The follow's shutdown behaviour is feature 1's drain drive. Live reads: `live/reads.txt` (`wrkp types wrkq`).
+Driven 2026-12-07 on wv `t-15949` (T-15949 upkeep) with installed 161d208: `var/wrkq-artifacts/T-15949/07-project-facts/drive.txt`,
+the T-14888 replay (push counts, shorts and follow-twice included; only the scratch uuid in the cursor and a wall-clock time differed), then the `root` round trip in `container cat`. T-14889 (follow named by slug and short delivers twice) still reproduces. The follow's shutdown behaviour is feature 1's drain drive. Live reads: `live/reads.txt` (`wrkp types wrkq`).
 
 T-15471 drove the project-root detail round-trip on a disposable daemon, including stale fence refusal,
 literal tilde and absolute roots, clearing, and ordinary-container detail. See

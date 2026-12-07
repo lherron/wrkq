@@ -15,6 +15,11 @@ session handoffs that a seat creates for its successor and the successor acknowl
   `wrkq comment rm C-<n> --yes` soft-deletes (hidden from `ls`, shown with `ls --include-deleted` with
   `deleted_at`); `--purge` hard-deletes. Comment `--meta` stays open (000073 closes task meta only). Driven
   2026-11-09, T-12762.
+- **Comment receipts.** A raw `wrkq.comment.add` with an `idempotencyKey` commits the comment and its receipt together
+  (586453c): the same frame returns the same `C-<n>`, another body under the key is `WRKQ_CONFLICT`. To ask whether a key
+  was used, send only `{body, idempotencyKey}`: `WRKQ_CONFLICT` means yes, `WRKQ_VALIDATION` with `data.fields:
+  ["task","container"]` means no, and nothing is written. `wrkq.comment.delete {ifMatch}` checks its fence inside the
+  delete transaction (8f38977). Driven 2026-12-07, T-15949.
 - **Attachments.** `wrkq attach put <task> <file>`, `wrkq attach put <task> - --name x` (stdin),
   `wrkq attach ls <task> --json`, `wrkq attach get ATT-<n>` (to stdout by default) and
   `wrkq attach rm ATT-<n> --yes`. The daemon stores files under its own attachment dir at
@@ -111,7 +116,7 @@ files exist under the daemon's attachment dir, a stale-etag acknowledge is refus
 handoff to `acknowledged` with your note, and the pending list is empty afterwards. A `--to` handoff lands in the
 successor's scope with you as author, shows `From`, and the successor acknowledges it as itself. A repeated
 idempotency key replays the handoff, a soft-deleted comment shows only with `--include-deleted`, and a raw frame for
-another agent is refused on the scope header.
+another agent is refused on the scope header. A keyed comment replays to one row.
 
-Driven 2026-11-30 on wv `t-14888` (T-14888 upkeep) with installed 8c050b5: `var/wrkq-artifacts/T-14888/03-comments-attachments-handoffs/drive.txt`,
-the T-14442 replay (stale-fence `comment rm`, duplicate attachment and handoff refusal drives). All replayed identically; the only change since cb1d3a8 is the 26ed248 refactor.
+Driven 2026-12-07 on wv `t-15949` (T-15949 upkeep) with installed 161d208: `var/wrkq-artifacts/T-15949/03-comments-attachments-handoffs/drive.txt`,
+the T-14888 replay (all identical), then the comment receipt, presence probe and delete-fence drives.
