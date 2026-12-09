@@ -170,9 +170,14 @@ func alreadySuspendedError(inst *Instance) error {
 }
 
 func staleRevisionError(instanceID string, expected, actual int64) error {
-	return &wrkfError{
-		code: wrkfCodeStaleRevision,
-		msg:  fmt.Sprintf("workflow revision mismatch: instance %s expected %d, got %d", instanceID, expected, actual),
+	return &StaleRevisionError{
+		wrkfError: wrkfError{
+			code: wrkfCodeStaleRevision,
+			msg:  fmt.Sprintf("workflow revision mismatch: instance %s expected %d, got %d", instanceID, expected, actual),
+		},
+		InstanceID:       instanceID,
+		ExpectedRevision: expected,
+		ActualRevision:   actual,
 	}
 }
 
@@ -181,7 +186,12 @@ func transitionBlockedError(instanceID, transition string, blockers []Blocker) e
 	if len(blockers) > 0 && blockers[0].Message != "" {
 		msg = "transition is blocked: " + blockers[0].Message
 	}
-	return &wrkfError{code: wrkfCodeTransitionBlocked, msg: msg}
+	return &TransitionBlockedError{
+		wrkfError:  wrkfError{code: wrkfCodeTransitionBlocked, msg: msg},
+		InstanceID: instanceID,
+		Transition: transition,
+		Blockers:   blockers,
+	}
 }
 
 func roleDeniedError(instanceID, transition, role string) error {

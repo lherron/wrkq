@@ -131,16 +131,11 @@ func transitionFollowUps(blockers []Blocker) []TransitionFollowUp {
 }
 
 func transitionDecisionError(instanceID, transitionID, role string, decision TransitionDecision) error {
-	if len(decision.Blockers) == 0 {
-		return transitionBlockedError(instanceID, transitionID, nil)
+	if len(decision.Blockers) > 0 {
+		switch decision.Blockers[0].Kind {
+		case "role", "role_binding":
+			return roleDeniedError(instanceID, transitionID, role)
+		}
 	}
-	first := decision.Blockers[0]
-	switch first.Kind {
-	case "state":
-		return fmt.Errorf("%s", first.Message)
-	case "role", "role_binding":
-		return roleDeniedError(instanceID, transitionID, role)
-	default:
-		return transitionBlockedError(instanceID, transitionID, decision.Blockers)
-	}
+	return transitionBlockedError(instanceID, transitionID, decision.Blockers)
 }

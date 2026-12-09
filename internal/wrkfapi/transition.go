@@ -5,7 +5,6 @@ package wrkfapi
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"strconv"
 
@@ -28,33 +27,9 @@ func (api *API) TransitionApply(ctx context.Context, params TransitionApplyParam
 		DryRun:         params.DryRun,
 	})
 	if err != nil {
-		return TransitionResult{}, normalizeTransitionError(err)
+		return TransitionResult{}, normalizeError(err)
 	}
 	return transitionResultFromAny(out), nil
-}
-
-func normalizeTransitionError(err error) error {
-	if err == nil {
-		return nil
-	}
-	var apiErr Error
-	if errors.As(err, &apiErr) {
-		return err
-	}
-	var coded codedError
-	if errors.As(err, &coded) {
-		switch coded.Code() {
-		case CodeStaleRevision:
-			return NewStaleRevisionError("", 0, 0)
-		case CodeTransitionBlocked:
-			return NewTransitionBlockedError("", "", nil)
-		case CodeRoleDenied:
-			return NewRoleDeniedError("", "", "")
-		case CodeIdempotencyMismatch:
-			return NewIdempotencyMismatchError("")
-		}
-	}
-	return normalizeError(err)
 }
 
 func transitionResultFromAny(out map[string]interface{}) TransitionResult {

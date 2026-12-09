@@ -701,6 +701,14 @@ func normalizeError(err error) error {
 	if errors.As(err, &apiErr) {
 		return err
 	}
+	var stale *workflow.StaleRevisionError
+	if errors.As(err, &stale) {
+		return NewStaleRevisionError(stale.InstanceID, stale.ExpectedRevision, stale.ActualRevision)
+	}
+	var blocked *workflow.TransitionBlockedError
+	if errors.As(err, &blocked) {
+		return NewTransitionBlockedError(blocked.InstanceID, blocked.Transition, blocked.Blockers)
+	}
 	if errors.Is(err, sql.ErrNoRows) {
 		// Keep the kind and ref a wrapping layer already named ("task not found:
 		// <sel>: sql: no rows…"); a bare ErrNoRows is all that stays generic.

@@ -32,6 +32,22 @@ type wrkfError struct {
 	predecessor *ActionClaimPredecessor
 }
 
+// StaleRevisionError carries the revision fence that refused a workflow write.
+type StaleRevisionError struct {
+	wrkfError
+	InstanceID       string
+	ExpectedRevision int64
+	ActualRevision   int64
+}
+
+// TransitionBlockedError carries the decision that refused a transition.
+type TransitionBlockedError struct {
+	wrkfError
+	InstanceID string
+	Transition string
+	Blockers   []Blocker
+}
+
 type transitionEffectDeliveryError struct {
 	transitionID string
 	eventID      string

@@ -1,6 +1,7 @@
 package workrpc
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 
@@ -191,7 +192,9 @@ func dataMap(data any) map[string]any {
 	if err != nil {
 		return out
 	}
-	_ = json.Unmarshal(b, &out)
+	decoder := json.NewDecoder(bytes.NewReader(b))
+	decoder.UseNumber()
+	_ = decoder.Decode(&out)
 	return out
 }
 
