@@ -8,7 +8,8 @@ MAINTAIN.md.
 **Edit scope:** this skill directory, including `wv`. No product code. A product defect becomes a wrkq task.
 
 **The last pass** is the `head` of the newest `verify.upkeep` fact
-(`wrkp log wrkq --type verify.upkeep --limit 1 --json`). When there is none, it is the skill's first commit
+(`prae project timeline wrkq --type verify.upkeep --order desc --limit 1 --json`, then
+`.result.entries[0].projectEvent.attributes.head`). When there is none, it is the skill's first commit
 (`git log --reverse --format=%H -- spaces/verify-wrkq | head -1`). Below, "since the last pass" always means
 `<that sha>..HEAD`.
 
@@ -147,17 +148,23 @@ each finding from step 2 that went into the map without a drive behind it, with 
 
 ## 7. Post the fact
 
-End every pass by posting `verify.upkeep`. That includes a blocked pass and a pass that stopped early. Its
-attributes and their meanings are the `consumes` block of fitkit's `verify-upkeep@2` entry
-(`foundry direct fitkit.catalog '{}'` from a foundry checkout). `features` is the number of `features/*.md`
-files other than README.md, and `head` is `git rev-parse HEAD` after the ship. Post the fact last, after the
-task comment, so its `occurred_at` is the time the pass finished:
+End every pass by posting `verify.upkeep`, including a blocked or shortened pass.
+The `consumes` block in Foundry's `resources/fitkit/verify-upkeep@3.json`
+defines the attributes. Set `PASS_TASK` to the pass's T-id, `OUTCOME` to
+`clean`, `changed` or `blocked`, `FEATURES` to the number of feature files
+other than README.md, and `DRIVEN` to the number driven to their Proven when.
+Post the fact after the task comment so its occurrence time records the end of the pass.
 
 ```bash
-~/.local/bin/wrkp post wrkq --type verify.upkeep --key verify-upkeep:<task> -m "verify-wrkq upkeep <task>: <outcome>" \
-  --attr outcome=<clean|changed|blocked> --attr features=<n> --attr driven=<n> --attr head=<sha> --attr task=<task>
+PASS_HEAD=$(git rev-parse HEAD)
+FACT_UUID=$(prae project fact post wrkq --type verify.upkeep \
+  --summary "verify-wrkq upkeep $PASS_TASK: $OUTCOME" --task "$PASS_TASK" \
+  --action-id "verify-upkeep:$PASS_TASK" \
+  --attr "outcome=$OUTCOME" --attr "features=$FEATURES" --attr "driven=$DRIVEN" \
+  --attr "head=$PASS_HEAD" --attr "task=$PASS_TASK" --json | jq -er '.result.uuid')
+prae project fact get "$FACT_UUID" --json
 ```
 
-This posts to the **canonical** daemon, so run it in a shell where `wv env` is not evaluated. The key makes a
-repeated post a single fact. Then complete the task, or leave it open only when the pass is blocked, and say
-what it is blocked on.
+This posts to the canonical owner. Use the same action ID and inputs to replay
+the post for this pass. Confirm the readback before completing the task. Leave
+the task open if the pass is blocked and record the blocker.
