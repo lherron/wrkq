@@ -48,6 +48,9 @@ its cascade, named subtasks, relations, subject extensions (`wrkq ext`), workstr
   `container.ext.put`), and no webhook fires (feature 9). A `T-`/`W-`/`R-` subject holds at most 256 records: the 257th
   put is `WRKQ_EXT_QUOTA` "subject has 256 extension rows". A `P-` subject has no cap (ab9b550; 300 puts, 0 refusals,
   driven 2026-11-30, T-14888). An `ext put` carries the seat scope (`updatedByScopeRef`). Driven 2026-11-09, T-12762.
+  Exact `ext get` uses `ext_key` for the subject UUID, namespace, kind and ID, and checks the subject type.
+  T-16195 records the SQLite plans and the disposable-daemon drive for all four ID prefixes, including a
+  task and container that share a UUID, under `var/wrkq-artifacts/T-16195/02-tasks-containers/`.
 - **Workstreams.** `touch --kind workstream [--covers '{"tasks":[...],"container":"P-.."}']` (000072) records
   what a workstream covers; `cat --output raw` shows `kind: workstream` and `covers: {...}`. Since 1f59e43
   (000074, T-13294) a workstream's id is `W-<n>`, minted from the **shared** task sequence (`W-00046` then the next

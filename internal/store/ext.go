@@ -45,7 +45,8 @@ func (s *Store) ExtShow(target ExtTarget, ns, kind, id string) (*ExtRecord, erro
 	if err != nil {
 		return nil, err
 	}
-	return scanExt(s.db.QueryRow("SELECT "+extColumns+" FROM ext e WHERE "+column+"=? AND ns=? AND kind=? AND id=?", target.UUID, ns, kind, id), target)
+	// Match ext_key, then check the subject type since UUIDs can repeat across tables.
+	return scanExt(s.db.QueryRow("SELECT "+extColumns+" FROM ext e WHERE coalesce(task_uuid, container_uuid, room_uuid)=? AND ns=? AND kind=? AND id=? AND "+column+" IS NOT NULL", target.UUID, ns, kind, id), target)
 }
 
 // ExtPut serializes quota, CAS, row write and the body-free ledger event.
