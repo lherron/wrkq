@@ -31,10 +31,11 @@ obligation stays visible.
 
 A reply acknowledges pending and presented mail from that counterparty in
 the room. Use `--discharges` to select particular envelopes, including
-deferred ones. Deferral survives runtime rotation. A retry promise makes the
-envelope visible again in the pending inbox at the scheduled time while
-`show` still reports the stored deferred state. A reply with `--note` can
-discharge mail without waking the recipient.
+deferred ones. Deferral survives runtime rotation. After the scheduled retry
+time, the next inbox or delivery observation that sweeps due deferrals moves
+the envelope back to pending and resolves its retry promise. `show` reports
+the stored state. A reply with `--note` can discharge mail without waking
+the recipient.
 
 Presentation binds the obligation to the receiving runtime. If that runtime
 ends without disposing of it, `runtime_terminated` means the sender can issue
@@ -42,6 +43,12 @@ a new envelope. An `unconfirmed` failure means the harness received the body
 but a turn never confirmed presentation. Check the room before deciding
 whether to resend. `ignored` means the runtime ended its reminder turn
 without disposing of the obligation.
+
+Pending or deferred addressed mail with no presentation receipt has a 24-hour
+delivery horizon from creation. An attributed observation at that horizon
+records `failed` with reason `undeliverable`. An explicit deadline can end
+the envelope earlier as `expired` with reason `ttl`. A committed presentation
+receipt exempts the envelope from both deadlines.
 
 The sender's failure inbox follows active work. It drops failures attached
 to terminal tasks and hides unattached failures after 24 hours (or when their
@@ -132,8 +139,9 @@ state, including `archived`.
 
 ## Event log, watch, monitor, diff, log
 
-wrkq keeps one append-only `event_log` (task/container/comment mutations with
-principal_ref, scope_ref, etag, and JSON payload). Several commands read from
+wrkq keeps an append-only `event_log` for durable events such as task,
+container, comment, room, and envelope mutations. Event rows carry attribution,
+an etag, and a JSON payload. Several commands read from
 or around it, and they answer different questions:
 
 | Command | Question it answers | Shape |

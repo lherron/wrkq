@@ -1,8 +1,8 @@
 # wrkq Canonical Specification
 
-This is the source of truth for wrkq's product model, CLI behavior, local daemon
-surface, configuration, and validation rules. Supporting docs may explain how to
-use or operate the system, but when they conflict with this file, this file wins.
+This specification describes wrkq's product model, CLI behavior, local daemon
+surface, and configuration. Active records under `architecture/` govern
+durable architecture requirements and take precedence on the surfaces they cover.
 
 The maintained machine contract is `docs/wrkq-wrkf-rpc.md`.
 `docs/wrkf-rpc.md` covers workflow client recovery.
@@ -58,8 +58,7 @@ Important implementation packages:
 | Path | Responsibility |
 | --- | --- |
 | `cmd/wrkq`, `cmd/wrkc`, `cmd/wrkp`, `cmd/wrkqadm`, `cmd/wrkqd`, `cmd/wrkf` | Shipped binary entry points. |
-| `internal/rpccli` | RPC-backed production `wrkq` command adapters and command contract tests. |
-| `internal/rpccli` | Production day-to-day `wrkq` command layer over the shared workrpc transport. |
+| `internal/rpccli` | Production CLI command adapters and command contract tests over the shared workrpc transport. |
 | `internal/admincli` | Local-path-only `wrkqadm` database lifecycle and administrative commands. |
 | `internal/wrkqd` | Authenticated daemon HTTP/workrpc surface and daemon-owned search indexer. |
 | `internal/config` | Config/env loading and defaults. |
@@ -134,7 +133,7 @@ Principal attribution for mutating commands:
 2. The product principal env: `WRKQ_PRINCIPAL_REF` for wrkq or
    `WRKF_PRINCIPAL_REF` for wrkf. Both accept `agent:<id>` or a full agent
    ScopeRef and reduce it to `agent:<id>`.
-3. A validated ASP scope (`ASP_SCOPE_REF`, `ASP_HANDLE`, or
+3. A validated runtime scope (`AGENT_SCOPE_REF`, then `ASP_SCOPE_REF`, `ASP_HANDLE`, or
    `ASP_AGENT_ID`+`ASP_PROJECT`) reduced to `agent:<agentId>`.
 4. `default_principal_ref` in config.
 
@@ -291,7 +290,7 @@ including an open subtask under a deleted owner.
 `--parent-task` creates an ordinary **child task**, default kind `task`, with a
 global task ID and independent residency. Parent links remain bounded task-graph
 edges and may cross project/container boundaries. Existing legacy `kind=subtask`
-labels remain valid. See [contract `wrkq.named-subtasks.v1`](architecture/records/contracts/wrkq.named-subtasks.v1.yaml)
+labels remain valid. See `architecture/records/contracts/wrkq.named-subtasks.v1.yaml`
 for the complete behavior. The approved revision 5 proposal is preserved as
 attachment `ATT-00415` on authoring task `T-09873`; retrieve it with
 `wrkq attach get ATT-00415`.
@@ -486,12 +485,14 @@ with obligation `none`, `fyi`, `note` (recorded, never presented), or
 actuation, and persists only opaque presentation receipts back into wrkq.
 
 Addressed envelopes store immutable `delivery` (`queue` by default, `hold` when
-`wrkc say --preempt` is requested) and optional server-normalized `expires_at`. wrkq projects these
-fields but never interprets hold as routing authority. A pending or deferred
-envelope whose deadline passes before any presentation receipt materializes as
-terminal `expired` on the next attributed inbox, show, pending-view, present, or
-envelope-monitor observation. No timer or sweeper owns this transition, and a
-presentation receipt permanently excludes expiry.
+`wrkc say --preempt` is requested) and optional server-normalized `expires_at`.
+HRC owns routing and preempt authority. For pending or deferred envelopes with
+no presentation receipt, an attributed observation materializes an earlier
+explicit deadline as `expired` with reason `ttl`, or the 24-hour undelivered
+horizon from creation as `failed` with reason `undeliverable`. An explicit
+deadline at or after that horizon leaves the 24-hour cutoff in force. A
+committed presentation receipt permanently exempts the envelope from both
+deadlines.
 
 The sender may withdraw pending or deferred mail before presentation. A
 scope-less operator may override sender ownership. The transition is terminal
@@ -550,8 +551,9 @@ Quote globs in shells.
 
 Common root flags:
 
-- `--db <path>`
-- `--as <principal-ref|compat-slug>`
+- `--db <path|rpc://host[:port]>`
+- `--principal-ref <principal-ref>` or its alias `--as <principal-ref>`, accepting
+  `agent:<id>` or a full agent ScopeRef
 - `--project <container>`
 - `--output table|human|json|ndjson|porcelain|yaml|tsv|raw`
 
@@ -577,7 +579,7 @@ Primary task/container surface:
 `projects`, `ls`, `tree`, `find`, `search`, `index`, `stat`, `cat`, `touch`,
 `set`, `apply`, `diff`, `log`, `mkdir`, `archive`, `unarchive`,
 `rmdir`, `mv`, `cp`, `rm`, `restore`, `container`, `rename-container`, `comment`, `attach`, `relation`,
-`check`, `ack`, `handoff`, `agent-context`, `whoami`, `webhook`, `server`,
+`check`, `ack`, `claim`, `release`, `handoff`, `monitor`, `agent-context`, `whoami`, `webhook`, `server`,
 `usage`, `agent-info`, `version`, `completion`.
 
 Important behavior:
@@ -609,10 +611,11 @@ Important behavior:
   requires a typed `yes`; `--yes` never bypasses that project checkpoint.
 - `restore` restores archived/deleted tasks to `open` by default or to a
   provided non-archived/non-deleted state.
-- `tree` defaults to visible containers and draft/open tasks; `--open` narrows
-  to open tasks; `-a/--all` includes archived and empty containers.
-- `find` defaults to active items and excludes `archived`, `deleted`, and
-  `idea`.
+- `tree` and `find` default to tasks in `draft`, `open`, `in_progress`, or
+  `blocked`. For `tree`, `--open` selects open tasks and `-a/--all` includes
+  every task state plus archived, deleted, and empty rows. An explicit
+  `--states` overrides the task-state selection while retaining the other
+  effects of `--all`.
 - `search` defaults task/comment results to `state=open`; `--state all`
   includes non-deleted states, including `archived`.
 - `handoff list` and `handoff search` default to `status=pending`.
