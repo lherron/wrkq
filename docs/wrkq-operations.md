@@ -19,25 +19,27 @@ live configuration in this environment.
 
 Resolution order:
 
-1. `--db` CLI flag.
-2. `WRKQ_DB` — a local path, or `rpc://host[:port]` (default port `7171`) to
-   use a remote canonical `wrkqd`. This is the isolation lever: point it at a
-   scratch file to keep a smoke test off the shared ledger.
-3. `WRKQ_DB_PATH` / `WRKQ_DB_PATH_FILE` — local-path-only compatibility
-   inputs; reject `rpc://`. They never override a locator from `WRKQ_DB`
-   (process env or `.env.local`) or `config.yaml` `db_locator`: when one of
-   those names a different database, commands refuse with an error naming
-   `WRKQ_DB` instead of silently using it. An explicit `--db` moots the
-   conflict; a matching path is honoured.
-4. Nearest `.env.local`, walking upward from the current directory.
-5. Platform `.env.local` at `$PRAESIDIUM_HOME/.env.local` (falls back to
-   `~/praesidium/.env.local` when `PRAESIDIUM_HOME` is unset).
-6. `~/.config/wrkq/config.yaml`.
-7. Built-in default: if `.wrkq/wrkq.db` exists in the current directory it is
+1. `--db` CLI flag. Point it at a scratch file to keep a smoke test off the
+   shared ledger.
+2. `WRKQ_DB`, from the process environment or the selected `.env.local`. It
+   accepts a local path or `rpc://host[:port]` (default port `7171`).
+3. `db_locator` in `~/.config/wrkq/config.yaml`.
+4. `WRKQ_DB_PATH` or the path read from `WRKQ_DB_PATH_FILE`, from the
+   process environment or the selected `.env.local`. These compatibility
+   inputs accept local paths. If one names a different database from
+   `WRKQ_DB` or `db_locator`, commands refuse with an error naming
+   `WRKQ_DB`. A matching path is accepted, and an explicit `--db` bypasses
+   the conflict.
+5. Built-in default: if `.wrkq/wrkq.db` exists in the current directory it is
    used; otherwise there is no implicit path, and DB-needing commands fail
    with a message naming `WRKQ_DB` and `--db`. `wrkqadm init` without
    `--db` initializes the configured local locator and refuses an `rpc://`
    one rather than silently creating `.wrkq/wrkq.db`.
+
+The loader uses the nearest `.env.local` found by walking up from the current
+directory. If none is found, it looks at `$PRAESIDIUM_HOME/.env.local` or
+`~/praesidium/.env.local` when `PRAESIDIUM_HOME` is unset. It loads one file
+and preserves process environment values.
 
 Admin/daemon path-owning surfaces are local-path-only by design and reject
 `rpc://`: `wrkqadm --db`, `wrkqd --db`, `wrkq server --db-path`.
@@ -51,8 +53,7 @@ wrkqadm config doctor
 wrkqadm config doctor --json
 ```
 
-Example output (an agent seat in the `wrkq` repo root, with `WRKQ_DB` set to
-the remote daemon and no local `.wrkq/wrkq.db`):
+Example output from a seat in the `wrkq` checkout with a remote `WRKQ_DB`:
 
 ```text
 Database:
@@ -85,8 +86,8 @@ attributes writes correctly still reads `(not set)` (T-11431).
 
 ### Live RPC example
 
-This environment routes production `wrkq` calls to a remote daemon rather
-than a local file, through the platform `~/praesidium/.env.local`:
+Client nodes reach the canonical daemon on mini. For example, a client that
+can resolve the host as `mini` can set these in its environment:
 
 ```text
 WRKQ_DB=rpc://mini
@@ -94,7 +95,7 @@ WRKQD_TOKEN_FILE=/Users/lherron/.config/wrkq/node-token
 ```
 
 ```bash
-$ wrkq whoami
+$ wrkq whoami --json
 {
   "db_locator": "rpc://mini",
   "db_mode": "remote",
@@ -115,21 +116,20 @@ Two distinct mechanisms exist; pick based on what you need.
 
 ### 1. WAL-safe binary snapshot (`wrkqadm db snapshot`)
 
-Creates a consistent point-in-time copy of the SQLite file using SQLite's
-online backup API — the result is immediately usable without accompanying
-WAL/SHM files. Intended for ephemeral working copies (agents, CI), not as the
-canonical backup format of record.
+Uses SQLite's `VACUUM INTO` to create a consistent point-in-time copy at a new
+path. The result opens without the source database's WAL or SHM files. Use
+this for scratch working copies or as the SQLite portion of a recovery backup.
 
 ```bash
-wrkqadm db snapshot --out ./wrkq-snapshot-$(date +%Y%m%d).db
-wrkqadm db snapshot --out ./snap.db --json    # emit a JSON manifest
+wrkqadm --db /path/source.db db snapshot --out ./wrkq-snapshot-$(date +%Y%m%d).db
+wrkqadm --db /path/source.db db snapshot --out ./snap.db --json
 ```
 
 ### 2. Canonical JSON state export (`wrkqadm state`)
 
-**A state snapshot is NOT a disaster-recovery artifact.** For DR use a
-file-level copy: `wrkqadm db snapshot` (above) or a copy of the database file
-taken with the daemon stopped.
+For disaster recovery, use `wrkqadm db snapshot` or copy the database file
+while the daemon is stopped. Preserve the configured attachment directory
+separately to recover attachment bytes, which live outside SQLite.
 
 A snapshot is the complete *task-ledger domain* (T-07498):
 
@@ -153,16 +153,16 @@ idempotency caches. Normalised on the way through: `tasks.start_at`/`due_at`
 `''` restore as NULL; label sets (`''`, `[]`, element order) restore as a
 sorted JSON array or NULL.
 
-Output is deterministic JSON — top-level sections in a fixed order, every
-object key below them sorted, no insignificant whitespace — byte-for-byte
-identical for identical ledger state, designed for diffing and
-version-controlled/patch-first workflows.
+Canonical JSON uses a fixed top-level order, sorts object keys below it,
+and omits insignificant whitespace. Each export stamps `meta.generated_at`,
+so canonical bytes and the snapshot revision can differ across exports even
+when ledger rows are unchanged.
 
 ```bash
-wrkqadm state export --out .wrkq/state.json
-wrkqadm state export --out full.json --include-events
-wrkqadm state verify .wrkq/state.json     # canonical-bytes determinism check
-wrkqadm --db /path/fresh.db init          # root + seeded inbox counts as empty
+wrkqadm --db /path/source.db state export --out .wrkq/state.json
+wrkqadm --db /path/source.db state export --out full.json --include-events
+wrkqadm --db /path/source.db state verify .wrkq/state.json  # canonical encoding check
+wrkqadm --db /path/fresh.db init                           # root + seeded inbox counts as empty
 wrkqadm --db /path/fresh.db state import --from .wrkq/state.json
 ```
 
@@ -209,16 +209,18 @@ sequence. No live-migration override is provided.
 
 The guard uses the job's resolved database and `lsof` to detect existing daemons,
 plus a persistent `<db>.migration-lock` lease to exclude startup during
-migration. Do not remove that sidecar while a process holds it. Symlink and
-relative paths share the resolved lease. Applying migrations and daemon startup
+migration. Leave that sidecar in place. Symlink and relative paths share the
+resolved lease. Applying migrations and daemon startup
 refuse hardlinked databases and URI/query DSNs, which can split SQLite WAL or
 lease identity. Inspection failures fail closed. Disable legacy standalone launchers before migrating:
 a future pre-guard binary cannot participate in the new lease protocol.
 
 ## Actor attribution
 
-wrkq attributes every mutation to a principal ref (`agent:<id>`) but performs
-no authentication. Resolution precedence for mutating commands:
+wrkq resolves caller attribution to a principal ref (`agent:<id>`).
+The daemon authenticates the bearer token separately. The optional attribution
+on `wrkq.projectEvent.post` is an exception to the principal requirement.
+Resolution precedence for mutating commands:
 
 1. `--principal-ref <ref>` / `--as <ref>` flag — accepts `agent:<id>` or a
    full agent ScopeRef (e.g. `agent:<id>:project:<projectId>`), reduced to
@@ -246,8 +248,8 @@ wrkq agent-context --scope agent:cody:project:wrkq
 
 ## Daemon deployment (`wrkqd`)
 
-`wrkqd` serves token-auth HTTP (JSON-RPC `/v1/rpc` plus `/v1/health`) over a
-configured DB, on TCP or a Unix socket.
+`wrkqd` serves token-authenticated HTTP over TCP or a Unix socket. See the
+[HTTP route surface](#http-route-surface) for the registered routes.
 
 ```bash
 # Run directly
@@ -291,17 +293,16 @@ and paths.
 The reload path uses `bootout`, waits for the job to disappear, runs
 `bootstrap`, and reports success after the daemon answers.
 
-launchd pins a code requirement to the cdhash of the binary present when
-the job was bootstrapped; `go build` re-signs
-adhoc on every build, so a rebuilt `wrkqd` fails the pinned requirement and
-every respawn inside the existing job is SIGKILLed with `OS_REASON_CODESIGNING`,
-writing nothing to the log. Only a bootout/bootstrap cycle re-derives it.
+For ad-hoc-signed builds, launchd can pin the requirement to the cdhash of the
+binary present at bootstrap. A respawn after replacement can then fail with
+`OS_REASON_CODESIGNING` before wrkqd writes to the log. A bootout/bootstrap
+cycle refreshes that requirement. On macOS, `just install` attempts to sign
+`wrkqd` with the dedicated Praesidium keychain and falls back to the ad-hoc
+build if that signing is unavailable.
 
-That also means an install without a restart leaves a healthy-looking daemon
-armed to die on its next respawn — keepalive, a crash, a reboot, or anyone's
-restart, unbounded time later. When `just install` replaces a `wrkqd` that a
-running job still holds, its read-only migration probe permits an automatic
-restart when there are no pending migrations. It resolves the database from the
+When `just install` finds different on-disk and running cdhashes for the
+launchd job, its read-only migration probe permits an automatic restart
+when there are no pending migrations. It resolves the database from the
 job's own `--db` or launchd environment independently of the caller's shell
 (`scripts/resolve-job-db.sh`). If resolution or the probe fails, or migrations
 are pending, it leaves the daemon armed and exits non-zero after installing.
@@ -334,10 +335,10 @@ Handoff limits:
 
 `wrkq server health` resolves the daemon's token the way the CLI transport does
 (`WRKQD_TOKEN`, else `WRKQD_TOKEN_FILE`). On a node running per-node tokens an
-unauthenticated caller gets HTTP 401, which is reported as `auth:
-unauthorized` and is not a failure — the daemon answered, so liveness is proven
-and only the token is missing. Exit status stays reserved for a daemon that is
-down or one running an image the installed binary no longer matches.
+unauthenticated caller gets HTTP 401. The CLI treats that response as proof
+of liveness, reports `auth: unauthorized` in JSON, and still checks the
+installed binary. An unexpected HTTP status, a connection failure, or a
+stale running image fails the command.
 
 `wrkq server status` and `wrkq server health` probe the address the launchd job
 actually binds (its `--addr` argument or `WRKQD_ADDR`), not the `127.0.0.1:7171`
@@ -347,11 +348,12 @@ The canonical daemon runs on mini as the launchd job
 `com.praesidium.wrkq-server`: `wrkqd --addr 0.0.0.0:7171 --db
 /Users/lherron/.praesidium-data/wrkq/wrkq.db --node-tokens-file
 ~/.config/wrkq/node-tokens`. Its stdout, `var/logs/wrkq/wrkqd.log`, is the
-request log: one JSON `http.request` line per request (logging L3), with the
-JSON-RPC method as `op`. Successful follow-loop polls, listed in
-`sampledPollOps`, log at most once a minute per caller, with a `suppressed`
-count. Startup emits an `http.listen` line with the listener name, transport
-and bound address; this also covers the optional `--unix` HTTP socket. Request
+request log. JSON `http.request` entries include the JSON-RPC method as `op`
+when available. Successful polls listed in `sampledPollOps` log at most once
+a minute for each combination of client, caller, remote host, and method,
+with a `suppressed` count when polls were skipped. Startup emits an
+`http.listen` line with the listener name, transport, and bound address.
+This also covers the optional `--unix` HTTP socket. Request
 lines carry a supplied `X-Request-ID` as `requestId` (bounded to 500 bytes).
 CLI health and status probes use the same shared `wrkq/<version>` client name
 as RPC calls. Its stderr, `var/logs/wrkq/wrkqd.err.log`, holds the diagnostics. Both
@@ -388,21 +390,26 @@ there and compare `commit` to max3's.
 
 ### HTTP route surface
 
-`wrkqd` serves exactly two routes; any other path answers 404:
+`wrkqd` registers three HTTP routes. Unregistered paths return HTTP 404.
 
 ```text
-GET  /v1/health   health check; reports the authenticated nodeId under per-node tokens
-POST /v1/rpc      JSON-RPC 2.0, the full workrpc method catalog
+GET  /v1/health       health check with a "node" field under per-node tokens
+POST /v1/rpc          JSON-RPC 2.0, the full workrpc method catalog
+GET  /v1/client/wrkq  staged client binary for the running daemon revision
 ```
 
-The whole method catalog (`wrkq.task.*`, `wrkq.comment.*`,
-`wrkq.attachment.*`, `wrkq.relation.*`, `wrkq.container.*`, `wrkq.project.*`,
-`wrkq.promise.*`, `wrkq.handoff.*`, `wrkq.room.*`, `wrkq.envelope.*`,
-`wrkq.projectEvent.*`, `wrkq.webhook.*`, `wrkq.ext.*`, `wrkq.commit.wait`,
-`wrkq.search.listView`, `wrkq.index.*`, `wrkq.history.*`, `wrkq.monitor.*`,
-`wrkq.workflow.*`, and the `wrkf.*` workflow engine) is reachable only via
-`POST /v1/rpc`, so every client is RPC-capable: the production `wrkq` CLI,
-`@wrkq/client`, or the MCP server.
+The client download uses the same bearer authentication as RPC. Supply
+`os=<goos>&arch=<goarch>` as query parameters. A successful response is
+`application/octet-stream` with the revision in `X-Wrkq-Revision`. An
+unavailable revision or platform returns HTTP 404 with `client_unavailable`.
+The route works across WorkRPC schema revisions. On protocol mismatch, an
+installed `~/.local/bin/wrkq` can update itself when
+`client_self_update_endpoint` in the user's wrkq config matches the active
+remote endpoint. This updates the standalone CLI. Package consumers still
+need the matching `@wrkq/client` release.
+
+The [WorkRPC method catalog](wrkq-wrkf-rpc.md) is served through `POST /v1/rpc`,
+which the production `wrkq` CLI, `@wrkq/client`, and MCP server use.
 
 ## Attachment storage
 
