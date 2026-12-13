@@ -103,6 +103,25 @@ build-portable goos="" goarch="":
     echo "✓ $out ($(du -h "$out" | cut -f1 | tr -d ' '), remote-only)"
   done
 
+# Install the portable wrkq.exe on a Windows node over ssh (default: alphawin).
+# Windows clients don't self-update, so run this from max3 at each wrkq release.
+# Windows won't overwrite a running exe, so the old one is renamed aside first;
+# leftovers from earlier runs are deleted when nothing holds them.
+#   just install-windows-client            # alphawin
+#   just install-windows-client otherbox
+install-windows-client host="alphawin":
+  #!/usr/bin/env bash
+  set -euo pipefail
+  just build-portable windows amd64
+  scp -q dist/portable/wrkq-windows-amd64.exe "{{host}}:.local/bin/wrkq.exe.new"
+  got="$(ssh "{{host}}" '$ErrorActionPreference="Stop"; Set-Location "$HOME\.local\bin";
+    Get-ChildItem wrkq.exe.old-* -ErrorAction SilentlyContinue | Remove-Item -ErrorAction SilentlyContinue;
+    if (Test-Path wrkq.exe) { Move-Item wrkq.exe ("wrkq.exe.old-" + [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()) };
+    Move-Item wrkq.exe.new wrkq.exe; (.\wrkq.exe version --json | ConvertFrom-Json).commit' 2>/dev/null | tr -d '\r' | tail -1)"
+  want="$(git rev-parse --short=7 HEAD)"
+  [ "${got:0:7}" = "$want" ] || { echo "✗ {{host}} reports wrkq ${got:-?}, expected $want" >&2; exit 1; }
+  echo "✓ {{host}}: ~/.local/bin/wrkq.exe at $got"
+
 # Build the portable client for every target we ship to
 build-portable-all:
   #!/usr/bin/env bash

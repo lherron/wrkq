@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
@@ -97,6 +98,9 @@ func selfUpdateEndpointMatches(cfg *config.Config) bool {
 }
 
 func (u clientUpdater) installedPath() (string, error) {
+	if runtime.GOOS == "windows" {
+		return "", errors.New("self-update is not supported on windows; install from max3 with `just install-windows-client`")
+	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
