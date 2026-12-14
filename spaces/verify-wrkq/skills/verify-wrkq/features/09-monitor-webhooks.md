@@ -104,6 +104,6 @@ timeout` with exit 1 for a state that never arrives. `watch --raw` streams event
 and then updating a task in it POSTs exactly two `task` events (`created`, `updated`) to `/hook/<task id>`, with
 increasing `event_seq` (a comment adds a third, `comment_added`).
 
-Driven 2026-12-07 on wv `t-15949` (T-15949 upkeep) with installed 161d208: `var/wrkq-artifacts/T-15949/09-monitor-webhooks/drive.txt`
-and `evidence/t-15949/sink.jsonl`: the T-14888 replay (T-14444 still reproduces), then the caller-header drive
+Driven 2026-12-14 on wv `t-16549` (T-16549 upkeep) with installed 2cce4ac: `var/wrkq-artifacts/T-16549/09-monitor-webhooks/drive.txt`
+and `evidence/t-16549/sink.jsonl`: the T-15949 replay (T-14444 still reproduces), the caller-header drive included
 (`evidence/sink-caller.jsonl`). Live read of the global sinks (ACP and taskboard on the tailnet address): `live/reads.txt`.

@@ -118,5 +118,5 @@ successor's scope with you as author, shows `From`, and the successor acknowledg
 idempotency key replays the handoff, a soft-deleted comment shows only with `--include-deleted`, and a raw frame for
 another agent is refused on the scope header. A keyed comment replays to one row.
 
-Driven 2026-12-07 on wv `t-15949` (T-15949 upkeep) with installed 161d208: `var/wrkq-artifacts/T-15949/03-comments-attachments-handoffs/drive.txt`,
-the T-14888 replay (all identical), then the comment receipt, presence probe and delete-fence drives.
+Driven 2026-12-14 on wv `t-16549` (T-16549 upkeep) with installed 2cce4ac: `var/wrkq-artifacts/T-16549/03-comments-attachments-handoffs/drive.txt`,
+the T-15949 replay, all identical, the comment receipt, presence probe and delete-fence drives included.

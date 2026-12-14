@@ -55,7 +55,7 @@ stdio server and exposes `client.wrkq.*` and `client.wrkf.*`. Every CLI also rid
   `rpc.initialize` before it resolves. An `rpc://` locator goes through `WRKQ_DB`, so the client never parses
   CLI output and never calls wrkqd HTTP itself. Errors are `WorkRpcError` with `domainCode` and `retryable`.
   `client.wrkq.commit.wait()` acquires (`changed:true`) and `commit.wait({since, timeoutMs:1000})` times out
-  `changed:false` with the same token (published `0.1.0-dev.20261205153910`, driven 2026-12-07, T-15949, with `client.wrkq.task.createLinked` and
+  `changed:false` with the same token (published `0.1.0-dev.20261209195407`, driven 2026-12-14, T-16549, with `client.wrkq.task.createLinked` and
   `client.wrkq.workstream.linkTask|taskSummary`).
 - **Publishing.** A main-checkout `just install` on a producer node with a clean tracked tree (source read: `justfile`) publishes a timestamped `@wrkq/client` to the node's
   Verdaccio (`npm view @wrkq/client dist-tags`). Consumers pin it. Only the **Go** client (every Go CLI over `rpc://`)
@@ -64,7 +64,7 @@ stdio server and exposes `client.wrkq.*` and `client.wrkf.*`. Every CLI also rid
   T-15949). The TS client never
   compares: `createClient` only awaits `rpc.initialize` (`packages/client/src/client.ts#createClient`), so `0.1.0-dev.20261111054154`
   (pinned `7ef5b72a`) ran `client-drive.ts` clean against `3f36f085` (2026-11-23, T-14442) and against `ec61561e`
-  (2026-11-30, T-14888) and `8bad5cda` (2026-12-07, T-15949). The server refuses
+  (2026-11-30, T-14888) and `8bad5cda` (2026-12-14, T-16549). The server refuses
   only a wrong `protocolVersion`.
 - **`wrkq self-update`** (914bc34, d528ae8; only the `wrkq` binary). `wrkq self-update` replaces the installed
   `~/.local/bin/wrkq` (resolved through `$HOME`) with the client the `rpc://` daemon serves at `/v1/client/wrkq`
@@ -79,7 +79,16 @@ stdio server and exposes `client.wrkq.*` and `client.wrkf.*`. Every CLI also rid
   copy of the staged 914bc34 client (swap, `.bak`, already-at, both refusals, no swap on the same-hash auto path, 0
   route GETs). Driven 2026-12-07, T-15949: an opted-in 44ccf3b copy (another hash) ran `projects -1`, swapped itself to
   161d208, kept `wrkq.bak` and printed the list, exit 0. Copy an older client from `~/.local/share/wrkq/clients/`
-  (newest 5 revisions) and compare `version --json` hashes to pick the path you want.
+  (newest 5 revisions) and compare `version --json` hashes to pick the path you want. On 2026-12-14 all five staged clients
+  shared one hash, so T-16549 rebuilt 44ccf3b from git into `$SCRATCH` (its `replay/build-old.sh`) for the mismatch path.
+  The swap takes `~/.local/bin/.wrkq-self-update.lock`: a 44a3b71 build waited out a held lock, then swapped (2026-12-14,
+  T-16549).
+- **Windows doesn't self-update.** `wrkq.exe self-update` is refused "self-update is not supported on windows; install
+  from max3 with `just install-windows-client`", exit 1, with no lock file left. The Windows client didn't compile from
+  self-update's arrival until 44a3b71 (`undefined: unix.Flock`; 2cce4ac still fails), so before a release run
+  `GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./cmd/wrkq ./cmd/wrkf`. Driven 2026-12-14, T-16549, both builds and,
+  read only over ssh, the 44a3b71 client installed on `alphawin`. Source read: an opted-in Windows client skips the
+  automatic path and fails on the hash mismatch.
 - **Cancel is a no-op.** `rpc.initialize` advertises `capabilities.cancel: true`, but `$/cancelRequest` does
   nothing on the stdio server (`internal/workrpc/server.go#Server.dispatch`) and the `rpc://` bridge drops notifications
   (`internal/workrpc/remote_stdio.go#ServeRemoteStdio`): a 3 s `commit.wait` cancelled at once still answered `changed:false` after 3.0 s.
@@ -153,8 +162,8 @@ The published client's three view methods and `commit.wait` answer. `wrkq self-u
 to the daemon's revision and keeps `wrkq.bak`. Live: `rpc.initialize` names the canonical
 revision and the same hash.
 
-Driven 2026-12-07 on wv `t-15949` (T-15949 upkeep) with installed 161d208: `var/wrkq-artifacts/T-15949/10-rpc-client/drive.txt`, published
-`@wrkq/client@0.1.0-dev.20261205153910` with `spaces/verify-wrkq/fixtures/client-drive.ts` and the pass's
-`fixtures/client-views.ts` and `fixtures/client-workstream.ts`: the T-14888 replay (same-hash `self-update` from a staged
-82565c5 copy), then the typed-code, workstream facade, hash-refusal and auto-update drives. Live: `live/reads.txt`
-(canonical serves 161d208, hash `sha256:8bad5cda...`, 199 methods, the same as installed).
+Driven 2026-12-14 on wv `t-16549` (T-16549 upkeep) with installed 2cce4ac: `var/wrkq-artifacts/T-16549/10-rpc-client/drive.txt`, published
+`@wrkq/client@0.1.0-dev.20261209195407` with `spaces/verify-wrkq/fixtures/client-drive.ts` and the pass's
+`fixtures/client-views.ts` and `fixtures/client-workstream.ts`: the T-15949 replay (same-hash `self-update` from a staged
+82565c5 copy, typed-code, workstream facade, hash-refusal and auto-update drives), then the Windows build and self-update lock
+drives. Live: `live/reads.txt` (canonical serves 2cce4ac, hash `sha256:8bad5cda...`, 199 methods, the same as installed).

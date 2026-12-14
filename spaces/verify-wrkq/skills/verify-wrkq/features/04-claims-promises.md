@@ -110,5 +110,5 @@ it drops it from `ready`, and resolving it leaves `state: resolved` with three `
 workstream is unclaimable, a claimed task completes only with the holder's credentials, and an on-behalf promise is
 owned by the other agent.
 
-Driven 2026-12-07 on wv `t-15949` (T-15949 upkeep) with installed 161d208: `var/wrkq-artifacts/T-15949/04-claims-promises/drive.txt`,
-the T-14888 replay (re-claim, scope-mismatch and cancelled drives included; no claim or promise code changed). Only random claim tokens, T-12319 and the listView same-second order differed. T-11374's five zsh driver-error claims (see Gotchas) are not replayed.
+Driven 2026-12-14 on wv `t-16549` (T-16549 upkeep) with installed 2cce4ac: `var/wrkq-artifacts/T-16549/04-claims-promises/drive.txt`,
+the T-15949 replay (re-claim, scope-mismatch and cancelled drives included; no claim or promise code changed). Only random claim tokens and T-12319 differed. T-11374's five zsh driver-error claims (see Gotchas) are not replayed.

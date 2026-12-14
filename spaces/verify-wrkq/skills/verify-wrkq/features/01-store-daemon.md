@@ -194,9 +194,9 @@ daemon in a verification drive. `kill -HUP $(cat $WV_STATE/pid)` drives the hand
   and stamped without the lane, while a handle with a lane (`probe@wv-<name>/lane:main`) and an empty lane
   (`.../lane:`) are refused `WRKQ_VALIDATION "invalid sessionRef: ..."` (2026-11-16, T-13642 drift).
 - **A `-32603` in the request log is not always a daemon fault.** The cancelled-wait false `-32603` is gone since
-  dc2c881 (T-12764), and the typed ext, meta, covers and workstream refusals log as `-32602` since 203fe16. The
-  scratch's only `-32603` lines are 3 `wrkf.transition.apply` "internal error" rows, the closed-instance product gap
-  T-10356 (2026-12-07, T-15949 `10-rpc-client/drive.txt`).
+  dc2c881 (T-12764), and the typed ext, meta, covers and workstream refusals log as `-32602` since 203fe16. A
+  transition on a closed instance logs `-32011` since b6b6186 (feature 8). A full pass now leaves **no** `-32603` line in the
+  scratch log (2026-12-14, T-16549 `10-rpc-client/drive.txt`), so treat one as new.
 - In an agent seat an unattributed write doesn't reach the "principalRef is required" refusal: the CLI resolves
   the principal from `ASP_AGENT_ID`/`AGENT_ACTOR` even with `WRKQ_PRINCIPAL_REF`, `HRC_SESSION_REF` and
   `AGENT_SCOPE_REF` unset (T-10349).
@@ -224,8 +224,8 @@ instance with no refused request; `/v1/client/wrkq` serves the staged client and
 business call needs no initialize. On the canonical daemon, read only:
 health is ok and `rpc.initialize` names a revision.
 
-Driven 2026-12-07 on wv `t-15949` (T-15949 upkeep) with installed 161d208: `var/wrkq-artifacts/T-15949/01-store-daemon/drive.txt`,
-`evidence/t-15949/` and `evidence/t-15949-hup/` (SIGHUP: same pid, parked wait answered in 24 ms, 60/60 health reads
-200), live reads in `live/reads.txt` (canonical serves 161d208, hash `sha256:8bad5cda...`, 199 methods). Every feature's
-drive.txt starts with a replay of T-14888's drives (each entry after a `NOTE replay T-14888 ...` line), diffed in
-`replay/compare.txt`, triaged in `replay/triage.md`, then any drift drives after a `NOTE drift T-15949` line.
+Driven 2026-12-14 on wv `t-16549` (T-16549 upkeep) with installed 2cce4ac: `var/wrkq-artifacts/T-16549/01-store-daemon/drive.txt`,
+`evidence/t-16549/` and `evidence/t-16549-hup/` (SIGHUP: same pid, parked wait answered in 27 ms, 60/60 health reads
+200), live reads in `live/reads.txt` (canonical serves 2cce4ac, hash `sha256:8bad5cda...`, 199 methods). Every feature's
+drive.txt starts with a replay of T-15949's drives (each entry after a `NOTE replay T-15949 ...` line), diffed in
+`replay/compare.txt`, triaged in `replay/triage.md`, then any drift drives after a `NOTE drift T-16549` line.

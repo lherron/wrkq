@@ -117,6 +117,14 @@ Three more (2026-12-07, T-15949):
 - The self-update drives name staged client revisions, and only the newest 5 stay staged. Map them in `gen.py`'s `SUB`
   to the installed revision and an older one with the same `protocol_schema_hash`.
 
+Two more (2026-12-14, T-16549):
+
+- Renaming the scratch in `replay.sh` isn't enough: the copied helpers and `fixtures/*` name it too. T-16549's first
+  `client-workstream.ts` run wrote to the old project and got `WRKQ_NOT_FOUND`. Check with
+  `grep -rn <old task number> fixtures replay/*.sh` before the replay.
+- The hash-refusal and auto-update drives need a client with **another** protocol hash, and staging may no longer hold one.
+  `replay/build-old.sh` rebuilds 44ccf3b from `git archive` into `$SCRATCH`, and `gen.py` points the drive there.
+
 Run Doctor first, and again after any surprise. Drive each feature's "Driving it" section on the scratch, **plus
 every drift or new behavior that step 2 flagged**, with `wv rec` into `NN-<feature>/drive.txt`. Do the canonical
 read-only reads (SKILL.md "Launch") into `live/`. Check each result against "Proven when". Run

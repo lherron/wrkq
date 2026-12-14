@@ -49,8 +49,10 @@ its cascade, named subtasks, relations, subject extensions (`wrkq ext`), workstr
   put is `WRKQ_EXT_QUOTA` "subject has 256 extension rows". A `P-` subject has no cap (ab9b550; 300 puts, 0 refusals,
   driven 2026-11-30, T-14888). An `ext put` carries the seat scope (`updatedByScopeRef`). Driven 2026-11-09, T-12762.
   Exact `ext get` uses `ext_key` for the subject UUID, namespace, kind and ID, and checks the subject type.
-  T-16195 records the SQLite plans and the disposable-daemon drive for all four ID prefixes, including a
-  task and container that share a UUID, under `var/wrkq-artifacts/T-16195/02-tasks-containers/`.
+  `W-`, `T-`, `P-` and `R-` subjects each return their own record; a missing id, or a task asked for the record of a
+  container that shares its UUID, is `WRKQ_NOT_FOUND`. Driven 2026-12-14, T-16549 (346 `acp/thread` rows, plan
+  `ext_key (<expr>=? AND ns=? AND kind=? AND id=?)`); T-16195 has the timings. That fixture inserts ids with raw SQL, so
+  doctor then reports `sequence_drift` on that scratch: give it its own scratch.
 - **Workstreams.** `touch --kind workstream [--covers '{"tasks":[...],"container":"P-.."}']` (000072) records
   what a workstream covers; `cat --output raw` shows `kind: workstream` and `covers: {...}`. Since 1f59e43
   (000074, T-13294) a workstream's id is `W-<n>`, minted from the **shared** task sequence (`W-00046` then the next
@@ -233,9 +235,9 @@ Shorts set, resolve, refuse and clear, `mv` renames a project, and a T- subject'
 subject's don't. A linked create and a link both land in `covers.tasks`, a replayed key returns the first result, and
 a stale Done cursor is refused.
 
-Driven 2026-12-07 on wv `t-15949` (T-15949 upkeep) with installed 161d208: `var/wrkq-artifacts/T-15949/02-tasks-containers/drive.txt`,
-the T-14888 replay (shorts, project rename and ext quota included), then the move-etag, bare-path, coverage-write and
-workstream-read drives. T-10355 (task half), T-12318 and T-12319 still reproduce at 161d208. `search` may answer with
+Driven 2026-12-14 on wv `t-16549` (T-16549 upkeep) with installed 2cce4ac: `var/wrkq-artifacts/T-16549/02-tasks-containers/drive.txt`,
+the T-15949 replay (shorts, project rename, ext quota, move-etag, bare-path, coverage-write and workstream-read drives
+included), then the exact ext reads. T-10355 (task half), T-12318 and T-12319 still reproduce at 2cce4ac. `search` may answer with
 index `status: indexing` right after a write; the ids are unaffected.
 
 T-12376 candidate drive, 2026-11-04Z: `var/wrkq-artifacts/T-12376/rehearsal-drive.txt`

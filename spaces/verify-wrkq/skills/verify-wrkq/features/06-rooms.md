@@ -184,6 +184,6 @@ show/log/inbox; a hand-presented fyi acks `fyi_presented`; an fyi `--ttl` never 
 shows every envelope with its sender and addressee. Live, read only: your own `wrkc inbox` matches what you
 know you owe.
 
-Driven 2026-12-07 on wv `t-15949` (T-15949 upkeep) with installed 161d208: `var/wrkq-artifacts/T-15949/06-rooms/drive.txt`
-(the T-14888 replay, its present, withdraw-after-present, `sent*` filter and `consumed_by_wait` drives included; no room
-code changed). T-10358 and T-14443 still reproduce at 161d208. Live inbox read: `live/reads.txt`.
+Driven 2026-12-14 on wv `t-16549` (T-16549 upkeep) with installed 2cce4ac: `var/wrkq-artifacts/T-16549/06-rooms/drive.txt`
+(the T-15949 replay, its present, withdraw-after-present, `sent*` filter and `consumed_by_wait` drives included; no room
+code changed). T-10358 and T-14443 still reproduce at 2cce4ac. Live inbox read: `live/reads.txt`.

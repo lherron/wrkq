@@ -25,6 +25,12 @@ supervisor role sit on top. Code: `cmd/wrkf/`, `internal/wrkfcli/`, `internal/wo
 - **Transition.** `wrkf transition <task> <id> [--run-checks] [--dry-run] [--expect-revision N]`. Missing
   evidence, or any check whose latest verdict isn't `pass`, blocks with `WRKF_TRANSITION_BLOCKED`. A wrong role
   is `WRKF_ROLE_DENIED`, a revision mismatch is `WRKF_STALE_REVISION`, and `--dry-run` leaves the revision alone.
+  Since b6b6186 (T-16122) a block carries `data.instanceId`, `data.transition` and `data.blocksOn[]` (`kind`
+  `evidence`, `check` or `state`, with `ref` and `message`), and a stale fence carries `data.instanceId`, `actualRevision`
+  and the exact `expectedRevision` (9007199254740993 comes back unrounded), over `rpc://` and on a local store alike. The
+  fence is checked before the state, so `--expect-revision 9` on a closed instance is `WRKF_STALE_REVISION`.
+  `task attach --supersede --predecessor-revision` and `instance cancel --expect-revision` refuse with the same data. A
+  refusal writes no event. `WRKF_ROLE_DENIED` still carries only `retryable`. Driven 2026-12-14, T-16549.
   With `--run-checks`, the hook runs, its exit maps to a verdict through the check's `exitMap`, and a `pass`
   verdict selects the outcome (`checkVerdict`). Check runs persist as `chk_<n>` (`wrkf check list <task>`).
 - **Inspect.** `wrkf task inspect|instances|timeline|refresh <task>`. The timeline holds `workflow.attached`
@@ -106,8 +112,13 @@ T-10349 `08-workflows/drive.txt`).
 - After the instance closes, the task's `meta.workflow.state` reads `closed`/`completed` while its `state` stays
   `open`. `meta` holds only `workflow` (000073): `wrkq set --meta '{"wrkf.taskStateMirror":{...}}'` or any added key
   is `meta_key_reserved`, while writing back the workflow-only meta you read is admitted (2026-11-09, T-12762).
-- **A transition on a closed instance returns `WRKF_INTERNAL "internal error"`.** The from-state refusal is
-  uncoded, so the cause is lost. Product task T-10356 (still reproduces at 401c525, 2026-11-09).
+- **A transition from the wrong state is `WRKF_TRANSITION_BLOCKED` with a `state` blocker**, on a closed instance too
+  (`transition finish cannot run from current state`). Before b6b6186 it was `WRKF_INTERNAL "internal error"` (T-10356).
+- **A keyed `--run-checks` command doesn't replay.** Repeating the same `transition ... --idempotency-key K` returns the
+  stored result, but with `--run-checks` the repeat runs the hook again, mints a new `chk_` id and is refused
+  `WRKF_IDEMPOTENCY_MISMATCH`, because the request hash covers the check ids. Nothing commits twice. To read the stored
+  result, pass the original run: `--check chk_<n> --idempotency-key K`. Product task T-16551 (2026-12-14, T-16549
+  `08-workflows/drive.txt`).
 - **`wrkf ledger append` over `rpc://` is refused even with `--principal-ref`** (`requires an explicit canonical
   agent:<id> principal`). The same call in local mode succeeds. The wrkf remote transport doesn't send the
   principal. Product task T-10357 (still reproduces at 401c525, 2026-11-09; `ledger append` also needs
@@ -126,8 +137,8 @@ names the missing evidence. The transition is refused until that evidence exists
 two transitioned events. A `wrkf watch --follow` on the instance ends `met` within about 1 s of the last
 transition.
 
-Driven 2026-12-07 on wv `t-15949` (T-15949 upkeep) with installed 161d208: `var/wrkq-artifacts/T-15949/08-workflows/drive.txt`,
-the T-14888 replay; only `instanceId`/`inputHash` differed, and no wrkf code changed. T-10356 and T-10357 still reproduce at 161d208. `wrkf watch` parks on `wrkq.commit.wait`, so a daemon stop answers it through feature 1's drain. Live read: `wrkf workflow list --json` in `live/reads.txt`.
+Driven 2026-12-14 on wv `t-16549` (T-16549 upkeep) with installed 2cce4ac: `var/wrkq-artifacts/T-16549/08-workflows/drive.txt`,
+the T-15949 replay, where the only real differences are b6b6186's codes and data, then the fence, closed-instance, supersede, cancel and keyed-repeat drives. T-10357 and T-12313 still reproduce at 2cce4ac. `wrkf watch` parks on `wrkq.commit.wait`, so a daemon stop answers it through feature 1's drain. Live read: `wrkf workflow list --json` in `live/reads.txt`.
 
 T-12376 candidate metadata-closure drive, 2026-11-04Z:
 `var/wrkq-artifacts/T-12376/rehearsal-drive.txt` attaches the existing
