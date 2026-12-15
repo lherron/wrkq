@@ -3,7 +3,9 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
+	"math"
 	"strings"
 
 	"github.com/lherron/wrkq/internal/domain"
@@ -20,31 +22,52 @@ func (e *CollaborationCursorInvalidError) Error() string {
 	return "cursor_invalid: collaboration ledger incarnation changed"
 }
 
-var envelopePageColumns = qualifySQLColumns(envelopeColumns, "e")
+// memberEnvelopeWalkWindow bounds the ledger rows read in sequence order before
+// the query switches to the member's own rooms. A seat with a lot of mail fills
+// a page inside the window; a seat with little mail pays at most the window.
+const memberEnvelopeWalkWindow = 1000
 
-// memberEnvelopeSeqSQL selects, in sequence order, the envelopes in rooms the
-// exact member+principal currently belongs to on one side of a sequence
-// boundary. The sequence index drives the outer loop of the CROSS JOIN.
-func memberEnvelopeSeqSQL(selectList, boundaryOp, order, limit string) string {
-	return `SELECT ` + selectList + `
-	FROM envelopes e INDEXED BY envelopes_message_seq_idx
-	CROSS JOIN room_members m INDEXED BY room_members_observation_idx
-	WHERE CAST(SUBSTR(e.id, 4) AS INTEGER) ` + boundaryOp + ` ?
-	  AND m.member_ref = ?
-	  AND m.member_principal_ref = ?
-	  AND m.left_at IS NULL
-	  AND m.room_uuid = e.room_uuid
-	ORDER BY CAST(SUBSTR(e.id, 4) AS INTEGER) ` + order + `
-	LIMIT ` + limit
+// memberEnvelopeSide is one direction away from an exclusive sequence boundary.
+// Both of its queries pick the nearest envelopes in rooms the exact
+// member+principal currently belongs to, nearest first, as rowids.
+type memberEnvelopeSide struct {
+	forward bool
+	// walkSQL follows the global sequence index as far as a second, inclusive
+	// bound. Its cost is the number of ledger rows crossed.
+	walkSQL string
+	// roomsSQL reads the member's rooms from a covering index. Its cost is the
+	// member's own mail, whatever the size of the ledger.
+	roomsSQL string
 }
 
 var (
-	memberEnvelopeRowSQL          = `CAST(SUBSTR(e.id, 4) AS INTEGER), ` + envelopePageColumns
-	memberEnvelopePageBeforeSQL   = memberEnvelopeSeqSQL(memberEnvelopeRowSQL, "<", "DESC", "?")
-	memberEnvelopePageAfterSQL    = memberEnvelopeSeqSQL(memberEnvelopeRowSQL, ">", "ASC", "?")
-	memberEnvelopeExistsBeforeSQL = memberEnvelopeSeqSQL("1", "<=", "DESC", "1")
-	memberEnvelopeExistsAfterSQL  = memberEnvelopeSeqSQL("1", ">=", "ASC", "1")
+	memberEnvelopesBefore = newMemberEnvelopeSide(false, "<", ">=", "DESC")
+	memberEnvelopesAfter  = newMemberEnvelopeSide(true, ">", "<=", "ASC")
 )
+
+func newMemberEnvelopeSide(forward bool, boundaryOp, farOp, order string) memberEnvelopeSide {
+	// Order by the integer, never by id: text order breaks when ids gain a digit.
+	const seq = "CAST(SUBSTR(e.id, 4) AS INTEGER)"
+	const member = "m.member_ref = ?2 AND m.member_principal_ref = ?3 AND m.left_at IS NULL"
+	tail := " ORDER BY " + seq + " " + order + " LIMIT ?4"
+	return memberEnvelopeSide{
+		forward: forward,
+		walkSQL: `SELECT e.rowid
+	FROM envelopes e INDEXED BY envelopes_message_seq_idx
+	CROSS JOIN room_members m INDEXED BY room_members_observation_idx
+	WHERE ` + seq + " " + boundaryOp + " ?1 AND " + seq + " " + farOp + " ?5 AND " + member + `
+	  AND m.room_uuid = e.room_uuid` + tail,
+		roomsSQL: `SELECT e.rowid
+	FROM room_members m INDEXED BY room_members_observation_idx
+	CROSS JOIN envelopes e INDEXED BY envelopes_room_idx
+	WHERE ` + member + ` AND e.room_uuid = m.room_uuid
+	  AND ` + seq + " " + boundaryOp + " ?1" + tail,
+	}
+}
+
+var memberEnvelopeRowsSQL = "SELECT CAST(SUBSTR(e.id, 4) AS INTEGER) AS seq, " +
+	qualifySQLColumns(envelopeColumns, "e") + `
+	FROM envelopes e WHERE e.rowid IN (SELECT value FROM json_each(?)) ORDER BY seq`
 
 // MemberEnvelopePageParams selects one bounded direction over the global
 // collaboration envelope sequence. The API validates cursor shape and limit;
@@ -65,21 +88,17 @@ type MemberEnvelopePageItem struct {
 }
 
 // MemberEnvelopePage is transactionally consistent repository output.
-// MaterializedRows is internal query-bound evidence: it includes the one
-// lookahead row and never exceeds Limit+1.
 type MemberEnvelopePage struct {
 	LedgerIncarnation string
 	HeadMessageSeq    int64
 	HasMoreBefore     bool
 	HasMoreAfter      bool
 	Items             []MemberEnvelopePageItem
-	MaterializedRows  int
 }
 
-// MemberEnvelopePage reads incarnation, head, availability, and at most
-// limit+1 exact-member rows in one read transaction. The sequence index is the
-// outer CROSS JOIN loop, so ordering is global across rooms and unrelated room
-// count cannot enter the admitted result set.
+// MemberEnvelopePage reads incarnation, head, availability, and at most limit
+// exact-member rows, in global sequence order across rooms, in one read
+// transaction.
 func (rs *RoomStore) MemberEnvelopePage(ctx context.Context, params MemberEnvelopePageParams) (*MemberEnvelopePage, error) {
 	if (params.BeforeMessageSeq == nil) == (params.AfterMessageSeq == nil) {
 		return nil, fmt.Errorf("member envelope page requires exactly one cursor direction")
@@ -122,56 +141,36 @@ func (rs *RoomStore) MemberEnvelopePage(ctx context.Context, params MemberEnvelo
 		return nil, fmt.Errorf("failed to read collaboration ledger head: %w", err)
 	}
 
-	query := memberEnvelopePageBeforeSQL
-	var boundary int64
-	if params.AfterMessageSeq != nil {
-		query = memberEnvelopePageAfterSQL
-		boundary = *params.AfterMessageSeq
-	} else {
-		boundary = *params.BeforeMessageSeq
+	pick := func(side memberEnvelopeSide, boundary int64, limit int) ([]int64, error) {
+		return pickMemberEnvelopes(ctx, conn, side, boundary, result.HeadMessageSeq,
+			params.MemberRef, params.MemberPrincipalRef, limit)
 	}
-	rows, err := conn.QueryContext(ctx, query, boundary, params.MemberRef,
-		params.MemberPrincipalRef, params.Limit+1)
-	if err != nil {
-		return nil, fmt.Errorf("failed to query member envelope page: %w", err)
-	}
-	for rows.Next() {
-		item := MemberEnvelopePageItem{}
-		destinations := append([]interface{}{&item.MessageSeq}, envelopeScanDestinations(&item.Envelope)...)
-		if err := rows.Scan(destinations...); err != nil {
-			_ = rows.Close()
-			return nil, fmt.Errorf("failed to scan member envelope page: %w", err)
-		}
-		result.Items = append(result.Items, item)
-	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return nil, fmt.Errorf("failed to iterate member envelope page: %w", err)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, fmt.Errorf("failed to close member envelope page: %w", err)
-	}
-	result.MaterializedRows = len(result.Items)
-
+	// The availability probe includes the boundary itself, which the page excludes.
+	var rowIDs, beyond []int64
 	if params.BeforeMessageSeq != nil {
-		result.HasMoreBefore = len(result.Items) > params.Limit
-		if result.HasMoreBefore {
-			result.Items = result.Items[:params.Limit]
+		boundary := *params.BeforeMessageSeq
+		if rowIDs, err = pick(memberEnvelopesBefore, boundary, params.Limit+1); err != nil {
+			return nil, err
 		}
-		for left, right := 0, len(result.Items)-1; left < right; left, right = left+1, right-1 {
-			result.Items[left], result.Items[right] = result.Items[right], result.Items[left]
+		if beyond, err = pick(memberEnvelopesAfter, boundary-1, 1); err != nil {
+			return nil, err
 		}
-		result.HasMoreAfter, err = memberEnvelopeExists(ctx, conn, memberEnvelopeExistsAfterSQL,
-			boundary, params.MemberRef, params.MemberPrincipalRef)
+		result.HasMoreBefore, result.HasMoreAfter = len(rowIDs) > params.Limit, len(beyond) > 0
 	} else {
-		result.HasMoreAfter = len(result.Items) > params.Limit
-		if result.HasMoreAfter {
-			result.Items = result.Items[:params.Limit]
+		boundary := *params.AfterMessageSeq
+		if rowIDs, err = pick(memberEnvelopesAfter, boundary, params.Limit+1); err != nil {
+			return nil, err
 		}
-		result.HasMoreBefore, err = memberEnvelopeExists(ctx, conn, memberEnvelopeExistsBeforeSQL,
-			boundary, params.MemberRef, params.MemberPrincipalRef)
+		// Saturate: the inclusive probe's bound must not wrap at the maximum cursor.
+		if beyond, err = pick(memberEnvelopesBefore, max(boundary, boundary+1), 1); err != nil {
+			return nil, err
+		}
+		result.HasMoreAfter, result.HasMoreBefore = len(rowIDs) > params.Limit, len(beyond) > 0
 	}
-	if err != nil {
+	if len(rowIDs) > params.Limit {
+		rowIDs = rowIDs[:params.Limit]
+	}
+	if result.Items, err = readMemberEnvelopes(ctx, conn, rowIDs); err != nil {
 		return nil, err
 	}
 	if _, err := conn.ExecContext(ctx, "COMMIT"); err != nil {
@@ -181,18 +180,72 @@ func (rs *RoomStore) MemberEnvelopePage(ctx context.Context, params MemberEnvelo
 	return result, nil
 }
 
-type contextQueryRower interface {
-	QueryRowContext(context.Context, string, ...interface{}) *sql.Row
+// pickMemberEnvelopes returns the rowids of up to limit envelopes nearest the
+// exclusive boundary. It walks a bounded window of the ledger first, and reads
+// the member's rooms only when the window neither fills the limit nor reaches
+// the end of the ledger.
+func pickMemberEnvelopes(ctx context.Context, conn *sql.Conn, side memberEnvelopeSide, boundary, head int64, memberRef, principalRef string, limit int) ([]int64, error) {
+	far := min(boundary, head+1) - memberEnvelopeWalkWindow
+	reachesEnd := far <= 1
+	if side.forward {
+		far = min(boundary, head) + memberEnvelopeWalkWindow
+		reachesEnd = far >= head
+		if reachesEnd {
+			far = math.MaxInt64
+		}
+	}
+	picked, err := queryRowIDs(ctx, conn, side.walkSQL, boundary, memberRef, principalRef, limit, far)
+	if err != nil || reachesEnd || len(picked) == limit {
+		return picked, err
+	}
+	return queryRowIDs(ctx, conn, side.roomsSQL, boundary, memberRef, principalRef, limit)
 }
 
-func memberEnvelopeExists(ctx context.Context, queryer contextQueryRower, query string, boundary int64, memberRef, principalRef string) (bool, error) {
-	var one int
-	err := queryer.QueryRowContext(ctx, query, boundary, memberRef, principalRef).Scan(&one)
-	if err == sql.ErrNoRows {
-		return false, nil
-	}
+func queryRowIDs(ctx context.Context, conn *sql.Conn, query string, args ...interface{}) ([]int64, error) {
+	rows, err := conn.QueryContext(ctx, query, args...)
 	if err != nil {
-		return false, fmt.Errorf("failed to query member envelope availability: %w", err)
+		return nil, fmt.Errorf("failed to query member envelopes: %w", err)
 	}
-	return true, nil
+	defer func() { _ = rows.Close() }()
+	var rowIDs []int64
+	for rows.Next() {
+		var rowID int64
+		if err := rows.Scan(&rowID); err != nil {
+			return nil, fmt.Errorf("failed to scan member envelopes: %w", err)
+		}
+		rowIDs = append(rowIDs, rowID)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to iterate member envelopes: %w", err)
+	}
+	return rowIDs, nil
+}
+
+// readMemberEnvelopes materializes the picked rows in ascending sequence order.
+func readMemberEnvelopes(ctx context.Context, conn *sql.Conn, rowIDs []int64) ([]MemberEnvelopePageItem, error) {
+	items := make([]MemberEnvelopePageItem, 0, len(rowIDs))
+	if len(rowIDs) == 0 {
+		return items, nil
+	}
+	picked, err := json.Marshal(rowIDs)
+	if err != nil {
+		return nil, fmt.Errorf("failed to encode member envelope rows: %w", err)
+	}
+	rows, err := conn.QueryContext(ctx, memberEnvelopeRowsSQL, string(picked))
+	if err != nil {
+		return nil, fmt.Errorf("failed to query member envelope page: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		item := MemberEnvelopePageItem{}
+		destinations := append([]interface{}{&item.MessageSeq}, envelopeScanDestinations(&item.Envelope)...)
+		if err := rows.Scan(destinations...); err != nil {
+			return nil, fmt.Errorf("failed to scan member envelope page: %w", err)
+		}
+		items = append(items, item)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to iterate member envelope page: %w", err)
+	}
+	return items, nil
 }
