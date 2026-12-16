@@ -408,8 +408,8 @@ installed `~/.local/bin/wrkq` can update itself when
 remote endpoint. This updates the standalone CLI. Package consumers still
 need the matching `@wrkq/client` release.
 
-The [WorkRPC method catalog](wrkq-wrkf-rpc.md) is served through `POST /v1/rpc`,
-which the production `wrkq` CLI, `@wrkq/client`, and MCP server use.
+The WorkRPC method catalog, `docs/wrkq-wrkf-rpc.md`, is served through
+`POST /v1/rpc`, which the production `wrkq` CLI, `@wrkq/client`, and MCP server use.
 
 ## Attachment storage
 
