@@ -1,7 +1,5 @@
 /**
  * wrkq/handoff.ts — handoff DTOs (wrkq.handoff.*, T-05117).
- *
- * Mirrors docs/wrkq-wrkf-rpc.md §6.2 and §7.
  */
 
 /**

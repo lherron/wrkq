@@ -9,7 +9,7 @@ import (
 // message that lists every valid state. All invalid inputs take the one
 // default branch, so one wrong-case row and the empty row suffice.
 //
-// rewrite-held (§1): the surface is `wrkq set --state` / wrkq.task.update
+// rewrite-held: the surface is `wrkq set --state` / wrkq.task.update
 // (rpccli, workrpc), where no refusal test exists yet.
 func TestParseState_Rejects(t *testing.T) {
 	for _, input := range []string{"OPEN", ""} {

@@ -4,7 +4,7 @@ package workrpc_test
 
 // event_bridge_e2e_test.go — gap6 (T-04853) event-bridge contract e2e.
 //
-// daedalus standing ruling (T-04847 C-04823 §4): wrkq RPC is stdio
+// daedalus standing ruling (T-04847 C-04823): wrkq RPC is stdio
 // request/response and will NOT add a streaming JSON-RPC method. The blessed
 // live-feed design is the MONITOR BRIDGE: a Taskboard-style server process
 // spawns `wrkq monitor watch --ndjson` as a child, treats each emitted event as

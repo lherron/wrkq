@@ -197,8 +197,8 @@ type PromiseSubjectRef struct {
 	Path string `json:"path"`
 }
 
-// PromisePayload is the typed promise webhook body defined by
-// architecture/contracts/WRKQ_PROMISES.md. Changes is the event delta, while Promise is the committed
+// PromisePayload is the typed promise webhook body.
+// Changes is the event delta, while Promise is the committed
 // post-mutation projection.
 type PromisePayload struct {
 	Event      string                 `json:"event"`
@@ -210,8 +210,8 @@ type PromisePayload struct {
 }
 
 // EnvelopeProjection is the envelope-specific resource projection carried by
-// collaboration webhooks. envelope.created is the signal HRC's kicker wakes on
-// (T-07612 §10), so the projection carries the addressee and delivery intent
+// collaboration webhooks. envelope.created is the signal HRC's kicker wakes on,
+// so the projection carries the addressee and delivery intent
 // without the body: webhook targets are not a presentation surface.
 type EnvelopeProjection struct {
 	ID                    string  `json:"id"`
@@ -481,8 +481,8 @@ func DispatchCampaignTransition(
 
 // DispatchPromiseEvent resolves an attached promise through its subject's
 // container chain and delivers the typed promise projection. Standalone
-// promises intentionally return before subscription collection: the existing
-// webhook model has no global/principal scope for them.
+// promises intentionally return before subscription collection: they
+// have no container, so not even a root (global) subscription covers them.
 func DispatchPromiseEvent(
 	database *db.DB,
 	promise domain.Promise,
@@ -531,7 +531,7 @@ func DispatchPromiseEvent(
 
 // DispatchEnvelopeEvent delivers the collaboration ledger's envelope events to
 // the webhook targets of the room's owning container. HRC's kicker wakes on
-// envelope.created for the scopes a node homes (T-07612 §10). An ad-hoc room has
+// envelope.created for the scopes a node homes. An ad-hoc room has
 // no container, so — like a standalone promise — it has no dispatch target and
 // returns before subscription collection; the kicker's periodic sweep covers it.
 func DispatchEnvelopeEvent(

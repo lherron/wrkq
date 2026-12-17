@@ -6,7 +6,7 @@
  * corruption detection. It knows nothing about subprocesses — StdioTransport
  * wires the streams.
  *
- * Contract: docs/wrkq-wrkf-rpc.md §1 — "stdout: JSON-RPC frames only". A single
+ * The server writes only JSON-RPC frames to stdout. A single
  * stray log/print line corrupts the protocol; non-JSON on stdout => hard
  * failure.
  */
@@ -65,7 +65,7 @@ export class JsonRpcChannel {
       try {
         frame = JSON.parse(line) as JsonRpcResponse;
       } catch {
-        // §1: a non-JSON line on stdout is protocol corruption — fatal.
+        // A non-JSON line on stdout is protocol corruption — fatal.
         const err = new Error(
           `work rpc protocol corruption: non-JSON frame on stdout: ${truncate(line, 200)}`,
         );

@@ -35,7 +35,7 @@ const readModelWireGoldenPath = "testdata/read_model_wire_keys.golden"
 //
 //	go test -tags sqlite_fts5,wrkq_local ./internal/wrkqapi -run '^TestReadModelResponsesMarshalTheGoldenKeyOrderAndTypes$' -update-read-model-wire-golden
 //
-// then update docs/wrkq-wrkf-rpc.md + dtoCatalog and re-verify CLI parity.
+// then update dtoCatalog and re-verify CLI parity.
 func TestReadModelResponsesMarshalTheGoldenKeyOrderAndTypes(t *testing.T) {
 	ctx := context.Background()
 	api := newReadModelGoldenAPI(t)

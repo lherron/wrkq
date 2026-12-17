@@ -701,7 +701,7 @@ func monitorStreamErrorExit(errOut io.Writer, err error) error {
 // command returns nil after calling this so the mirror main never adds its own line.
 func monitorExit(errOut io.Writer, code int, err error) {
 	// monitor exits here rather than through main, so apply the funnel's
-	// not-found hint itself (CLI standard §4).
+	// not-found hint itself.
 	err = clifunnel.Decorate(nil, err, clifunnel.Options{NotFoundHint: wrkqNotFoundHint})
 	if f, ok := errOut.(*os.File); ok {
 		fmt.Fprintf(f, "Error: %v\n", err)

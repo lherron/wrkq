@@ -84,6 +84,8 @@ type WrkqSearchListView struct {
 // SearchListViewParams mirrors the legacy `wrkq search` surface. Project-root
 // scoping is the CALLER's responsibility: Paths are already scoped before they
 // reach this method.
+// State "" means open only and "all" means everything but deleted. Filters run
+// after retrieval, so a narrow filter may need a larger candidateLimit.
 type SearchListViewParams struct {
 	Subtasks             bool     `json:"subtasks,omitempty"`
 	Query                string   `json:"query"`

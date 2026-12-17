@@ -1,7 +1,5 @@
 /**
  * wrkf/action.ts — low-ceremony action composition over run/evidence/transition (wrkf.action.*).
- *
- * Mirrors docs/wrkq-wrkf-rpc.md §6.3 and §7.
  */
 
 import type { WrkfEffect } from "./effect.js";

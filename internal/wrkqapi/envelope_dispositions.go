@@ -16,7 +16,7 @@ import (
 
 // EnvelopePresent is the HRC-facing presentation projection and receipt write.
 // Preview returns the same projection without mutating the ledger; commit
-// records presented_to and emits envelope.presented. The §7 `history:` cue is
+// records presented_to and emits envelope.presented. The `history:` cue is
 // keyed to the RUNTIME so a post-/quit runtime sharing its generation is cold.
 func (a *API) EnvelopePresent(ctx context.Context, p EnvelopePresentParams) (*WrkqEnvelopePresentResult, error) {
 	if err := ctx.Err(); err != nil {
@@ -299,7 +299,7 @@ func (a *API) EnvelopeWithdraw(ctx context.Context, p EnvelopeWithdrawParams) (*
 	return result, nil
 }
 
-// requireEnvelopeAddressee enforces the T-06810 hygiene rule carried by §6: the
+// requireEnvelopeAddressee enforces the T-06810 hygiene rule: the
 // envelope's target must equal the claimed scope. It is not new credential
 // machinery — same-UID confusion stays an accepted residual — but a scope may
 // not dispose another scope's obligation by typo.

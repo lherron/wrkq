@@ -46,7 +46,7 @@ func resolveStdinTextFlags(cmd *cobra.Command) error {
 	stdin := cmd.InOrStdin()
 	if file, ok := stdin.(*os.File); ok {
 		// The terminal driver, not ModeCharDevice: /dev/null is a character
-		// device but must read as empty input (CLI standard §8).
+		// device but must read as empty input (CLI standard).
 		if term.IsTerminal(int(file.Fd())) {
 			return fmt.Errorf("--%s: stdin is a terminal; pipe input or use a heredoc", claimedBy)
 		}

@@ -44,7 +44,7 @@ func (s *addresseeScope) presentedObligations(a *API) ([]domain.Envelope, error)
 	return s.obligations, nil
 }
 
-// resolveAddressees resolves each --to token against the room per §4. A full
+// resolveAddressees resolves each --to token against the room. A full
 // handle is taken verbatim; a bare name resolves against the replier's standing
 // obligations first and by room kind last; HRC birth directives ride along
 // verbatim in materialization_intent and are never parsed.
@@ -144,7 +144,7 @@ func (a *API) resolveAddressee(ctx context.Context, resolution *addresseeScope, 
 		return nil, NewValidationError(err.Error(), map[string]any{"field": "to", "to": token})
 	}
 
-	// The obligation wins over the room's shape. HRC's §7 reply line prints a
+	// The obligation wins over the room's shape. HRC's reply line prints a
 	// bare name, and reply-is-ack keys on SCOPES (T-07628): if a bare reply
 	// resolved by room kind it would address a seat that never asked, leaving
 	// the real obligation to fail while a correct answer sits in the room

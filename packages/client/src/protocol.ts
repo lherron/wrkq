@@ -1,10 +1,10 @@
 /**
  * protocol.ts — unified protocol constants + lifecycle (rpc.*) DTOs.
  *
- * Mirrors docs/wrkq-wrkf-rpc.md §3, §4. Lifecycle is scoped under `rpc.*`.
+ * Lifecycle is scoped under `rpc.*`.
  */
 
-/** Unified protocol version (docs/wrkq-wrkf-rpc.md). */
+/** Unified protocol version. */
 export const PROTOCOL_VERSION = "2026-06-30";
 
 /** Generated from the Go workrpc schema catalog (T-12364). */

@@ -259,7 +259,7 @@ Description content here`,
 // actually used is observable in the result: a JSON object read as JSON sets
 // Title, while text read as markdown becomes the Description.
 //
-// rewrite-held (§1): the surface is `wrkq apply -` argv (stdin body per row),
+// rewrite-held: the surface is `wrkq apply -` argv (stdin body per row),
 // which lives in internal/rpccli and has no test today.
 func TestParseReadsBodyInTheDetectedOrRequestedFormat(t *testing.T) {
 	tests := []struct {

@@ -15,15 +15,15 @@ import (
 )
 
 // requiredMethods are method names that MUST be present in the unified RPC
-// registry to meet the agent-loop readiness bar (§11 P0, §13, §14).
+// registry to meet the agent-loop readiness bar.
 var requiredMethods = []string{
-	// Lifecycle (§5.4).
+	// Lifecycle.
 	"rpc.initialize",
-	// wrkq namespace — task create and workflow attach (§6.2).
+	// wrkq namespace — task create and workflow attach.
 	"wrkq.task.create",
 	"wrkq.workflow.attach",
 	"wrkq.container.taskCounts",
-	// wrkf namespace — workflow install, transition, instance, (§6.3).
+	// wrkf namespace — workflow install, transition, instance.
 	"wrkf.workflow.install",
 	"wrkf.transition.apply",
 	"wrkf.instance.show",
@@ -56,7 +56,7 @@ func TestInitializeAdvertisesAgentLoopRequiredMethods(t *testing.T) {
 		if !advertised[method] {
 			t.Errorf(
 				"REQUIRED method %q is not advertised by rpc.initialize; it must be present in the "+
-					"unified RPC registry (protocol 2026-06-30, §11 P0)",
+					"unified RPC registry (protocol 2026-06-30)",
 				method,
 			)
 		}

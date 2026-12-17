@@ -2,7 +2,7 @@
  * @wrkq/client/wrkq — wrkq namespace types + facade type only.
  *
  * No concrete client lives here; construct it via `createClient` from the root
- * package (spec §7.6).
+ * package.
  */
 
 export type * from "./commit.js";

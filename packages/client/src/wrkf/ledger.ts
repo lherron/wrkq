@@ -1,7 +1,5 @@
 /**
  * wrkf/ledger.ts — immutable instance ledger (wrkf.ledger.*).
- *
- * Mirrors docs/wrkq-wrkf-rpc.md §6.3 and §7.
  */
 
 /** Platform lifecycle kinds are documented, while workflow-owned kinds remain open. */

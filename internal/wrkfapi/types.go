@@ -225,6 +225,9 @@ type WatchSnapshotParams struct {
 	Until    string `json:"until,omitempty"`
 }
 
+// WatchEventsParams reads events after a cursor and never waits. Limit defaults to
+// 100, and a value over 500 also means 100. If a task selector moves to a new
+// instance, an old cursor restarts at that instance's first event.
 type WatchEventsParams struct {
 	Selector    string `json:"selector"`
 	AfterCursor string `json:"afterCursor,omitempty"`

@@ -25,7 +25,7 @@ import (
 	"github.com/lherron/wrkq/internal/surfaceguard"
 )
 
-// checkViolationConformance asserts §3 diagnostic requirements on a single Violation.
+// checkViolationConformance asserts the diagnostic format of a single Violation.
 // Every message must carry: the exact method name, file:line, a FIX directive,
 // WHY explanation, and the ARCH-EXCEPTION escape-hatch channel.
 func checkViolationConformance(t *testing.T, i int, v surfaceguard.Violation, method string) {
@@ -43,20 +43,20 @@ func checkViolationConformance(t *testing.T, i int, v surfaceguard.Violation, me
 		t.Errorf("violation[%d]: Message must be non-empty", i)
 		return
 	}
-	// §3: message must name the exact surface
+	// The message must name the exact surface
 	if !strings.Contains(v.Message, method) {
 		t.Errorf("violation[%d]: Message must contain method %q; got: %s", i, method, v.Message)
 	}
-	// §3: message must include file:line (colon between file reference and line number)
+	// The message must include file:line (colon between file reference and line number)
 	if !strings.Contains(v.Message, ":") {
 		t.Errorf("violation[%d]: Message must include file:line reference; got: %s", i, v.Message)
 	}
-	// §3: message must tell the developer how to fix (either add evidence or use exception)
+	// The message must tell the developer how to fix (either add evidence or use exception)
 	hasFIX := strings.Contains(v.Message, "FIX") || strings.Contains(v.Message, "fix")
 	if !hasFIX {
 		t.Errorf("violation[%d]: Message must contain a FIX directive; got: %s", i, v.Message)
 	}
-	// §3: message must show the escape-hatch so the developer knows how to exempt
+	// The message must show the escape-hatch so the developer knows how to exempt
 	if !strings.Contains(v.Message, "ARCH-EXCEPTION(T-") {
 		t.Errorf("violation[%d]: Message must contain ARCH-EXCEPTION escape-hatch syntax; got: %s", i, v.Message)
 	}
@@ -131,7 +131,7 @@ func TestCheck_BaselineMatch_NoViolations(t *testing.T) {
 // ─── Test 2: fire-on-bad — new unevidenced method flagged ─────────────────────
 
 // TestCheck_NewUnevidenced_Flagged adds a dummy registration not in baseline
-// with no evidence — the guard must flag it with a §3-conformant violation.
+// with no evidence — the guard must flag it with a full diagnostic.
 func TestCheck_NewUnevidenced_Flagged(t *testing.T) {
 	baseline := miniBaseline()
 	dummy := dummyRegistration()
@@ -150,7 +150,7 @@ func TestCheck_NewUnevidenced_Flagged(t *testing.T) {
 			t.Errorf("unexpected violation for grandfathered method %q", v.Method)
 		}
 	}
-	// §3 conformance on each violation
+	// Every violation carries the full diagnostic
 	for i, v := range result.Violations {
 		checkViolationConformance(t, i, v, "wrkf.test.uncovered")
 	}

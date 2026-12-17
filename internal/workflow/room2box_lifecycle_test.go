@@ -7,7 +7,7 @@ package workflow
 // supersede, and the full claim/settle lifecycle through every outcome —
 // done, no_product_change, review-fail rewind, every suspension outcome plus
 // resume, push_rejected return, closed/done effect delivery, and the cancel
-// disposition. Normative contract: agent-loop loops/wrkf-task-loop/2BOX_SPEC.md §1.
+// disposition. Normative contract: agent-loop loops/wrkf-task-loop/2BOX_SPEC.md.
 
 import (
 	"encoding/json"
@@ -89,7 +89,7 @@ func room2BoxTaskState(t *testing.T, svc *Service, taskUUID string) string {
 }
 
 // Structural contract: the embedded template parses, validates, and carries the
-// 2BOX_SPEC §1 shape.
+// 2BOX_SPEC shape.
 func TestBuiltinRoom2BoxTemplateContract(t *testing.T) {
 	data, err := builtinTemplateData(BuiltinRoom2BoxTemplateRef)
 	if err != nil {

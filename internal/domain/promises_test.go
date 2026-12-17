@@ -9,7 +9,7 @@ import (
 // comes back with review_at normalized to UTC; each invalid field is refused
 // with its own message.
 //
-// rewrite-held (§1): the surface is wrkq.promise.create / `wrkq promise`
+// rewrite-held: the surface is wrkq.promise.create / `wrkq promise`
 // argv (workrpc, rpccli), where only the invalid-timestamp row has a twin.
 func TestPromiseFieldsRefuseEachInvalidFieldAndNormalizeReviewAt(t *testing.T) {
 	task, container := "task", "container"

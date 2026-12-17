@@ -72,7 +72,7 @@ func ExecuteWrkp() error {
 	return err
 }
 
-// wrkpOutputModes is wrkp's --output vocabulary (§9).
+// wrkpOutputModes is wrkp's --output vocabulary.
 var wrkpOutputModes = []string{"human", "json", "ndjson", "porcelain", "yaml", "tsv"}
 
 func newWrkpPostCmd() *cobra.Command {
@@ -408,7 +408,7 @@ func wrkpRPCError(err error) error {
 	if !errors.As(err, &rpcErr) {
 		return err
 	}
-	// Keep the typed error so its domain code stays a field (CLI standard §4);
+	// Keep the typed error so its domain code stays a field;
 	// only the message gains the server's reason.
 	annotated := *rpcErr
 	if len(rpcErr.Data) > 0 {

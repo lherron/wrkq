@@ -1,7 +1,5 @@
 /**
  * wrkq/project.ts — project root registry DTOs (wrkq.project.*).
- *
- * Mirrors docs/wrkq-wrkf-rpc.md §6.2 and §7.
  */
 
 /**

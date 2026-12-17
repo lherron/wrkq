@@ -15,7 +15,7 @@ import (
 // RoomStore persists the wrkq collaboration ledger: rooms, envelopes, members,
 // and presentation receipts. It has NO dependency on hrc — every HRC identifier
 // it stores is an opaque string — so the whole surface works with every HRC
-// daemon down. (T-07612 §2)
+// daemon down.
 type RoomStore struct {
 	store *Store
 }
@@ -408,7 +408,7 @@ func (rs *RoomStore) LatestAttendance(roomUUID string) (map[string]domain.Envelo
 }
 
 // HasRuntimeSeenRoom reports whether one HRC runtime has already been presented
-// anything in this room. It backs the §7 `history:` cue, which is keyed to the
+// anything in this room. It backs the `history:` cue, which is keyed to the
 // RUNTIME and not the generation: /quit clears continuation without rotating
 // the generation, so every post-quit runtime is cold and gets the cue.
 func (rs *RoomStore) HasRuntimeSeenRoom(roomUUID, runtimeID string) (bool, error) {

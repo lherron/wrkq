@@ -1,8 +1,6 @@
 /**
  * wrkq/campaign.ts — campaign lifecycle and portfolio DTOs
  * (wrkq.container.campaign*).
- *
- * Mirrors docs/wrkq-wrkf-rpc.md §6.2 and §7.
  */
 
 import type { WrkqCampaignState, WrkqContainer } from "./container.js";

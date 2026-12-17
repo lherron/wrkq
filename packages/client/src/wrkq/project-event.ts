@@ -1,7 +1,5 @@
 /**
  * wrkq/project-event.ts — foreign project fact DTOs (wrkq.projectEvent.*).
- *
- * Mirrors docs/wrkq-wrkf-rpc.md §6.2 and §7.
  */
 
 export interface WrkqProjectEventPostParams {

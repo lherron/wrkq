@@ -11,7 +11,7 @@ import (
 // Fan-out isolation and reply-is-ack: which obligations a say creates and which
 // a reply discharges.
 
-// TestFanoutWritesOneEnvelopePerAddresseeSharingAGroup proves the §3.2 fan-out
+// TestFanoutWritesOneEnvelopePerAddresseeSharingAGroup proves the fan-out
 // contract: N addressees produce N envelopes with ONE group id, and every
 // lifecycle field is per envelope so one recipient's disposition never touches
 // its siblings.
@@ -283,7 +283,7 @@ func TestReplyAcksBySeatEvenWhenTheMemberPrincipalDisagrees(t *testing.T) {
 	}
 }
 
-// TestSayWithoutToIsALogEntry proves §5's only-`--to`-fires rule: a say with no
+// TestSayWithoutToIsALogEntry proves the only-`--to`-fires rule: a say with no
 // addressee is disposed at write and appears in nobody's inbox.
 func TestSayWithoutToIsALogEntry(t *testing.T) {
 	f := newRoomFixture(t)
@@ -311,7 +311,7 @@ func TestSayWithoutToIsALogEntry(t *testing.T) {
 	}
 }
 
-// TestHumanPrincipalSaysAndAcksUnderUnchangedAttribution proves §3.3/§11: a
+// TestHumanPrincipalSaysAndAcksUnderUnchangedAttribution proves that a
 // human is an ordinary scope-less principal. agent:lance can say, be addressed,
 // and operator-ack, all under the SAME attribution contract as any agent — this
 // spec adds no principal kind and no auth machinery.

@@ -1,7 +1,5 @@
 /**
  * wrkf/role.ts — role bindings (wrkf.role.*).
- *
- * Mirrors docs/wrkq-wrkf-rpc.md §6.3 and §7.
  */
 
 export interface WrkfRoleBinding {

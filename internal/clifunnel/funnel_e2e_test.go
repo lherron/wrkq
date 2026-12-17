@@ -58,7 +58,7 @@ func TestCLIStandardFunnelE2E(t *testing.T) {
 
 	const down = "WRKQ_DB=rpc://127.0.0.1:1"
 	cases := []cliCase{
-		// §1: --help anywhere is inert; it never runs the command.
+		// --help anywhere is inert; it never runs the command.
 		{name: "help as a flag value never executes", bin: "wrkq", args: []string{"index", "pause", "--as", "--help"},
 			exit: 0, stdout: []string{"Usage:\n  wrkq index pause"}, notStdout: []string{`"status"`}},
 		{name: "help after a positional", bin: "wrkq", args: []string{"cat", "T-00042", "--help"},
@@ -80,7 +80,7 @@ func TestCLIStandardFunnelE2E(t *testing.T) {
 		{name: "passthrough command hands --help to the wrapped tool", bin: "wrkp", args: []string{"just", "--help"},
 			exit: 1, stderr: []string{"cannot find the just binary"}, notStdout: []string{"Usage:"}},
 
-		// §4: usage errors name the usage line and the help command; exit codes unchanged.
+		// Usage errors name the usage line and the help command; exit codes unchanged.
 		{name: "unknown flag suggests the nearest flag", bin: "wrkq", args: []string{"cat", "T-00001", "--outptu", "json"},
 			exit: 2, stderr: []string{"Error: unknown flag: --outptu\nDid you mean --output?\nUsage: wrkq cat", "Run 'wrkq cat --help'"}},
 		{name: "unknown flag far from any flag has no suggestion", bin: "wrkc", args: []string{"inbox", "--no-such-flag-xyz"},
@@ -94,7 +94,7 @@ func TestCLIStandardFunnelE2E(t *testing.T) {
 		{name: "unknown root command keeps cobra's suggestion", bin: "wrkp", args: []string{"lgo"},
 			exit: 2, stderr: []string{`Error: unknown command "lgo" for "wrkp"`, "log", "Run 'wrkp --help'"}},
 
-		// §4: not-found names the valid forms and the listing command.
+		// Not-found names the valid forms and the listing command.
 		{name: "task not found hint", bin: "wrkq", args: []string{"cat", "T-99999"},
 			exit: 1, stderr: []string{"Error: task not found: T-99999\nhint: a task is T-<n>", "wrkq find --state all --type t"}},
 		{name: "envelope not found hint", bin: "wrkc", args: []string{"show", "EN-99999"},
@@ -116,7 +116,7 @@ func TestCLIStandardFunnelE2E(t *testing.T) {
 		{name: "wrkf keeps the kind and ref of a wrapped not-found", bin: "wrkf", args: []string{"effect", "claim", "EF-99999"},
 			exit: 1, stderr: []string{"Error: task not found: EF-99999", "\ncode: WRKF_NOT_FOUND\n"}, notStderr: []string{"resource not found", "WRKF_NOT_FOUND: "}},
 
-		// §11: daemon-unreachable is translated once, at the client.
+		// Daemon-unreachable is translated once, at the client.
 		{name: "wrkq daemon unreachable", bin: "wrkq", args: []string{"cat", "T-00001"}, env: []string{down},
 			exit: 1, stderr: []string{"wrkq daemon unreachable at rpc://127.0.0.1:1", "connection refused", "retrying is safe", "wrkq server health --addr 127.0.0.1:1"}},
 		{name: "wrkc daemon unreachable", bin: "wrkc", args: []string{"inbox"}, env: []string{down},
@@ -126,7 +126,7 @@ func TestCLIStandardFunnelE2E(t *testing.T) {
 		{name: "wrkf daemon unreachable", bin: "wrkf", args: []string{"workflow", "list"}, env: []string{down, "WRKF_HOOK_CATALOG="},
 			exit: 1, stderr: []string{"wrkq daemon unreachable at rpc://127.0.0.1:1"}},
 
-		// §8: /dev/null and a closed stdin are empty input, never "a terminal".
+		// /dev/null and a closed stdin are empty input, never "a terminal".
 		{name: "devnull stdin reads as empty", bin: "wrkq", args: []string{"comment", "add", "T-00001"},
 			exit: 1, stderr: []string{"stdin is empty: comment body needs content"}, notStderr: []string{"terminal"}},
 		{name: "closed stdin reads as empty", bin: "wrkq", args: []string{"comment", "add", "T-00001"}, stdin: "closed",
@@ -214,7 +214,7 @@ func TestCLIStandardFunnelE2E(t *testing.T) {
 		{name: "monitor watch --raw honors --timeout", bin: "wrkq", args: []string{"monitor", "watch", "--raw", "--timeout", "1s"},
 			exit: 0, stdout: []string{`"type":"wrkq.monitor.terminal","result":"timeout"`}},
 
-		// T-10234 (7b): wrkq watch is retired behind a pointer shim (CLI standard §13).
+		// T-10234 (7b): wrkq watch is retired behind a pointer shim.
 		{name: "retired wrkq watch points at monitor watch", bin: "wrkq", args: []string{"watch", "--since", "0"},
 			exit: 2, stderr: []string{"wrkq watch was removed; use: wrkq monitor watch --raw"}, notStdout: []string{"event_type"}},
 		{name: "retired wrkq watch refuses --help with the same pointer", bin: "wrkq", args: []string{"watch", "--help"},

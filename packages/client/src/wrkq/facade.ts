@@ -10,8 +10,6 @@ import type {
  * This is a pure type. The concrete implementation lives in the root client
  * factory (src/client.ts). Subpath export `@wrkq/client/wrkq` re-exports this
  * type plus the wrkq DTOs.
- *
- * Mirrors docs/wrkq-wrkf-rpc.md §6.2.
  */
 
 import type {

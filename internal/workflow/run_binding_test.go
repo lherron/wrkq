@@ -22,8 +22,6 @@ package workflow
 //   - BindExternal prevents conflicting external refs.
 //   - FinishRun handles terminal-state replay and conflict detection.
 //
-// Contract reference: docs/wrkf-rpc.md §5.1, §6 invariant 3.
-//
 // Shared helpers (wrkfCoder, wrkfCode, requireWrkfCode, setupCASFixture) live in
 // transition_cas_test.go — do NOT redefine them here.
 
@@ -53,7 +51,7 @@ func setupRunFixture(t *testing.T) (*Service, string) {
 // inserting no duplicate row, and that the same key with a different role is
 // refused WRKF_IDEMPOTENCY_MISMATCH rather than silently succeeding.
 //
-// Contract §5.1 / §6 invariant 3:
+// Contract:
 //
 //	same key → same Run (replay).
 //	same key + different role/task → conflict (WRKF_IDEMPOTENCY_MISMATCH).
@@ -101,7 +99,7 @@ func TestStartRunSameKeyReplaysAndChangedRoleIsRefused(t *testing.T) {
 	}
 
 	// --- Third call: SAME key, DIFFERENT role → WRKF_IDEMPOTENCY_MISMATCH ---
-	// Contract §6 invariant 3: same key + different role/task → conflict.
+	// Same key + different role/task → conflict.
 	_, err = svc.StartRun(taskUUID, "implementor", "human:tester", StartRunOptions{
 		IdempotencyKey: idemKey,
 		DeliveryRef:    "acp:msg-001",
@@ -124,7 +122,7 @@ func TestStartRunSameKeyReplaysAndChangedRoleIsRefused(t *testing.T) {
 //	leg b) FinishRun on an already-terminal run with a DIFFERENT summary →
 //	       WRKF_IDEMPOTENCY_MISMATCH (conflicting terminal payload).
 //
-// Contract §5.1 / §6 invariant 3:
+// Contract:
 //
 //	"Repeated terminal with identical payload → existing terminal Run;
 //	 conflicting terminal payload → conflict."

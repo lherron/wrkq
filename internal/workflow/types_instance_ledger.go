@@ -24,6 +24,9 @@ type AppendLedgerParams struct {
 	WrittenBy         string          `json:"-"`
 }
 
+// ListLedgerParams has two modes. With TaskID, order is (instanceId, seq) and a
+// cursor is refused. Without it, AboutPrincipalRef is required and results are
+// paged.
 type ListLedgerParams struct {
 	TaskID            string `json:"taskId,omitempty"`
 	AboutPrincipalRef string `json:"aboutPrincipalRef,omitempty"`

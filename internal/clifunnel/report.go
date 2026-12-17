@@ -9,7 +9,7 @@ import (
 )
 
 // ExitUsage is the exit code for a caller mistake in how a command was invoked
-// (CLI standard §5): unknown flag or command, wrong argument count, missing
+// (CLI standard): unknown flag or command, wrong argument count, missing
 // required flag, unrecognized --output mode.
 const ExitUsage = 2
 
@@ -37,7 +37,7 @@ const (
 
 // StructuredError is the --json error envelope's body. It follows the handoff
 // family's shape: a dedicated machine-readable code beside the message, never
-// concatenated into it (CLI standard §4).
+// concatenated into it (CLI standard).
 type StructuredError struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`

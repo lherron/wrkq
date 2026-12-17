@@ -1,7 +1,5 @@
 /**
  * wrkq/timeline.ts — wrkq.container.timelineView DTOs.
- *
- * Mirrors docs/wrkq-wrkf-rpc.md §6.2 and §7.
  */
 
 import type {

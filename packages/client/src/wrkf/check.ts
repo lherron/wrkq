@@ -1,7 +1,5 @@
 /**
  * wrkf/check.ts — check runs and catalog hooks (wrkf.check.*, wrkf.hook.*).
- *
- * Mirrors docs/wrkq-wrkf-rpc.md §6.3 and §7.
  */
 
 export interface WrkfCheckRun {

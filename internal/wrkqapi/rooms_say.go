@@ -15,7 +15,7 @@ import (
 	"github.com/lherron/wrkq/internal/store"
 )
 
-// RoomSay routes one say per T-07612 §4, fans it out to one envelope per
+// RoomSay routes one say, fans it out to one envelope per
 // addressee, discharges the sender's own standing obligations from the same
 // counterparty (reply is the ack), and returns the receipt.
 func (a *API) RoomSay(ctx context.Context, p RoomSayParams) (*WrkqRoomSayResult, error) {
@@ -76,7 +76,7 @@ func (a *API) RoomSay(ctx context.Context, p RoomSayParams) (*WrkqRoomSayResult,
 	if err != nil {
 		return nil, err
 	}
-	// §5: a say into a STALE room writes and carries an advisory notice. There is
+	// A say into a STALE room writes and carries an advisory notice. There is
 	// no room state that can refuse it — agent-to-agent traffic is never blocked
 	// — so the notice is computed here, BEFORE the write makes the room active
 	// again, and is never an error and never overridable.

@@ -15,7 +15,9 @@ import (
 //
 // Total excludes deleted tasks but includes all other states, including archived
 // and terminal tasks. Active is idea/draft/open/in_progress/blocked and also
-// requires archived_at/deleted_at to be clear.
+// requires archived_at/deleted_at to be clear. Leaving out an archived container
+// drops only its row: its tasks still count in every ancestor, so a parent can
+// exceed the sum of its visible children.
 func (a *API) ContainerTaskCounts(
 	ctx context.Context,
 	p ContainerTaskCountsParams,

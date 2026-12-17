@@ -37,7 +37,7 @@ type Scope struct {
 
 // Violation records a single stale TDD comment found in a test file.
 //
-// Message is §3-conformant: "<file>:<line>: stale TDD comment — <marker> found but
+// Message is a full diagnostic: "<file>:<line>: stale TDD comment — <marker> found but
 // tests pass, so this claim is false. Remove the stale comment or, if cleanup must
 // be deferred, use ARCH-EXCEPTION(T-NNNNN): <reason>."
 type Violation struct {

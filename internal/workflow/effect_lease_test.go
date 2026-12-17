@@ -16,8 +16,6 @@ package workflow
 //   3. AckEffect: correct tokens succeed, while wrong or expired tokens return
 //      WRKF_LEASE_CONFLICT.
 //
-// Contract reference: docs/wrkf-rpc.md §5.1, §6 invariant 4.
-//
 // Shared helpers (wrkfCoder, wrkfCode, requireWrkfCode, setupCASFixture)
 // live in transition_cas_test.go — do NOT redefine them here.
 
@@ -30,7 +28,7 @@ import (
 
 // EffectClaim is the workflow DTO returned by ClaimEffects.
 //
-// Expected definition (frozen by docs/wrkf-rpc.md §5.1):
+// Expected definition:
 //
 //   type EffectClaim struct {
 //       Effects        []Effect
@@ -86,7 +84,7 @@ func setupEffectFixture(t *testing.T, n int) *Service {
 // ClaimEffects over the same pool of pending effects, every effect ends up
 // leased by AT MOST one goroutine (no duplicate leases).
 //
-// Contract §6 invariant 4:
+// Contract:
 //
 //	"claim atomically selects pending/failed/expired effects + sets
 //	 status='leased', leased_by, leased_until, lease_token."
@@ -140,7 +138,7 @@ func TestClaimEffectsAtomicity(t *testing.T) {
 		}
 		for _, eff := range r.claim.Effects {
 			if prev, dup := seen[eff.ID]; dup {
-				t.Errorf("effect %q claimed by racer %d AND racer %d (duplicate lease violates §6 inv 4)",
+				t.Errorf("effect %q claimed by racer %d AND racer %d (duplicate lease)",
 					eff.ID, prev, i)
 			}
 			seen[eff.ID] = i
@@ -159,7 +157,7 @@ func TestClaimEffectsAtomicity(t *testing.T) {
 // than the requested limit, and that the EffectClaim DTO carries a non-empty
 // LeaseToken and a parseable RFC3339 LeaseExpiresAt in the future.
 //
-// Contract §5.1:
+// Contract:
 //
 //	"wrkf.effect.claim params: { adapter, limit, leaseMs, task?, kind? } → EffectClaim"
 //
@@ -218,12 +216,10 @@ func TestClaimEffectsLimit(t *testing.T) {
 // non-retryable FailEffect, given the claim's lease token, move the effect to
 // its terminal status and clear the lease fields.
 //
-// Contract §5.1:
+// Contract:
 //
 //	"wrkf.effect.ack params: { effectId, leaseToken, receipt? }"
 //	"wrkf.effect.fail params: { effectId, leaseToken, reason, retryable? }"
-//
-// Contract §6 inv 4:
 //
 //	"terminal/retry paths MUST clear lease_token/leased_by/leased_until."
 func TestEffectTerminalPathsClearLease(t *testing.T) {
@@ -284,11 +280,9 @@ func TestEffectTerminalPathsClearLease(t *testing.T) {
 // terminal paths: a wrong token, or the right token after the lease expired,
 // is refused WRKF_LEASE_CONFLICT.
 //
-// Contract §5.1 / §3 error table:
+// Contract:
 //
 //	"Wrong/expired token → WRKF_LEASE_CONFLICT"  (data.code, retryable=true)
-//
-// Contract §6 inv 4:
 //
 //	"ack/fail MUST update only WHERE id=? AND status='leased' AND
 //	 lease_token=? AND leased_until > now (else WRKF_LEASE_CONFLICT)"

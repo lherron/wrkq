@@ -4,20 +4,20 @@
 // It carries the Praesidium CLI standard's mechanisms, so no command has to
 // remember them call site by call site:
 //
-//   - §1: `--help` anywhere in argv is inert. It is never consumed as a flag
+//   - `--help` anywhere in argv is inert. It is never consumed as a flag
 //     value or positional and never lets the command run.
-//   - §4: every usage error (unknown flag, wrong argument count, missing
+//   - every usage error (unknown flag, wrong argument count, missing
 //     required flag, unknown command) names the command's usage line and the
 //     exact help command; an unknown flag also suggests the nearest real flag.
-//   - §4: every not-found error, whether built in the CLI (NotFound) or decoded
+//   - every not-found error, whether built in the CLI (NotFound) or decoded
 //     from a server WRKQ_NOT_FOUND/WRKF_NOT_FOUND, gets a hint naming the valid
 //     selector forms and the command that lists real candidates, in the
 //     binary's own vocabulary.
-//   - §5/§6: a mistyped subcommand under a group is an unknown-command usage
+//   - a mistyped subcommand under a group is an unknown-command usage
 //     error, not the group's help with exit 0. Every usage error exits 2
 //     (ExitCode).
-//   - §9: an unrecognized --output value is a usage error on every command.
-//   - §4: Report renders an error once, with its code in a dedicated field,
+//   - an unrecognized --output value is a usage error on every command.
+//   - Report renders an error once, with its code in a dedicated field,
 //     structured under --json/--ndjson (T-10234).
 package clifunnel
 
@@ -41,7 +41,7 @@ type HintFunc func(kind, ref string) string
 type Options struct {
 	NotFoundHint HintFunc
 	// OutputModes is the binary's --output vocabulary. When set, a --output
-	// value outside it is a usage error on every command (§9).
+	// value outside it is a usage error on every command.
 	OutputModes []string
 }
 
@@ -138,7 +138,7 @@ func checkOutputMode(cmd *cobra.Command, modes []string) error {
 	}
 }
 
-// choiceList renders "a, b, or c" (CLI standard §9's unrecognized-mode shape).
+// choiceList renders "a, b, or c" (the CLI standard's unrecognized-mode shape).
 func choiceList(items []string) string {
 	if len(items) < 2 {
 		return strings.Join(items, "")
@@ -150,7 +150,7 @@ const installedAnnotation = "clifunnel.installed"
 
 // HelpArgs rewrites args so a `--help` or `-h` anywhere before a `--`
 // terminator renders the resolved command's help instead of being consumed as
-// a flag value or positional (§1: `wrkq cat --as --help` must not run cat).
+// a flag value or positional (`wrkq cat --as --help` must not run cat).
 // Commands that pass their argv through verbatim (DisableFlagParsing, e.g.
 // `wrkp just`) keep their args.
 func HelpArgs(root *cobra.Command, args []string) []string {
@@ -214,7 +214,7 @@ type NotFoundError struct {
 	Prefix string
 }
 
-// NotFound is the one constructor for CLI-built not-found errors (§4).
+// NotFound is the one constructor for CLI-built not-found errors.
 func NotFound(kind, ref string) error { return &NotFoundError{Kind: kind, Ref: ref} }
 
 // NotFoundf is NotFound with a leading context phrase.

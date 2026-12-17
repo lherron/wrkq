@@ -42,7 +42,7 @@ type watchEvent struct {
 }
 
 // retiredWatchPointer is the whole of `wrkq watch` since its retirement
-// (T-10234, CLI standard §13): callers were migrated first, and the shim exits
+// (T-10234): callers were migrated first, and the shim exits
 // 2 with the replacement instead of streaming, for --help too.
 const retiredWatchPointer = "wrkq watch was removed; use: wrkq monitor watch --raw [--since <event-id>] [--timeout <d>] [--stall-after <d>]"
 

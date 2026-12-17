@@ -1,7 +1,5 @@
 /**
  * wrkf/effect.ts — effects and supervisor calls that emit them (wrkf.effect.*, wrkf.supervisor.*).
- *
- * Mirrors docs/wrkq-wrkf-rpc.md §6.3 and §7.
  */
 
 export interface WrkfEffect {

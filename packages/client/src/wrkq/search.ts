@@ -1,7 +1,5 @@
 /**
  * wrkq/search.ts — search and index DTOs (wrkq.search.listView, wrkq.index.*).
- *
- * Mirrors docs/wrkq-wrkf-rpc.md §6.2 and §7.
  */
 
 // The SERVER owns the derived <db>.search.sqlite sidecar + dense embedder behind

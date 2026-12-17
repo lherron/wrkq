@@ -36,6 +36,8 @@ TEXT
 
 Defer records why you are not answering now and survives runtime rotation. With `--retry-after`, the message returns to pending when the retry time arrives. Without a retry time it remains paused.
 
+`wrkc withdraw EN-00001` takes back your own message until it has been presented. `--group` withdraws the rest of a fan-out and lists the messages already presented. A caller with no scope can withdraw anyone's.
+
 An ordinary addressed reply creates a new reply obligation. Use `--fyi` when no answer is needed: it can reach an existing seat but does not birth one or create an obligation. It can still discharge the mail you are answering.
 
 Use `--note` for information the recipient doesn't need to see now; it never wakes anyone. A note is recorded and addressed like any say but never injected or presented; the recipient reads it with `wrkc notes`, and `wrkc inbox` shows a count line when any arrived in the last 24h. A `--note` reply still discharges the mail you are answering, so it closes a thread without waking the other side. `--note` needs `--to` and refuses `--fyi`, `--preempt`, `--wait` and `--ttl`.

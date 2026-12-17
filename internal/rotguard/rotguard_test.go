@@ -19,7 +19,7 @@ import (
 	"github.com/lherron/wrkq/internal/rotguard"
 )
 
-// checkViolationConformance asserts §3 diagnostic requirements on a single Violation.
+// checkViolationConformance asserts the diagnostic format of a single Violation.
 // Every message must carry: "stale TDD" rationale + ARCH-EXCEPTION escape-hatch channel.
 func checkViolationConformance(t *testing.T, i int, v rotguard.Violation) {
 	t.Helper()
@@ -36,11 +36,11 @@ func checkViolationConformance(t *testing.T, i int, v rotguard.Violation) {
 		t.Errorf("violation[%d]: Message must be non-empty", i)
 		return
 	}
-	// §3: message must mention "stale TDD" so the developer knows what rule fired
+	// The message must mention "stale TDD" so the developer knows what rule fired
 	if !strings.Contains(v.Message, "stale TDD") {
 		t.Errorf("violation[%d]: Message must mention 'stale TDD'; got: %s", i, v.Message)
 	}
-	// §3: message must show the escape-hatch channel so the developer knows how to exempt
+	// The message must show the escape-hatch channel so the developer knows how to exempt
 	if !strings.Contains(v.Message, "ARCH-EXCEPTION(T-") {
 		t.Errorf("violation[%d]: Message must contain ARCH-EXCEPTION escape-hatch syntax; got: %s", i, v.Message)
 	}

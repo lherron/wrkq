@@ -9,7 +9,7 @@ import (
 
 // stateSelectorAny is the literal that selects every task state. It is a
 // distinct token rather than an empty list, because an empty list is a caller
-// mistake (T-08216 §5.3) and must not silently widen the read.
+// mistake (T-08216) and must not silently widen the read.
 const stateSelectorAny = "any"
 
 // Lifecycle values for LifecycleSelector. Row lifecycle is orthogonal to task

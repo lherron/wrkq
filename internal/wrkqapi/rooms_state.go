@@ -25,7 +25,7 @@ type roomState struct {
 	key     string
 	workRef *WrkqRoomWorkRef
 	// derived marks a room the ledger has not materialized: the work IS entitled
-	// to a room under the §4 routing table, but nobody has said into it, so no
+	// to a room under the routing table, but nobody has said into it, so no
 	// row exists. row.UUID is empty and every count reads zero. Reads render it
 	// as the empty room it is; a write verb that ADDS state materializes it
 	// first. A read never materializes — see roomOrDerivedForTask.
@@ -349,7 +349,7 @@ func roomActiveSince(now time.Time) string {
 	return now.Add(-domain.RoomActiveWithin).Format("2006-01-02T15:04:05Z")
 }
 
-// staleRoomNotice is §5: advisory, never an error, and only for a room whose
+// staleRoomNotice is advisory, never an error, and only for a room whose
 // activity reads `stale`. It quotes the terminal transition and the age of the
 // last activity so a supervisor can tell "this seat moved on" from "this seat
 // is live", without ever being refused.

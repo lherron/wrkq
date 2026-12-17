@@ -5,7 +5,8 @@
  * also available via the `./wrkq` and `./wrkf` subpaths, and test doubles via
  * `./testing`.
  *
- * Contract: docs/wrkq-wrkf-rpc.md. Usage: packages/client/README.md.
+ * These types mirror the Go types in internal/wrkqapi and internal/wrkfapi.
+ * Usage: packages/client/README.md.
  */
 
 export { createClient } from "./client.js";

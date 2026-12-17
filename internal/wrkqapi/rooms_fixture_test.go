@@ -13,14 +13,14 @@ import (
 	"github.com/lherron/wrkq/internal/store"
 )
 
-// The room test suite (bundle 1 of T-07612 §15) covers the ledger and its
+// The room test suite covers the ledger and its
 // routing table. Every case is a behavioral claim about the collaboration
 // ledger ALONE — no HRC daemon exists in this process, which is itself the point
-// (§2: wrkc and the ledger must work with every HRC daemon down). This file owns
+// (wrkc and the ledger must work with every HRC daemon down). This file owns
 // the shared fixture and the helpers every rooms_*_test.go file builds on.
 
 // roomFixture seeds a project, a campaign container, and tasks in each so the
-// §4 routing table has real work to route against.
+// routing table has real work to route against.
 type roomFixture struct {
 	api  *API
 	s    *store.Store

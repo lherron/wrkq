@@ -133,7 +133,7 @@ var monitorMaintenanceAttribution = attribution.Attribution{PrincipalRef: "agent
 // and returns whether it is met plus the still-unmet task friendly IDs. It never
 // sleeps/times out/emits terminal lines — the client owns the loop. Selector and
 // condition validation surface WRKQ_VALIDATION (the legacy exit-code-2 path); a
-// watched task that no longer exists surfaces WRKQ_INTERNAL (legacy exit-code-3
+// watched task that no longer exists surfaces WORKRPC_INTERNAL (legacy exit-code-3
 // "one or more watched tasks no longer exist").
 func (a *API) MonitorStateView(ctx context.Context, p MonitorStateViewParams) (*WrkqMonitorStateView, error) {
 	if err := ctx.Err(); err != nil {
@@ -505,10 +505,10 @@ func (a *API) resolveMonitorSelectors(in []string) (monitorSelectorSet, error) {
 		if kind, _, perr := id.Parse(selector); perr == nil {
 			switch kind {
 			case id.TypeContainer:
-				// §3.4: following a room is arming `monitor watch <room-key>`,
+				// Following a room is arming `monitor watch <room-key>`,
 				// and a campaign/project room's KEY is its container path or
-				// P-xxxxx. Every campaign task coalesces into the campaign room
-				// (§4 rule 2), so this is the feed a supervisor actually arms.
+				// P-xxxxx. Every campaign task coalesces into the campaign room,
+				// so this is the feed a supervisor actually arms.
 				roomUUID, err := a.roomUUIDForContainerSelector(selector)
 				if err != nil {
 					return monitorSelectorSet{}, err
@@ -559,8 +559,8 @@ func (a *API) resolveMonitorSelectors(in []string) (monitorSelectorSet, error) {
 		if friendlyID != "" {
 			set.taskFriendlyIDs = appendMonitorUnique(set.taskFriendlyIDs, friendlyID)
 		}
-		// The task's own room rides the same selector: §3.4's "state changes and
-		// the conversation on one selector".
+		// The task's own room rides the same selector, so one watch shows state changes
+		// and the conversation.
 		var roomUUID string
 		if err := a.db.QueryRow("SELECT uuid FROM rooms WHERE task_uuid = ?", uuid).Scan(&roomUUID); err == nil {
 			set.roomUUIDs = appendMonitorUnique(set.roomUUIDs, roomUUID)
@@ -570,7 +570,7 @@ func (a *API) resolveMonitorSelectors(in []string) (monitorSelectorSet, error) {
 }
 
 // roomUUIDForContainerSelector resolves a container path or P-xxxxx to that
-// container's room uuid. The kind gate is routeToContainerUUID's (§4 rule 3):
+// container's room uuid. The kind gate is routeToContainerUUID's:
 // campaign-adorned → campaign room, project-kind → project room, anything else
 // is the same typed room_kind_unsupported refusal `wrkc say` gives, so watching
 // and saying agree about what has a room.

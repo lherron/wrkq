@@ -67,7 +67,7 @@ func TestNormalizeCompat(t *testing.T) {
 // every lower rung that is also set; ScopeRef always comes from the resolved
 // scope, whichever rung supplied the principal.
 //
-// rewrite-held (§1): the caller-visible form of this table is
+// rewrite-held: the caller-visible form of this table is
 // `wrkq whoami --json` argv (principal + scope_ref per row, with
 // --as/--principal-ref flags, WRKQ_PRINCIPAL_REF, AGENT_SCOPE_REF and a config
 // default_principal_ref). That command lives in internal/rpccli, which this

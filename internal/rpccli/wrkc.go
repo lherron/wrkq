@@ -14,7 +14,7 @@ import (
 // envelopes, the durable side of agent↔agent talk. It shares wrkq's transport,
 // principal resolution, output modes, and idempotency conventions, and it has NO
 // HRC dependency — every verb here works with every HRC daemon down, which is
-// the whole point of moving the objects to their owner (T-07612 §2).
+// the whole point of moving the objects to their owner.
 //
 // The one piece of HRC vocabulary wrkc touches is the caller's own session
 // handle, read from HRC_SESSION_REF and forwarded verbatim as `scopeRef`. wrkq

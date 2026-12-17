@@ -8,6 +8,7 @@ import (
 )
 
 type Capabilities struct {
+	// Cancel means only that $/cancelRequest is accepted. Nothing is cancelled.
 	Cancel             bool `json:"cancel"`
 	Wrkq               bool `json:"wrkq"`
 	Wrkf               bool `json:"wrkf"`
@@ -25,6 +26,10 @@ func defaultCapabilities() Capabilities {
 	}
 }
 
+// ProtocolSchemaHash covers the protocol version and the method, error-code and
+// DTO catalogs, including every exported field and JSON tag. It is the same for
+// both entrypoints and every database. databaseInfo.MigrationHash, by contrast,
+// describes the one database being served.
 func ProtocolSchemaHash() string {
 	h := sha256.New()
 	_, _ = fmt.Fprintln(h, "protocolVersion:"+ProtocolVersion)

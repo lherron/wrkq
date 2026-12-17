@@ -3,7 +3,7 @@
 package workrpc_test
 
 // wrkqapi_task_workflow_acceptance_test.go — the task-scoped workflow accessors
-// on the wrkq surface (T-04424 P2; docs/wrkq-wrkf-rpc.md §8.2, §13):
+// on the wrkq surface (T-04424):
 // wrkq.workflow.attach (typed result + mandatory idempotency),
 // wrkq.workflow.inspect, wrkq.workflow.instances and wrkq.workflow.timeline.
 
@@ -68,7 +68,7 @@ func TestWrkqWorkflowAttach_ReturnsAttachResult(t *testing.T) {
 
 // TestWrkqWorkflowAttach_Idempotency_AttachedFalse verifies that replaying
 // wrkq.workflow.attach with the same idempotencyKey returns the SAME instance
-// with attached=false (§8.2 mandatory idempotency for wrkq.workflow.attach).
+// with attached=false (a supplied key is always enforced).
 func TestWrkqWorkflowAttach_Idempotency_AttachedFalse(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping subprocess in short mode")

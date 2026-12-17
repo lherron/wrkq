@@ -22,8 +22,6 @@ package workflow
 //                        hash) → WRKF_IDEMPOTENCY_MISMATCH.
 //                        request-hash comparison detects mismatches for a
 //                        reused key.
-//
-// Contract reference: docs/wrkf-rpc.md §5.1, §6 invariants 1 & 2.
 
 import (
 	"errors"
@@ -185,7 +183,7 @@ func setupCASFixture(t *testing.T) (*Service, string, *db.DB) {
 
 // TestTransitionCASRace verifies that when N goroutines concurrently apply the
 // same transition with the same ExpectRevision exactly ONE succeeds and every
-// other fails with WRKF_STALE_REVISION (contract §6 invariant 1).
+// other fails with WRKF_STALE_REVISION.
 //
 // Regression guard: revision matching must happen in the transactional update,
 // and stale losers must surface the typed WRKF_STALE_REVISION code.
@@ -267,7 +265,7 @@ func TestTransitionCASRace(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 // TestTransitionReplayWithStaleRevisionReturnsOriginalEvent verifies the
-// idempotency semantics of §5.1 / §6 invariant 2:
+// idempotency semantics:
 //
 //	same idempotencyKey + same request hash → return the ORIGINAL committed
 //	TransitionResult (same eventId), not a fresh event.
@@ -298,10 +296,10 @@ func TestTransitionReplayWithStaleRevisionReturnsOriginalEvent(t *testing.T) {
 		t.Fatalf("first transition: %v", err)
 	}
 
-	// Contract §5.1: TransitionResult must include eventId.
+	// TransitionResult must include eventId.
 	eventID1, _ := result1["eventId"].(string)
 	if eventID1 == "" {
-		t.Errorf("first transition result missing eventId (contract §5.1); full result: %v", result1)
+		t.Errorf("first transition result missing eventId; full result: %v", result1)
 	}
 
 	// Verify an event was actually persisted and capture its ID from the DB.
@@ -329,7 +327,7 @@ func TestTransitionReplayWithStaleRevisionReturnsOriginalEvent(t *testing.T) {
 	}
 
 	// ------ Second call: same params including now-stale ExpectRevision=0 ------
-	// Contract (§6 invariant 2, load order): idempotency is checked BEFORE CAS.
+	// Idempotency is checked BEFORE CAS.
 	// Therefore the replay must succeed even though the instance is now at revision=1.
 	result2, err := svc.Transition(taskUUID, "complete", TransitionOptions{
 		PrincipalRef:   "human:test-actor",
@@ -362,7 +360,7 @@ func TestTransitionReplayWithStaleRevisionReturnsOriginalEvent(t *testing.T) {
 	}
 
 	// ------ Third call: SAME key, DIFFERENT principal (different request hash) ------
-	// Contract §5.1: same key + different request hash → WRKF_IDEMPOTENCY_MISMATCH.
+	// Same key + different request hash → WRKF_IDEMPOTENCY_MISMATCH.
 	// ExpectRevision is deliberately omitted so the call is NOT rejected by CAS
 	// first — the mismatch check must fire before any CAS or state-match check.
 	_, err = svc.Transition(taskUUID, "complete", TransitionOptions{

@@ -2919,7 +2919,7 @@
               },
               {
                 "name": "include-global",
-                "usage": "Include standalone owner-global promises",
+                "usage": "Include standalone promises, which belong to no project; without --project, show only those",
                 "type": "bool",
                 "default": "false",
                 "hidden": false

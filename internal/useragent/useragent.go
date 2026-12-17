@@ -1,6 +1,5 @@
 // Package useragent names wrkq's first-party HTTP clients. Services log the
-// leading `<name>/<version>` token of every request's User-Agent (service-api
-// §3, logging L3), so each outbound request carries it.
+// leading `<name>/<version>` token of every request's User-Agent, so each outbound request carries it.
 package useragent
 
 import (

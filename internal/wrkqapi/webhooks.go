@@ -35,7 +35,8 @@ func (a *API) WebhookListView(ctx context.Context, _ WebhookListViewParams) ([]W
 // WebhookAdd adds a global webhook URL to the root container (idempotent: a
 // duplicate is a no-change). The URL is validated server-side (http/https with a
 // host); an invalid URL → WRKQ_VALIDATION. The store records attribution and logs
-// container.updated on a real change.
+// container.updated on a real change. Returns {changed, webhook_urls}, plus
+// {count, target} on a real change.
 func (a *API) WebhookAdd(ctx context.Context, p WebhookMutateParams) (json.RawMessage, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -50,7 +51,7 @@ func (a *API) WebhookAdd(ctx context.Context, p WebhookMutateParams) (json.RawMe
 // WebhookRemove removes a global webhook URL from the root container (idempotent:
 // removing an absent URL is a no-change). Unlike add, the URL is NOT validated
 // (legacy removes by exact match without a validity check). The store records
-// attribution and logs container.updated on a real change.
+// attribution and logs container.updated on a real change. Returns WebhookAdd's shape.
 func (a *API) WebhookRemove(ctx context.Context, p WebhookMutateParams) (json.RawMessage, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -62,7 +63,9 @@ func (a *API) WebhookRemove(ctx context.Context, p WebhookMutateParams) (json.Ra
 // ContainerWebhookSet mirrors legacy `wrkq container set` webhook-url updates.
 // This is intentionally separate from wrkq.container.update: global webhook
 // mutation and per-container webhook mutation are reviewed compatibility
-// surfaces, while container.update remains the narrow slug/title method.
+// surfaces, while container.update remains the narrow slug/title method. Returns
+// {container_path, container_uuid, count, updated, webhook_urls} for one
+// container, or {all, updated} with all=true.
 func (a *API) ContainerWebhookSet(ctx context.Context, p ContainerWebhookSetParams) (json.RawMessage, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -245,8 +248,8 @@ func (a *API) mutateRootWebhooks(
 
 // rootWebhookURLs reads the URLs of the root container's subscriptions. The
 // global webhook family is URL-only by design, so a structured entry written
-// through `container set` on the root surfaces here as its bare URL (and is
-// preserved verbatim by add/remove, which key on URL).
+// through `container set` on the root surfaces here as its bare URL. Adding that
+// URL again replaces the entry, narrowing included.
 func (a *API) rootWebhookURLs() ([]string, error) {
 	rootUUID, err := store.RootContainerUUID(a.db)
 	if err != nil {

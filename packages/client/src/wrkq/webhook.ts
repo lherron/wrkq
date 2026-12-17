@@ -1,15 +1,12 @@
 /**
  * wrkq/webhook.ts — global webhook DTOs (wrkq.webhook.*).
- *
- * Mirrors docs/wrkq-wrkf-rpc.md §6.2 and §7.
  */
 
 /**
  * Global webhook subscriptions live on the SINGLETON ROOT container and are
  * inherited by every project. This is a DEDICATED family (wrkq.webhook.add /
  * remove / listView, T-05119 daedalus #10211), deliberately separate from
- * wrkq.container.update (whose narrow patch surface rejects webhookUrls). Mirrors
- * docs/wrkq-wrkf-rpc.md §6.2 "Global webhook methods".
+ * wrkq.container.update (whose narrow patch surface rejects webhookUrls).
  */
 export interface WrkqWebhookMutateParams {
   url: string;

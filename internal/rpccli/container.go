@@ -97,6 +97,9 @@ URL placeholders by class; one from another class is sent literally:
   promise         {promise_id} {promise_uuid}
   collaboration   {envelope_id} {envelope_uuid} {room_key}
 
+A promise with no task or container sends nothing, not even to a global webhook.
+Detaching one, or purging its subject, sends nothing either.
+
 Examples:
   wrkq container set inbox --webhook-urls '[{"url":"http://localhost/hook","events":["container"]}]'
   wrkq container set P-00001 --webhook-url http://localhost/hook/{ticket_id}

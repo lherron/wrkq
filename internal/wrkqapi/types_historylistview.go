@@ -5,7 +5,7 @@ import "time"
 // HistoryListViewParams mirrors the legacy `wrkq log <PATHSPEC|ID>` surface. The
 // CLI scopes the raw target through the project-root scoper BEFORE these params
 // are sent; the server NEVER reads project-root env/flags. Resource resolution
-// (friendly ID / UUID → resource_type+resource_uuid among task/container/actor)
+// (friendly ID / UUID → resource_type+resource_uuid among task, container and promise)
 // is durable read behavior and so is owned here on the server side.
 type HistoryListViewParams struct {
 	Target string `json:"target"`

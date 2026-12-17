@@ -243,7 +243,7 @@ func (a *API) sentStillOwedDTO(ctx context.Context, rooms roomStates, params sto
 
 // EnvelopePendingView is the HRC-facing read: the kicker's wake set AND the
 // stop-hook predicate in one call. Its sweep re-pends due deferrals, which is
-// the periodic-sweep half of §5's wake routing.
+// the periodic-sweep half of wake routing.
 //
 // The read is UNIFORM over rooms: an obligation wakes and gates whatever its
 // room's work, activity, or hidden label says. T-07633 excluded a closed room's

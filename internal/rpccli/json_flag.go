@@ -8,7 +8,7 @@ import (
 
 // jsonFlagExempt names leaves whose output is not wrkq's to shape: agent and rpc
 // stream another program's or the raw wire's bytes, server serve runs the daemon,
-// and watch is a §13 pointer shim that refuses every invocation.
+// and watch is a pointer shim that refuses every invocation.
 var jsonFlagExempt = map[string]bool{
 	"agent":        true,
 	"rpc":          true,

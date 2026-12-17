@@ -1,7 +1,5 @@
 /**
  * wrkq/listing.ts — legacy-shaped read views: ls, tree, history and monitor.
- *
- * Mirrors docs/wrkq-wrkf-rpc.md §6.2 and §7.
  */
 
 import type { WrkqPromise } from "./promise.js";

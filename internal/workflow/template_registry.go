@@ -56,6 +56,8 @@ func (s *Service) installTemplateCanonical(tpl *Template, canonical []byte, hash
 			if !supersede {
 				return nil, fmt.Errorf("template %s@%s already installed with different hash", tpl.ID, tpl.Version)
 			}
+			// The discontinued mark belongs to id@version, not to the hash, so every
+			// install and amendment here leaves it alone. Only reinstate clears it.
 			if _, err := s.db.Exec(`UPDATE workflow_templates SET hash = ?, definition_json = ?, hook_catalog_json = ?, hook_catalog_hash = ? WHERE id = ? AND version = ?`,
 				hash, string(canonical), nullIfEmpty(string(catalogCanonical)), nullIfEmpty(catalogHash), tpl.ID, tpl.Version); err != nil {
 				return nil, err

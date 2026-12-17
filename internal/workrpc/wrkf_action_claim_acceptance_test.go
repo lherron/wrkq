@@ -158,7 +158,7 @@ func TestWrkfActionNextV2CandidatesAndSourceBinding(t *testing.T) {
 		t.Fatalf("verify candidate = %#v", verifyCandidate)
 	}
 	source, _ := verifyCandidate["source"].(map[string]any)
-	// Post-§2.3: the source binding surfaces the lane-computed change identity
+	// The source binding surfaces the lane-computed change identity
 	// (bindFields.sourceIdentity = change.id), not the dropped commitSha authority.
 	if source == nil || source["sourceRunId"] != implRun || source["sourceIdentity"] != "change-v1:abc123" {
 		t.Fatalf("verify source = %#v, want run %s identity change-v1:abc123", source, implRun)
@@ -401,7 +401,7 @@ func TestWrkfActionSettleV2ClaimedFlowAndSourceCheck(t *testing.T) {
 	verify := actRPCClaim(t, dbPath, taskID, "verify")
 	run, _ := verify["run"].(map[string]any)
 	source, _ := run["source"].(map[string]any)
-	// Post-§2.3: the claimed verify source is bound by change identity, not commitSha.
+	// The claimed verify source is bound by change identity, not commitSha.
 	if source == nil || source["sourceIdentity"] != "change-v1:abc123" {
 		t.Fatalf("verify claim source = %#v, want identity change-v1:abc123", source)
 	}

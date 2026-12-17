@@ -47,7 +47,7 @@ type DB struct {
 // the default deferred transaction that reads first and then loses an
 // un-retryable lock upgrade under concurrent writers (the T-05066 "database is
 // locked"/internal-error failure). busy_timeout then lets contending writers
-// wait and serialize rather than failing instantly. See docs/wrkq-wrkf-rpc.md.
+// wait and serialize rather than failing instantly.
 func Open(path string) (*DB, error) {
 	if strings.TrimSpace(path) == "" {
 		return nil, errors.New("database path not specified (use --db flag or set WRKQ_DB)")

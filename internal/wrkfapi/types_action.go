@@ -23,6 +23,8 @@ type ActionEvidenceParams struct {
 	IdempotencyKey string          `json:"idempotencyKey,omitempty"`
 }
 
+// ActionStartParams starts an action run. Role and lane default from action, and a
+// bare externalRunRef is stored as hrc:<ref>.
 type ActionStartParams struct {
 	Task           string          `json:"task,omitempty"`
 	InstanceID     string          `json:"instanceId,omitempty"`
@@ -46,6 +48,9 @@ type ActionBindExternalParams struct {
 	IdempotencyKey string          `json:"idempotencyKey,omitempty"`
 }
 
+// ActionCompleteParams finishes an action run. Evidence kind defaults to
+// <action>_result and ref to wrkf-action:<runId>. Omitting transition applies the
+// only one open to the role; with several, name it.
 type ActionCompleteParams struct {
 	ActionRunID              string                `json:"actionRunId"`
 	LeaseToken               string                `json:"leaseToken,omitempty"`

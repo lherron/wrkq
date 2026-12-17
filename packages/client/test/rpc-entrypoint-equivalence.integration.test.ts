@@ -1,6 +1,6 @@
 /**
  * rpc-entrypoint-equivalence.integration.test.ts — proves `wrkq rpc --stdio`
- * and `wrkf rpc --stdio` expose the identical facade (spec §5.2, contract §3).
+ * and `wrkf rpc --stdio` expose the identical facade.
  *
  * Compares protocolVersion, protocolSchemaHash, capabilities, and the full
  * method catalog. The only permitted difference is the diagnostic
@@ -134,7 +134,7 @@ describe("entrypoint equivalence", () => {
 
 // ── initialize-shape (daedalus acceptance) ────────────────────────────────────
 //
-// Asserts the rpc.initialize response layout (spec §3, contract §4):
+// Asserts the rpc.initialize response layout:
 //   - protocolSchemaHash is a top-level non-empty string
 //   - database.migrationHash exists under database{}
 //   - NO legacy top-level schemaHash field
@@ -160,7 +160,7 @@ describe("initialize result shape", () => {
     expect(typeof init.database?.migrationHash).toBe("string");
     expect(init.database.migrationHash.length).toBeGreaterThan(0);
 
-    // No legacy top-level schemaHash field (spec §3).
+    // No legacy top-level schemaHash field.
     const raw = init as unknown as Record<string, unknown>;
     expect(raw["schemaHash"]).toBeUndefined();
   });

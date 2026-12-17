@@ -1,8 +1,6 @@
 /**
  * wrkq/task.ts — task DTOs: create/show/list/update, claims, move, restore,
  * copy, and the find compatibility projection.
- *
- * Mirrors docs/wrkq-wrkf-rpc.md §6.2 and §7.
  */
 
 export type WrkqTaskState =
@@ -145,7 +143,7 @@ export interface WrkqTaskUpdateParams {
     /** Campaign ID/path to enroll; empty string unenrolls. */
     campaign?: string;
   };
-  /** CAS precondition; see docs/wrkq-wrkf-rpc.md §8.1. */
+  /** CAS precondition on the task etag; a mismatch is WRKQ_CONFLICT. */
   expectEtag?: number;
   idempotencyKey?: string;
   /** Required with claimGeneration/claimToken when completing a claimed task. */
@@ -214,8 +212,7 @@ export interface WrkqTaskDeleteParams {
  * WrkqTaskRestoreParams carries the WHOLE legacy `wrkq restore` semantic op
  * SERVER-side (caller-owned-confirmation B-ruling, T-05100): move-on-restore,
  * field updates, comment, etag precondition — never composed client-side. Empty/
- * zero field values mean "leave unchanged" (legacy semantics). Mirrors
- * docs/wrkq-wrkf-rpc.md §6.2 WrkqTaskRestoreParams.
+ * zero field values mean "leave unchanged" (legacy semantics).
  */
 export interface WrkqTaskRestoreParams {
   task: string;
@@ -242,8 +239,7 @@ export interface WrkqTaskRestoreParams {
 /**
  * WrkqTaskCopyParams selects ONE source task + a destination container and the
  * copy options. The server owns the per-source deep copy; the CLI owns
- * multi-source fan-out / prompts / dry-run / output. Mirrors
- * docs/wrkq-wrkf-rpc.md §6.2 (T-05111, daedalus hrcchat#10196).
+ * multi-source fan-out / prompts / dry-run / output (T-05111).
  */
 export interface WrkqTaskCopyParams {
   source: string;

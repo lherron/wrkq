@@ -63,7 +63,7 @@ type WrkqTreeNode struct {
 	hiddenContainerCount int
 	// allBuiltChildrenDone aggregates AllTasksCompleted over every child
 	// container that was BUILT, including those the selector later pruned from
-	// display (T-08216 §8). Aggregating over the displayed slice instead let a
+	// display (T-08216). Aggregating over the displayed slice instead let a
 	// hidden child's unfinished work vanish from its parent's rollup, so a
 	// container holding live in_progress work reported "(All done)".
 	allBuiltChildrenDone bool

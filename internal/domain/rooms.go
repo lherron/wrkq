@@ -39,7 +39,7 @@ const (
 )
 
 // RoomStaleAfter and RoomActiveWithin are the two clocks of the activity
-// projection (T-07612 rev 3 §3.1).
+// projection.
 const (
 	RoomStaleAfter   = 4 * time.Hour
 	RoomActiveWithin = 24 * time.Hour

@@ -25,6 +25,10 @@ type WorkstreamActiveTaskRow struct {
 	ClaimedScope string `json:"claimedScope,omitempty"`
 }
 
+// WorkstreamTaskSummaryParams selects a batch read of open work. taskSummary and
+// taskGraph omit unknown and deleted workstream IDs, while the single-workstream
+// reads return WRKQ_NOT_FOUND. Covers entries that are missing, deleted or
+// workstreams are skipped.
 type WorkstreamTaskSummaryParams struct {
 	WorkstreamIDs []string `json:"workstreamIds"`
 }
@@ -40,6 +44,8 @@ type WorkstreamTaskSummaryResult struct {
 	Workstreams []WorkstreamTaskSummary `json:"workstreams"`
 }
 
+// WorkstreamTaskGraphParams follows parent and subtask links through finished
+// ancestors. An empty workstreamIds reads only originTaskIds.
 type WorkstreamTaskGraphParams struct {
 	WorkstreamIDs []string `json:"workstreamIds"`
 	OriginTaskIDs []string `json:"originTaskIds,omitempty"`
@@ -56,6 +62,10 @@ type WorkstreamTaskGraphResult struct {
 	ActiveOrigins []WorkstreamTaskSelector `json:"activeOrigins"`
 }
 
+// WorkstreamTaskDoneParams pages in ascending ID order. Limit defaults to 20,
+// maximum 200. WRKQ_CONFLICT with reason cursor_changed means the covered set
+// changed: start again from the first page. Title and outcome edits keep the
+// cursor valid.
 type WorkstreamTaskDoneParams struct {
 	WorkstreamID string `json:"workstreamId"`
 	Cursor       string `json:"cursor,omitempty"`
@@ -110,6 +120,9 @@ type WorkstreamTimelineKeysResult struct {
 	Attachments    []WorkstreamTimelineAttachment `json:"attachments"`
 }
 
+// WorkstreamTimelineRowsParams takes at most 40 IDs, comments and tasks together.
+// If sourceRevision is out of date the call returns cursor_changed and no rows:
+// read the keys again.
 type WorkstreamTimelineRowsParams struct {
 	WorkstreamID   string   `json:"workstreamId"`
 	SourceRevision string   `json:"sourceRevision"`

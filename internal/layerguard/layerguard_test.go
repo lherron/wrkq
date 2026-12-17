@@ -7,7 +7,7 @@ import (
 	"github.com/lherron/wrkq/internal/layerguard"
 )
 
-// checkViolationMessage asserts §3 diagnostic requirements on a violation message.
+// checkViolationMessage asserts the diagnostic format of a violation message.
 func checkViolationMessage(t *testing.T, msg string) {
 	t.Helper()
 	if msg == "" {

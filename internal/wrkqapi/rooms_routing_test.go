@@ -13,7 +13,7 @@ import (
 	"github.com/lherron/wrkq/internal/store"
 )
 
-// §4 routing table: which room a selector or seat pair resolves to.
+// Routing table: which room a selector or seat pair resolves to.
 
 // TestRoutingRule1_RoomAndEnvelopeIDsResolveToTheirRoom covers rule 1: an R- id
 // is the room and an EN- id resolves to the room it lives in.
@@ -244,7 +244,7 @@ func TestHandleRefImpliedToSatisfiesAddresseeFlags(t *testing.T) {
 	}
 }
 
-// TestAdhocPairRoomReuseNewAndThirdMember covers §4's pair-room rules: reuse the
+// TestAdhocPairRoomReuseNewAndThirdMember covers the pair-room rules: reuse the
 // open pair room, --new forces a fresh one, and a third member makes it a group
 // room so the next unsolicited pair say opens a NEW pair room rather than
 // joining a conversation somebody deliberately widened.
@@ -370,7 +370,7 @@ func TestScopeRefToleratesTheRuntimeLaneSuffix(t *testing.T) {
 	}
 }
 
-// TestTaskRoomAndCampaignRoomAreLinkedNeverMerged proves the §3.1 rule for a
+// TestTaskRoomAndCampaignRoomAreLinkedNeverMerged proves the rule for a
 // task that later joins a campaign: new says route to the campaign room, the
 // task room stays readable, and the two are linked.
 func TestTaskRoomAndCampaignRoomAreLinkedNeverMerged(t *testing.T) {

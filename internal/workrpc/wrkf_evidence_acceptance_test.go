@@ -3,7 +3,7 @@
 package workrpc_test
 
 // wrkf_evidence_acceptance_test.go — wrkf.evidence.add/show/list over the real
-// wrkf JSON-RPC stdio surface (T-04428 P3; docs/wrkq-wrkf-rpc.md §9.7): runId
+// wrkf JSON-RPC stdio surface (T-04428): runId
 // persistence, instance-only listing, idempotent replay (including canonical
 // key order), idempotency mismatch, and provenance round-trip.
 
@@ -22,7 +22,7 @@ func attachedCodeChangeTask(t *testing.T, dbPath, uuid, slug string) (taskID, in
 
 // TestWrkfEvidenceAdd_RunIDPersisted verifies that a runId supplied to
 // wrkf.evidence.add comes back from both wrkf.evidence.show and
-// wrkf.evidence.list (§9.7).
+// wrkf.evidence.list.
 func TestWrkfEvidenceAdd_RunIDPersisted(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping subprocess in short mode")
@@ -96,7 +96,7 @@ func TestWrkfEvidenceList_InstanceOnlyEmpty(t *testing.T) {
 
 // TestWrkfEvidenceAdd_Idempotency_Replay verifies that a second
 // wrkf.evidence.add under the same idempotencyKey with the same canonical
-// request returns the SAME evidence id (§9.7) — whether the params are
+// request returns the SAME evidence id — whether the params are
 // identical or differ only in the JSON key order of free-form data.
 func TestWrkfEvidenceAdd_Idempotency_Replay(t *testing.T) {
 	if testing.Short() {
@@ -151,7 +151,7 @@ func TestWrkfEvidenceAdd_Idempotency_Replay(t *testing.T) {
 // TestWrkfEvidenceAdd_ProvenanceRoundTripAndIdempotencyMismatch verifies that
 // contentHash and build provenance round-trip through add and list, and that
 // reusing the idempotencyKey with a changed canonical request — a different ref,
-// or changed provenance — is WRKF_IDEMPOTENCY_MISMATCH (§9.7).
+// or changed provenance — is WRKF_IDEMPOTENCY_MISMATCH.
 func TestWrkfEvidenceAdd_ProvenanceRoundTripAndIdempotencyMismatch(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping subprocess in short mode")

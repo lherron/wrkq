@@ -11,7 +11,7 @@ import (
 // finds; with none on the walk (and no platform root) no database is
 // configured.
 //
-// rewrite-held (§1): the built-binary form is a `wrkq` argv row run from each
+// rewrite-held: the built-binary form is a `wrkq` argv row run from each
 // cwd; that harness lives in internal/rpccli, so this table drives Load, the
 // API the CLI calls, and asserts the database it ends up with.
 func TestNearestAncestorEnvLocalSuppliesTheDatabase(t *testing.T) {

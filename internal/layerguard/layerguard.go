@@ -48,7 +48,7 @@ type Hop struct {
 type Violation struct {
 	Rule    Rule
 	Chain   []Hop  // full chain from governed source to forbidden target
-	Message string // §3-conformant diagnostic
+	Message string // full diagnostic
 }
 
 // Result is the output of a guard check.

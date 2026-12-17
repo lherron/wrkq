@@ -43,7 +43,7 @@ func main() {
 	nodeTokens := flag.String("node-tokens", os.Getenv("WRKQD_NODE_TOKENS"), "Per-node bearer tokens (nodeId=token,nodeId=token); supersedes --token")
 	nodeTokensFile := flag.String("node-tokens-file", os.Getenv("WRKQD_NODE_TOKENS_FILE"), "File of per-node bearer tokens, one nodeId=token per line")
 	pollSampleWindow := flag.Duration("poll-sample-window", wrkqd.DefaultPollSampleWindow, "How often a successful follow-loop poll writes a request-log line")
-	// CLI standard §1: -h/--help anywhere is inert. The flag package stops at
+	// CLI standard: -h/--help anywhere is inert. The flag package stops at
 	// the first positional and would take "--help" as a value of a string flag,
 	// so `wrkqd foo --help` or `wrkqd -db --help` would start a daemon. Scan
 	// first; help goes to stdout and exits 0.

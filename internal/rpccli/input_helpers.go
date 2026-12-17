@@ -108,7 +108,7 @@ func readStdinValue(label string, stdin io.Reader, claims *stdinClaims) ([]byte,
 // terminal driver rather than testing for a character device: /dev/null (and a
 // closed stdin, which the Go runtime reopens as /dev/null) is a character device
 // but not a terminal, and must read as empty input, never as "stdin is a
-// terminal" (CLI standard §8).
+// terminal" (CLI standard).
 func isReaderTTY(r io.Reader) bool {
 	f, ok := r.(*os.File)
 	if !ok {

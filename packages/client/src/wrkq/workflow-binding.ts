@@ -1,7 +1,5 @@
 /**
  * wrkq/workflow-binding.ts — task-workflow binding DTOs (wrkq.workflow.*).
- *
- * Mirrors docs/wrkq-wrkf-rpc.md §6.2 and §7.
  */
 
 import type { WrkfEvent } from "../wrkf/event.js";

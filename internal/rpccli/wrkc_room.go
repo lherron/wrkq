@@ -219,7 +219,7 @@ envelope, and the record stays readable through show and log.`,
 	cmd.Flags().BoolVar(&all, "all", false, "Include stale and hidden rooms")
 	cmd.Flags().BoolVar(&failed, "failed", false, "List failed envelopes addressed to you")
 	cmd.Flags().StringVar(&kind, "kind", "", "Filter by room kind: campaign, task, project, adhoc")
-	// A value, not a boolean: `--scope me` is the §9.1 surface. No NoOptDefVal —
+	// A value, not a boolean: `--scope me`. No NoOptDefVal —
 	// that would make cobra read the value as a positional and reject it.
 	cmd.Flags().StringVar(&scopeFilter, "scope", "", "Restrict to rooms your own scope is a member of (only value: me)")
 	addPromiseOutputFlags(cmd, &output, true)

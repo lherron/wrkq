@@ -57,8 +57,8 @@ type PromiseShowParams struct {
 	Promise string `json:"promise"`
 }
 
-// PromiseListParams defaults OwnerPrincipalRef to the effective caller. Reads
-// for an explicitly named owner are unrestricted.
+// PromiseListParams defaults OwnerPrincipalRef to the effective caller, or to
+// every owner when Task or Container is set. Reads for another owner are allowed.
 type PromiseListParams struct {
 	OwnerPrincipalRef string `json:"ownerPrincipalRef,omitempty"`
 	State             string `json:"state,omitempty"`
@@ -88,7 +88,7 @@ type PromiseEditParams struct {
 }
 
 // PromiseReviewParams is used by renew, resolve, and abandon. Renew requires
-// exactly one review time; resolve/abandon ignore both review fields.
+// exactly one review time; resolve and abandon refuse both review fields.
 type PromiseReviewParams struct {
 	Promise      string  `json:"promise"`
 	ReviewAt     string  `json:"reviewAt,omitempty"`
@@ -99,7 +99,7 @@ type PromiseReviewParams struct {
 }
 
 // PromiseRetargetParams powers attach and detach. Attach requires exactly one
-// of Task or Container; detach ignores both.
+// of Task or Container; detach refuses both.
 type PromiseRetargetParams struct {
 	Promise      string `json:"promise"`
 	Task         string `json:"task,omitempty"`
@@ -117,7 +117,9 @@ type PromiseDeleteParams struct {
 	PrincipalRef string `json:"principalRef,omitempty"`
 }
 
-// PromiseListViewParams selects a read-only bootstrap page across all owners.
+// PromiseListViewParams selects a read-only bootstrap page across all owners,
+// ordered by (created_at, uuid). States defaults to open; an empty array matches
+// nothing. Limit defaults to 500 and must be 1..500.
 type PromiseListViewParams struct {
 	States []string `json:"states,omitempty"`
 	Limit  *int     `json:"limit,omitempty"`

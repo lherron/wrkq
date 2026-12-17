@@ -2,7 +2,7 @@
  * @wrkq/client/wrkf — wrkf namespace types + facade type only.
  *
  * No concrete client lives here; construct it via `createClient` from the root
- * package (spec §7.6).
+ * package.
  *
  * Several wrkf result envelopes return broad workflow-runtime structs; the DTO
  * modules type the well-known fields and allow extra keys (`[k: string]: unknown`)

@@ -35,42 +35,46 @@ const (
 	CodeWorkRPCTimeout = "WORKRPC_TIMEOUT"
 )
 
+// domainRPCCode gives each domain code its JSON-RPC number and meaning. Callers
+// branch on data.code and data.retryable, never on the message. A code missing
+// here, such as WRKF_EFFECT_DELIVERY_FAILED, is sent with -32603. Lines that
+// say retryable carry data.retryable true, and the others carry false.
 var domainRPCCode = map[string]int{
-	"WRKQ_EXT_INVALID":                codeInvalidParams,
-	"WRKQ_EXT_QUOTA":                  codeInvalidParams,
-	"WRKQ_META_KEY_RESERVED":          codeInvalidParams,
-	"WRKQ_COVERS_REQUIRES_WORKSTREAM": codeInvalidParams,
-	"WRKQ_WORKSTREAM_NOT_CLAIMABLE":   codeInvalidParams,
-	"WRKQ_WORKSTREAM_KIND_FIXED":      codeInvalidParams,
+	"WRKQ_EXT_INVALID":                codeInvalidParams, // bad extension subject, ns, kind, id, body or params
+	"WRKQ_EXT_QUOTA":                  codeInvalidParams, // the task or room already holds its maximum of extension records
+	"WRKQ_META_KEY_RESERVED":          codeInvalidParams, // task meta accepts only wrkq's own keys; use wrkq.ext.put
+	"WRKQ_COVERS_REQUIRES_WORKSTREAM": codeInvalidParams, // only a workstream can have covers
+	"WRKQ_WORKSTREAM_NOT_CLAIMABLE":   codeInvalidParams, // a workstream cannot be claimed
+	"WRKQ_WORKSTREAM_KIND_FIXED":      codeInvalidParams, // a task cannot change to or from kind workstream
 
-	CodeWRKQNotFound:                 -32004,
-	CodeWRKQValidation:               -32602,
-	CodeWRKQConflict:                 -32021,
-	CodeWRKQForbidden:                -32031,
-	CodeWRKQPermissionDenied:         -32022,
-	CodeWRKQMigrationRequired:        -32023,
-	CodeWRKQDBBusy:                   -32024,
-	CodeWRKQAlreadyClaimed:           -32027,
-	CodeWRKQWrongState:               -32028,
-	CodeWRKQClaimSuperseded:          -32029,
-	CodeWRKQNodeIdentity:             -32030,
-	CodeWRKQCursorInvalid:            -32032,
-	CodeWRKQAlreadyPresented:         -32033,
-	CodeWorkRPCTimeout:               -32034,
-	wrkfapi.CodeNotFound:             -32004,
-	wrkfapi.CodeValidation:           -32602,
-	wrkfapi.CodeStaleRevision:        -32009,
-	wrkfapi.CodeTransitionBlocked:    -32011,
-	wrkfapi.CodeRoleDenied:           -32012,
-	wrkfapi.CodeIdempotencyMismatch:  -32013,
-	wrkfapi.CodeLeaseConflict:        -32014,
-	wrkfapi.CodeEffectNotDeliverable: -32015,
-	wrkfapi.CodeHookFailed:           -32016,
-	wrkfapi.CodeKindRoleDenied:       -32018,
-	wrkfapi.CodeLinkageUnresolved:    -32019,
-	wrkfapi.CodeLinkageStale:         -32020,
-	wrkfapi.CodeSuspensionNotFound:   -32025,
-	wrkfapi.CodeSuspended:            -32026,
+	CodeWRKQNotFound:                 -32004, // the named resource does not exist
+	CodeWRKQValidation:               -32602, // malformed params or an invalid mutation
+	CodeWRKQConflict:                 -32021, // retryable: stale etag, unique-name clash, or an idempotency key reused with a different request
+	CodeWRKQForbidden:                -32031, // the caller does not own the resource
+	CodeWRKQPermissionDenied:         -32022, // reserved; nothing returns it today
+	CodeWRKQMigrationRequired:        -32023, // reserved; nothing returns it today
+	CodeWRKQDBBusy:                   -32024, // retryable: SQLite write contention outlasted busy_timeout
+	CodeWRKQAlreadyClaimed:           -32027, // another holder has the claim; data names it
+	CodeWRKQWrongState:               -32028, // the resource's state does not allow the operation
+	CodeWRKQClaimSuperseded:          -32029, // the supplied claim credentials are stale; data names the holder
+	CodeWRKQNodeIdentity:             -32030, // the request carried no per-node token
+	CodeWRKQCursorInvalid:            -32032, // the ledger was replaced; drop the cursor and start again
+	CodeWRKQAlreadyPresented:         -32033, // the envelope was already presented
+	CodeWorkRPCTimeout:               -32034, // retryable: see CodeWorkRPCTimeout; data.reason is read_deadline or abandoned_reads_saturated
+	wrkfapi.CodeNotFound:             -32004, // the template, instance, run, evidence or effect does not exist
+	wrkfapi.CodeValidation:           -32602, // malformed params, an invalid template or an unsupported protocolVersion
+	wrkfapi.CodeStaleRevision:        -32009, // retryable: expectRevision does not match the instance
+	wrkfapi.CodeTransitionBlocked:    -32011, // data.blocksOn lists what stops the transition
+	wrkfapi.CodeRoleDenied:           -32012, // the role or its binding does not allow the transition
+	wrkfapi.CodeIdempotencyMismatch:  -32013, // the key was used with a different request
+	wrkfapi.CodeLeaseConflict:        -32014, // retryable: wrong or expired lease token, or an unacknowledged predecessor run (data.predecessor)
+	wrkfapi.CodeEffectNotDeliverable: -32015, // the effect's status does not allow delivery
+	wrkfapi.CodeHookFailed:           -32016, // a hook or check failed to run; read data.retryable
+	wrkfapi.CodeKindRoleDenied:       -32018, // the role may not produce this evidence kind
+	wrkfapi.CodeLinkageUnresolved:    -32019, // a linkage field in the evidence names no evidence on the instance
+	wrkfapi.CodeLinkageStale:         -32020, // a linkage field names evidence that has been superseded
+	wrkfapi.CodeSuspensionNotFound:   -32025, // no active suspension has this id, or it is already resolved
+	wrkfapi.CodeSuspended:            -32026, // the instance is suspended; data.suspension has the record
 	wrkfapi.CodeInternal:             -32603,
 	CodeWorkRPCInternal:              -32603,
 }
@@ -134,7 +138,7 @@ func MapError(err error) *RPCError {
 	}
 	// SQLite write contention that outlasted busy_timeout always maps to the
 	// typed, retryable WRKQ_DB_BUSY — never a generic internal error — no
-	// matter which layer wrapped it (T-05066, docs/wrkq-wrkf-rpc.md §5). This
+	// matter which layer wrapped it (T-05066). This
 	// is checked first because a busy error is always an infrastructure
 	// contention signal, never a semantic conflict/validation failure.
 	if isSQLiteBusy(err) {

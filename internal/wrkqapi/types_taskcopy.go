@@ -4,6 +4,8 @@ package wrkqapi
 // options. It is the server-owned "one source-task copy envelope" (daedalus
 // hrcchat#10196, T-05111): the CLI fans out over multiple sources and calls this
 // once per source. Field order is the daedalus-approved semantic order.
+// Without withAttachments the copy gets attachment rows but no files, so their
+// bytes cannot be read. shallow copies no attachments.
 type TaskCopyParams struct {
 	Source          string `json:"source"`
 	Destination     string `json:"destination"`

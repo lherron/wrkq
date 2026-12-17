@@ -7,9 +7,9 @@ import (
 	"testing"
 )
 
-// §3.3 membership and the --record comment bridge.
+// Membership and the --record comment bridge.
 
-// TestMembershipSourcesAndAttendance proves §3.3: membership comes from spoke,
+// TestMembershipSourcesAndAttendance proves that membership comes from spoke,
 // addressed, and joined only — never derived from wrkq fields — and attendance
 // is the latest presentation receipt, absent for scope-less members.
 func TestMembershipSourcesAndAttendance(t *testing.T) {

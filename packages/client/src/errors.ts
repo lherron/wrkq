@@ -3,7 +3,7 @@
  *
  * Every server JSON-RPC error frame surfaces as a single `WorkRpcError`. The
  * stable contract field is `domainCode` (== `data.code`, a WRKQ_/WRKF_ string
- * per docs/wrkq-wrkf-rpc.md §5); `rpcCode` carries the numeric JSON-RPC code;
+ * defined in internal/workrpc/errors.go); `rpcCode` carries the numeric JSON-RPC code;
  * `data` carries the full structured payload (CAS fields, blockers, lease info).
  *
  * Standard protocol errors (parse/-32700, invalid-request/-32600,
@@ -13,7 +13,7 @@
  * `isWrkfError`.
  *
  * Consumers catch exactly one type; do not introduce separate wrkq/wrkf error
- * classes (spec §7.5).
+ * classes.
  */
 
 import type { JsonRpcError } from "./transport.js";

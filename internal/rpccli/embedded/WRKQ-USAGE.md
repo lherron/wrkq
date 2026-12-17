@@ -100,6 +100,7 @@ Replace the example scope with the intended agent/project. List defaults to pend
 ## Schedule future attention
 
 Promises commit you to revisit a subject; they are separate from task deadlines.
+A ready promise asks for a decision. It wakes nobody and authorizes no work.
 
 ```bash
 wrkq promise add --task T-00001 --in 7d --subject 'Review progress'
@@ -111,6 +112,11 @@ wrkq promise abandon PR-00001 --note 'Superseded'
 ```
 
 For `add` and `renew`, use either `--in <duration>` or `--review-at <timestamp>`. Read details/history with `wrkq cat PR-00001 --json --one` and `wrkq log PR-00001 --patch`.
+
+Only its owner can change, attach or purge a promise, even when another agent
+created it. Use `--for <agent> --on-behalf` only when that owner asked for the
+promise, because the assertion is recorded. Completing or archiving the subject
+leaves its promises open. Purging the subject detaches them and keeps their text.
 
 ## Related tools
 

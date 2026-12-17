@@ -5,8 +5,6 @@
  * wrkf participant-identity calls and never silently rewrites it to legacy
  * `actor`. Params are forwarded VERBATIM, so the TS field name equals the wire
  * field name. Uses FakeTransport; no subprocess.
- *
- * Contract: docs/wrkf-rpc.md, docs/wrkq-wrkf-rpc.md §6.3, §7.
  */
 
 import { describe, expect, test } from "bun:test";

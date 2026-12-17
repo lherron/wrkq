@@ -2,6 +2,8 @@ package wrkqapi
 
 import "encoding/json"
 
+// ProjectEventPostParams posts one project event. A repeated idempotencyKey in one
+// project returns the first event with created=false, even if the body differs.
 type ProjectEventPostParams struct {
 	Project        string          `json:"project,omitempty"`
 	Task           string          `json:"task,omitempty"`

@@ -1,8 +1,6 @@
 /**
  * wrkq/container.ts — container DTOs: show/create/list/update/delete and
  * subtree task counts.
- *
- * Mirrors docs/wrkq-wrkf-rpc.md §6.2 and §7.
  */
 
 export interface WrkqContainerShowParams {
@@ -86,8 +84,7 @@ export interface WrkqContainerTaskCounts {
 /**
  * WrkqContainerUpdateParams renames a container in place. The FIRST patch surface
  * is deliberately NARROW — only { slug?, title? }; any other key →
- * WRKQ_VALIDATION (T-05112 daedalus hrcchat#10196). Mirrors docs/wrkq-wrkf-rpc.md
- * §6.2 WrkqContainerUpdateParams. Returns the updated WrkqContainer.
+ * WRKQ_VALIDATION (T-05112 daedalus hrcchat#10196). Returns the updated WrkqContainer.
  */
 export interface WrkqContainerUpdateParams {
   container: string;

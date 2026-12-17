@@ -366,7 +366,7 @@ func NewSubprocess(ctx context.Context, binaryPath, dbPath string, extraEnv []st
 // UnreachableError is a transport failure talking to a remote wrkqd: no HTTP
 // response came back. It is translated once, here at the client, so every
 // command names the endpoint, whether a retry is safe, and the next command
-// (CLI standard §11) instead of a raw dial error.
+// (CLI standard) instead of a raw dial error.
 type UnreachableError struct {
 	Endpoint string // host:port, as given in the rpc:// locator
 	Method   string

@@ -14,7 +14,7 @@ import (
 // Envelope disposition by the addressee or its runtime: defer (paused, never
 // terminal), explicit discharge, fail, and the sender's failure listing.
 
-// TestDeferWithRetryIsPromiseBackedAndRepends proves §6's defer contract: the
+// TestDeferWithRetryIsPromiseBackedAndRepends proves the defer contract: the
 // retry time is carried by a real wrkq promise, and when it comes due the
 // envelope returns to PENDING so the kicker's next sweep re-drives it, after
 // which a later reply acks it. Deferred is paused, never terminal.

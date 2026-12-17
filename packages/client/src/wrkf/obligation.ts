@@ -1,7 +1,5 @@
 /**
  * wrkf/obligation.ts — obligations (wrkf.obligation.*).
- *
- * Mirrors docs/wrkq-wrkf-rpc.md §6.3 and §7.
  */
 
 export interface WrkfObligation {

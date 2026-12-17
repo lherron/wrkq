@@ -2,7 +2,6 @@
  * wrkq-task-facade.test.ts — wrkq task facade: create/update/claim/move/list/restore/copy/find.
  *
  * Unit tests over the in-memory FakeTransport; no subprocess, no I/O.
- * Contract: docs/wrkq-wrkf-rpc.md §4, §5, §6, §7.
  */
 
 import { describe, expect, test } from "bun:test";

@@ -1,7 +1,5 @@
 /**
  * wrkf/instance.ts — workflow instance state, suspension, next action, cancel and suspension resolution.
- *
- * Mirrors docs/wrkq-wrkf-rpc.md §6.3 and §7.
  */
 
 import type { WrkfEffect } from "./effect.js";
@@ -99,7 +97,7 @@ export type WrkfSuspensionDisposition = "resume" | "close" | "cancel";
 /**
  * `wrkf.suspension.resolve` input. The matching `suspensionId` is the ONLY gate:
  * no role checks, no evidence validation. `explanation` is recorded free text;
- * `expectRevision` is the ordinary CAS precondition (docs/wrkq-wrkf-rpc.md §8.3).
+ * `expectRevision` is the ordinary CAS precondition.
  */
 export interface WrkfSuspensionResolveParams {
   suspensionId: string;

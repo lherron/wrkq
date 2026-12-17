@@ -218,7 +218,7 @@ func newPromiseListCmd(ready bool) *cobra.Command {
 	}
 	cmd.Flags().StringVar(&owner, "for", "", "Owner principal (bare agent slug or agent:<id>)")
 	if ready {
-		cmd.Flags().BoolVar(&includeGlobal, "include-global", false, "Include standalone owner-global promises")
+		cmd.Flags().BoolVar(&includeGlobal, "include-global", false, "Include standalone promises, which belong to no project; without --project, show only those")
 	} else {
 		cmd.Flags().StringVar(&state, "state", "", "Filter by open, resolved, abandoned, or all")
 		cmd.Flags().StringVar(&task, "task", "", "Filter by attached task")

@@ -11,7 +11,7 @@ import (
 // Presentation: receipts HRC records when it drives an envelope, and the
 // pendingView read (kicker wake set + stop-hook predicate) built on them.
 
-// TestPresentationReceiptAndHistoryHintKeyedToRuntime proves §7's cue rule: the
+// TestPresentationReceiptAndHistoryHintKeyedToRuntime proves the history cue's rule: the
 // hint is keyed to the RUNTIME, not the generation. /quit clears continuation
 // without rotating the generation, so a second runtime inside the SAME
 // generation is cold and gets the cue; a warm runtime's second message does not.

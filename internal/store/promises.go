@@ -79,6 +79,8 @@ const promiseColumns = `
 	updated_by_principal_ref, updated_by_scope_ref`
 
 // CreateWithAttribution creates an open promise and emits promise.created.
+// One owner may hold several open promises on one subject, with no warning,
+// because each can ask a different question. (Lance, 2026-08-23)
 func (ps *PromiseStore) CreateWithAttribution(attr attribution.Attribution, params PromiseCreateParams) (*domain.Promise, error) {
 	if err := requireAttribution(attr); err != nil {
 		return nil, err

@@ -13,14 +13,14 @@ import (
 	"github.com/lherron/wrkq/internal/doclink"
 )
 
-// assertSection3Message checks that a Violation.Message satisfies §3 diagnostic format:
+// assertDiagnosticMessage checks that a Violation.Message has the diagnostic format: it
 // must contain "✗", "FIX →", "WHY →", "EXCEPTION →", and a do-not-suppress line.
-func assertSection3Message(t *testing.T, msg string) {
+func assertDiagnosticMessage(t *testing.T, msg string) {
 	t.Helper()
 	markers := []string{"✗", "FIX →", "WHY →", "EXCEPTION →"}
 	for _, m := range markers {
 		if !strings.Contains(msg, m) {
-			t.Errorf("§3 conformance: message missing marker %q; got:\n%s", m, msg)
+			t.Errorf("diagnostic message missing marker %q; got:\n%s", m, msg)
 		}
 	}
 	// Must include a do-not-suppress directive (any casing / phrasing).
@@ -30,7 +30,7 @@ func assertSection3Message(t *testing.T, msg string) {
 		strings.Contains(msg, "do not hide") ||
 		strings.Contains(msg, "DO NOT HIDE")
 	if !doNotSuppress {
-		t.Errorf("§3 conformance: message missing do-not-suppress line; got:\n%s", msg)
+		t.Errorf("diagnostic message missing do-not-suppress line; got:\n%s", msg)
 	}
 }
 
@@ -89,7 +89,7 @@ A backticked path: ` + "`internal/search/search.go`" + `
 }
 
 // ---------------------------------------------------------------------------
-// Test 2: fire-on-bad — dead links produce ≥1 violation with §3 message
+// Test 2: fire-on-bad — dead links produce ≥1 violation with a full message
 // ---------------------------------------------------------------------------
 
 func TestCheck_FireOnBad(t *testing.T) {
@@ -141,8 +141,8 @@ Dead backtick: ` + "`internal/nope/missing.go`" + `
 		if v.Line <= 0 {
 			t.Errorf("violation.Line must be >0 for ref %q, got %d", deadRef, v.Line)
 		}
-		// Message must be §3-conformant.
-		assertSection3Message(t, v.Message)
+		// Message must be a full diagnostic.
+		assertDiagnosticMessage(t, v.Message)
 	}
 }
 

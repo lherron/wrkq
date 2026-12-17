@@ -366,7 +366,8 @@ func (a *API) ContainerList(ctx context.Context, p ContainerListParams) (*WrkqCo
 	return result, nil
 }
 
-// ContainerArchive soft-archives a container.
+// ContainerArchive soft-archives a container and cancels every live task below
+// it, named subtasks excepted. Archiving again cancels tasks added since.
 func (a *API) ContainerArchive(ctx context.Context, p ContainerArchiveParams) (*WrkqContainerArchiveResult, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -390,6 +391,7 @@ func (a *API) ContainerArchive(ctx context.Context, p ContainerArchiveParams) (*
 }
 
 // ContainerRestore clears a container's archived marker and logs container.restored.
+// It reopens only tasks that archiving cancelled and that are still cancelled.
 func (a *API) ContainerRestore(ctx context.Context, p ContainerRestoreParams) (*WrkqContainerRestoreResult, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err

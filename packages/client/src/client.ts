@@ -6,7 +6,7 @@
  * into request frames, awaits responses via the injected Transport, and maps
  * any error frame to a typed WorkRpcError carrying method + requestId. The
  * public shape is exactly two business namespaces (`wrkq`, `wrkf`) plus `rpc`
- * lifecycle controls — no root business namespaces (spec §7.2).
+ * lifecycle controls — no root business namespaces.
  *
  *   const client = await createClient({ command: "wrkq", dbPath });
  *   await client.wrkq.task.create({ title: "..." });

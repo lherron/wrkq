@@ -29,7 +29,7 @@ import (
 //
 // File and Line identify the source location.
 // Kind categorizes the violation (see Kind* constants below).
-// Message is a §3-conformant diagnostic: it must contain expected-vs-got, the exact
+// Message is a full diagnostic: it must contain expected-vs-got, the exact
 // sanctioned syntax (//nolint:<rule> ... ARCH-EXCEPTION(T-...: reason)), a one-line
 // rationale, and resolve-or-ARCH-EXCEPTION channel guidance. Never a bare "disable not
 // allowed" without a concrete fix path.

@@ -1,7 +1,5 @@
 /**
  * wrkq/promise.ts — promise DTOs (wrkq.promise.*).
- *
- * Mirrors docs/wrkq-wrkf-rpc.md §6.2 and §7.
  */
 
 export type WrkqPromiseState = "open" | "resolved" | "abandoned";

@@ -1,11 +1,9 @@
 /**
  * wrkq/collaboration.ts — collaboration ledger DTOs: rooms and envelopes
  * (wrkq.room.*, wrkq.envelope.*).
- *
- * Mirrors docs/wrkq-wrkf-rpc.md §6.2 and §7.
  */
 
-// wrkq owns collaboration; HRC is a consumer (T-07612 §2). Every HRC identifier
+// wrkq owns collaboration; HRC is a consumer. Every HRC identifier
 // carried here — node, runtimeId, hostSessionId, generation, runId — is an
 // OPAQUE STRING to wrkq. It never interprets one and never imports hrc.
 
@@ -191,7 +189,7 @@ export interface WrkqRoomMember {
 }
 
 export interface WrkqRoomSayParams {
-  /** Routed per T-07612 §4: R-/EN-, T-, container, or agent@project[:task]. */
+  /** R-/EN-, T-, container, or agent@project[:task]. */
   ref?: string;
   body: string;
   /** Fans out to one envelope per addressee. Only `to` fires. */
@@ -468,7 +466,7 @@ export interface WrkqEnvelopePresentResult {
   envelope: WrkqEnvelope;
   recorded: boolean;
   /**
-   * The §7 `history:` cue decision, keyed to the RUNTIME and not the
+   * The `history:` cue decision, keyed to the RUNTIME and not the
    * generation: /quit clears continuation without rotating the generation, so
    * every post-quit runtime is cold and gets the cue.
    */
@@ -483,7 +481,7 @@ export interface WrkqEnvelopePendingViewParams {
    * Additionally report pending `fyi` envelopes in `items`. A request
    * parameter, not a feature flag: the default read is the wake set and stays
    * obligation-only. A fyi never enters `blocking` and never summons — gating
-   * presentation to a live generation is the consumer's half of §5.
+   * presentation to a live generation is the consumer's job.
    */
   includeFyi?: boolean;
   principalRef?: string;

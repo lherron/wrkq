@@ -1,6 +1,5 @@
 /**
- * namespace-contract.test.ts — enforces the public surface shape (spec §7.2,
- * §13).
+ * namespace-contract.test.ts — enforces the public surface shape.
  *
  * Runtime: the client exposes exactly `rpc`, `wrkq`, `wrkf` business access; no
  * root business namespaces exist.
@@ -66,7 +65,7 @@ describe("public surface (runtime)", () => {
 // ── Type-level negatives (validated by tsc --noEmit, not at runtime) ──────────
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 function _typeNegatives(c: WorkClient) {
-  // @ts-expect-error root client.workflow is forbidden (spec §7.2)
+  // @ts-expect-error root client.workflow is forbidden
   c.workflow;
   // @ts-expect-error root client.task is forbidden
   c.task;

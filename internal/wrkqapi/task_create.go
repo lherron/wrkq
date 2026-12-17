@@ -20,8 +20,8 @@ import (
 
 const nsTaskCreate = "wrkq.task.create"
 
-// TaskCreate creates a task and returns the WrkqTask DTO. It enforces mandatory
-// idempotency when an idempotencyKey is supplied (§8.2).
+// TaskCreate creates a task and returns the WrkqTask DTO. A supplied
+// idempotencyKey is always enforced.
 func (a *API) TaskCreate(ctx context.Context, p TaskCreateParams) (*WrkqTask, error) {
 	if err := validateCreateTitle(ctx, p.Title); err != nil {
 		return nil, err

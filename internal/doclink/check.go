@@ -15,7 +15,7 @@ type Violation struct {
 	Doc     string // doc file, repo-relative
 	Line    int
 	Ref     string // the unreachable reference as written
-	Message string // full §3-conformant diagnostic
+	Message string // full diagnostic
 }
 
 // Check scans each doc (repo-relative path) under root, extracts repo-relative

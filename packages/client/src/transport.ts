@@ -5,8 +5,6 @@
  * implementation (StdioTransport) spawns `wrkq rpc --stdio` / `wrkf rpc --stdio`
  * via Bun subprocess APIs; tests inject an in-memory FakeTransport. The client
  * is identical against both.
- *
- * Contract: docs/wrkq-wrkf-rpc.md §1 (transport), §5 (error contract).
  */
 
 /** A JSON-RPC 2.0 request frame. `id` is assigned by the client before send. */
@@ -31,7 +29,7 @@ export interface JsonRpcNotification {
 /**
  * JSON-RPC error object. `data.code` is the stable WRKQ_/WRKF_ contract
  * string; `code` is the numeric JSON-RPC code; `message` is diagnostic text
- * (may change). docs/wrkq-wrkf-rpc.md §5.
+ * (may change).
  */
 export interface JsonRpcError {
   code: number;

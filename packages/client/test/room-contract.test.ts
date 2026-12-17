@@ -332,7 +332,7 @@ describe("wrkq.envelope facade", () => {
     await client.wrkq.envelope.show(show);
     expect((await client.wrkq.envelope.memberPage(memberPage)).items[0]?.messageSeq).toBe(1);
 
-    // The inbox names the EXACT token that answers each obligation: HRC's §7
+    // The inbox names the EXACT token that answers each obligation: HRC's
     // reply line prints it verbatim rather than shortening it to a bare name,
     // which resolves per room and can address a seat that never asked (T-07638).
     const standingInbox = await client.wrkq.envelope.inboxView(inbox);
@@ -344,7 +344,7 @@ describe("wrkq.envelope facade", () => {
     expect((await client.wrkq.envelope.withdraw(withdraw)).withdrawn[0]?.state).toBe("withdrawn");
     expect((await client.wrkq.envelope.ack(ack)).items).toHaveLength(1);
 
-    // The presentation receipt answers the §7 history cue, keyed to the RUNTIME.
+    // The presentation receipt answers the history cue, keyed to the RUNTIME.
     const presented = await client.wrkq.envelope.present(present);
     expect(presented.historyHint).toBe(true);
     expect(presented.recorded).toBe(true);

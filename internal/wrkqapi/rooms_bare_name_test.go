@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// §4 bare-name resolution: which seat a bare --to name addresses.
+// Bare-name resolution: which seat a bare --to name addresses.
 
 // bareNameFixture stands up the EN-00078 shape: a task room whose members
 // include the task-scoped seat AND another seat of the same agent, so the room's
@@ -31,7 +31,7 @@ func bareNameFixture(t *testing.T, coordinator string) (*roomFixture, string) {
 }
 
 // TestBareNameResolvesToThePresentedObligationsSender is the EN-00078 defect
-// itself: HRC's §7 reply line prints a bare name, reply-is-ack keys on scopes,
+// itself: HRC's reply line prints a bare name, reply-is-ack keys on scopes,
 // and the room's shape points at a DIFFERENT clod seat. The obligation's sender
 // wins, so the bare reply acks — whether the asker sat at a :codex-… runtime
 // handle or at :primary, the two shapes the collective actually runs.
@@ -228,7 +228,7 @@ func TestBareNameObligationResolutionLeavesFanoutSiblingsUntouched(t *testing.T)
 }
 
 // TestEnvelopeReplyToCarriesTheExactSenderScope is the consumer half: every
-// envelope names the exact --to that answers it, so HRC's §7 reply line prints
+// envelope names the exact --to that answers it, so HRC's reply line prints
 // a handle it never had to guess.
 func TestEnvelopeReplyToCarriesTheExactSenderScope(t *testing.T) {
 	const coordinator = "clod@proj:codex-019efeb5-1234-7abc-8def-0123456789ab"

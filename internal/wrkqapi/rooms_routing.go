@@ -16,9 +16,9 @@ import (
 	"github.com/lherron/wrkq/internal/store"
 )
 
-// The T-07612 §4 routing table: which room one say lands in.
+// The routing table: which room one say lands in.
 
-// routedSay is the outcome of the §4 routing table for one say.
+// routedSay is the outcome of the routing table for one say.
 type routedSay struct {
 	room *domain.Room
 	// taskTagUUID tags the envelope with the task it was routed via, even when
@@ -32,7 +32,7 @@ type routedSay struct {
 	notice string
 }
 
-// routeSay implements T-07612 §4 exactly, first match wins.
+// routeSay implements the routing table; the first match wins.
 func (a *API) routeSay(ctx context.Context, attr attribution.Attribution, senderScope string, p RoomSayParams) (*routedSay, error) {
 	ref := strings.TrimSpace(p.Ref)
 
@@ -145,7 +145,7 @@ func (a *API) taskRoomAnchor(ctx context.Context, taskUUID string) (string, erro
 // Resident wins over enrolled, matching store.campaignUUIDForTaskTx.
 //
 // Unlike that function this does NOT gate on campaign_state = active. A campaign
-// container routes to its campaign room under §4 rule 3 whatever its state, so
+// container routes to its campaign room whatever its state, so
 // gating here would make `say T-xxxxx` and `say <campaign-path>` disagree about
 // the same room for the same campaign — and a completed campaign would start
 // minting fresh task rooms for work whose conversation already lives in the
@@ -185,7 +185,7 @@ func (a *API) routeToContainer(ctx context.Context, attr attribution.Attribution
 	return a.routeToContainerUUID(ctx, attr, selector, containerUUID)
 }
 
-// containerRoomKind is the §4 rule 3 entitlement gate: campaign-adorned ->
+// containerRoomKind is the entitlement gate: campaign-adorned ->
 // campaign room; project-kind -> project room; any other container kind is a
 // typed refusal. Say routing and room reads BOTH call this, so they can never
 // disagree about which containers have rooms.
@@ -213,7 +213,7 @@ func (a *API) containerRoomKind(ctx context.Context, selector, containerUUID str
 		})
 }
 
-// routeToContainerUUID is §4 rule 3: the container's entitled room, opened on
+// routeToContainerUUID routes to the container's entitled room, opened on
 // first say.
 func (a *API) routeToContainerUUID(ctx context.Context, attr attribution.Attribution, selector, containerUUID string) (*routedSay, error) {
 	roomKind, kerr := a.containerRoomKind(ctx, selector, containerUUID)
@@ -227,15 +227,15 @@ func (a *API) routeToContainerUUID(ctx context.Context, attr attribution.Attribu
 	return &routedSay{room: room}, nil
 }
 
-// refIsHandle reports whether a say ref routes by §4 rule 4. A bare token with
-// no "@" is a path, not a handle: every rule-4 example carries the project
+// refIsHandle reports whether a say ref names a seat. A bare token with
+// no "@" is a path, not a handle: every handle carries the project
 // segment, and no R-/EN-/T-/P- id contains "@". A handle ref implies --to the
 // handle, so it satisfies every flag that requires an addressee.
 func refIsHandle(ref string) bool {
 	return strings.Contains(strings.TrimSpace(ref), "@")
 }
 
-// routeToHandle is §4 rule 4: the room is derived from the work context of the
+// routeToHandle derives the room from the work context of the
 // two parties, and the TARGET wins.
 func (a *API) routeToHandle(ctx context.Context, attr attribution.Attribution, senderScope, ref string, p RoomSayParams) (*routedSay, error) {
 	target, err := scope.ParseScopeHandle(ref)
@@ -288,7 +288,7 @@ func (a *API) routeToHandle(ctx context.Context, attr attribution.Attribution, s
 			"; a seat should set HRC_SESSION_REF so its pair rooms follow the seat, not the principal"
 	}
 	if !p.New {
-		// §4: reuse the exact-pair room whose activity reads `active`, else open a
+		// Reuse the exact-pair room whose activity reads `active`, else open a
 		// new one. Reuse keys on the SAME projection `wrkc show` prints; there is
 		// no lifecycle left to key on.
 		existing, ferr := a.store.Rooms.FindAdhocPairRoom(

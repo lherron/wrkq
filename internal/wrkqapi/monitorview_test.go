@@ -487,10 +487,10 @@ func deref(s *string) string {
 	return *s
 }
 
-// TestMonitorEventsView_ContainerRoomKeySelector covers the §3.4 room-key feed:
+// TestMonitorEventsView_ContainerRoomKeySelector covers the room-key feed:
 // following a room is arming `monitor watch <room-key>`, and a campaign/project
 // room's key IS its container path or P-xxxxx. Because every campaign task
-// coalesces into the campaign room (§4 rule 2), this is the feed a supervisor
+// coalesces into the campaign room, this is the feed a supervisor
 // actually arms — it used to fail as "invalid task selector".
 func TestMonitorEventsView_ContainerRoomKeySelector(t *testing.T) {
 	f := newRoomFixture(t)

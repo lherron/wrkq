@@ -9,9 +9,9 @@ import (
 	"testing"
 )
 
-// §3.4: room activity on the event ledger, and the monitor reads over it.
+// Room activity on the event ledger, and the monitor reads over it.
 
-// TestEventsEmittedForEachTransition proves §3.4: room, member, and envelope
+// TestEventsEmittedForEachTransition proves that room, member, and envelope
 // activity rides the EXISTING wrkq event ledger with the documented kinds.
 func TestEventsEmittedForEachTransition(t *testing.T) {
 	f := newRoomFixture(t)
@@ -112,8 +112,8 @@ func TestWebhookPayloadShapeForEnvelopeCreated(t *testing.T) {
 	}
 }
 
-// TestMonitorWatchTaskSelectorCarriesItsConversation proves §3.4's headline
-// claim: because a task room's key IS the task id, one selector shows the task's
+// TestMonitorWatchTaskSelectorCarriesItsConversation proves
+// that, because a task room's key IS the task id, one selector shows the task's
 // state changes AND its conversation — and --state-only still excludes the talk.
 func TestMonitorWatchTaskSelectorCarriesItsConversation(t *testing.T) {
 	f := newRoomFixture(t)
@@ -151,7 +151,7 @@ func TestMonitorWatchTaskSelectorCarriesItsConversation(t *testing.T) {
 	}
 }
 
-// TestMonitorWaitUntilTerminalOverAGroup proves the §5 `--wait` mechanism: an
+// TestMonitorWaitUntilTerminalOverAGroup proves the `--wait` mechanism: an
 // EN- selector that is a fan-out group head evaluates over the WHOLE group, and
 // terminal counts failed so a failed obligation releases the waiter rather
 // than hanging it.

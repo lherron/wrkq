@@ -2,7 +2,6 @@
  * fake-transport.test.ts — FakeTransport request-level idempotency replay semantics.
  *
  * Unit tests over the in-memory FakeTransport; no subprocess, no I/O.
- * Contract: docs/wrkq-wrkf-rpc.md §4, §5, §6, §7.
  */
 
 import { describe, expect, test } from "bun:test";

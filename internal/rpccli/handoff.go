@@ -25,6 +25,11 @@ func newHandoffCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "handoff",
 		Short: "Manage agent session handoffs",
+		Long: `Manage agent session handoffs.
+
+Exit codes: 1 error, 2 no usable scope, 3 idempotency key already used for
+different content, 4 not found (get, acknowledge), 5 already acknowledged,
+6 etag mismatch.`,
 	}
 	cmd.AddCommand(newHandoffCreateCmd())
 	cmd.AddCommand(newHandoffListCmd())

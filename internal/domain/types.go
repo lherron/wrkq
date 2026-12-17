@@ -87,7 +87,8 @@ const (
 	TaskRoleReleaseManager TaskRole = "release_manager"
 )
 
-// Actor represents an actor in the system
+// Actor is a legacy row. The table and the *_actor_uuid columns stay so that old
+// data keeps its names. They never identify a caller; principal refs do.
 type Actor struct {
 	UUID        string    `json:"uuid" db:"uuid"`
 	ID          string    `json:"id" db:"id"`

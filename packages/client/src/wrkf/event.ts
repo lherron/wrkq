@@ -1,7 +1,5 @@
 /**
  * wrkf/event.ts — workflow events, the event replay query and bounded watch (wrkf.event.*, wrkf.watch.*).
- *
- * Mirrors docs/wrkq-wrkf-rpc.md §6.3 and §7.
  */
 
 import type {

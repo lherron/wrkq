@@ -14,7 +14,6 @@ import (
 )
 
 // Snapshot represents the complete canonical state of a wrkq database.
-// The JSON shape follows PATCH-MODE.md §2.2.
 //
 // Attribution is principal-only: legacy actor scaffolding (the top-level
 // "actors" map, actor UUIDs, actor slugs/roles) is no longer serialized.

@@ -6,7 +6,6 @@
  * supports AbortSignal, and rejects all pending requests when the process
  * exits.
  *
- * Contract: docs/wrkq-wrkf-rpc.md §1, §4, §7.
  * - Global flags (--db/--principal-ref/--role/--hook-catalog) precede the `rpc --stdio`
  *   subcommand, matching the CLI surface. Remote rpc:// DB locators are passed
  *   through WRKQ_DB instead of path-only --db.

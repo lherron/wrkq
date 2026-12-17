@@ -48,7 +48,7 @@ func Execute() error {
 }
 
 // wrkfNotFoundHint names the valid forms and the listing command for a missing
-// resource in wrkf's vocabulary (CLI standard §4).
+// resource in wrkf's vocabulary.
 func wrkfNotFoundHint(kind, ref string) string {
 	switch strings.ToLower(kind) {
 	case "task":
@@ -116,7 +116,7 @@ func IsReported(err error) bool {
 }
 
 // renderJSONErrorEnvelope emits the structured {"error":{...}} envelope to
-// stderr (F1; CLI standard §4, T-10234: errors never share stdout with data).
+// stderr (T-10234: errors never share stdout with data).
 // It prefers the typed workflow ErrorDetail; any other error goes through the
 // shared funnel's structure, so its code is a field and never message text.
 func renderJSONErrorEnvelope(cmd *cobra.Command, err error) {

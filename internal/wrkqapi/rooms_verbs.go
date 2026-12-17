@@ -77,7 +77,7 @@ func (a *API) RoomList(ctx context.Context, p RoomListParams) (*WrkqRoomListResu
 }
 
 // RoomLogView returns a room's history. This is the pull an agent makes after
-// the §7 `history:` cue; history is never injected.
+// the `history:` cue; history is never injected.
 func (a *API) RoomLogView(ctx context.Context, p RoomLogViewParams) (*WrkqRoomLogView, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err

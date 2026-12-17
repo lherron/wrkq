@@ -3,7 +3,7 @@
 package workrpc_test
 
 // wrkqapi_comment_acceptance_test.go — wrkq.comment.add and wrkq.comment.list
-// over the real JSON-RPC stdio surface (T-04424 P2; docs/wrkq-wrkf-rpc.md §6.2).
+// over the real JSON-RPC stdio surface (T-04424).
 
 import (
 	"reflect"

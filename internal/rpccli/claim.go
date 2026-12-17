@@ -28,7 +28,11 @@ func newClaimCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "claim <task>",
 		Short: "Atomically claim a task for this session",
-		Args:  cobra.ExactArgs(1),
+		Long: `Atomically claim a task for this session.
+
+After a takeover the old holder can no longer complete the task, but can still
+comment on it.`,
+		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			principalRef, err := actorFlag(cmd)
 			if err != nil {

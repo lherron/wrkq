@@ -20,7 +20,7 @@ func clearScopeEnv(t *testing.T) {
 // source, the canonical (project-depth) ref, the full ref kept for
 // attribution, and the exact disagreement diagnostics.
 //
-// rewrite-held (§1): the caller-visible form is `wrkq agent-context --json`
+// rewrite-held: the caller-visible form is `wrkq agent-context --json`
 // argv, one row per case below, asserting source, canonical_ref and
 // diagnostics (agent_context.go already emits all three) with the same env
 // and --scope inputs, and the refusal rows asserting the error text. That

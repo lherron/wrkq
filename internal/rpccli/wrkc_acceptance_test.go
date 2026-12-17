@@ -19,8 +19,8 @@ import (
 
 // wrkc acceptance. The headline claim proven here is structural: this test
 // process contains NO HRC daemon, no hrc socket, no HRC_SESSION_REF unless the
-// test sets one itself — and every wrkc verb still works. That is T-07612 §2's
-// boundary rule made executable: wrkq owns collaboration, HRC is a consumer, and
+// test sets one itself — and every wrkc verb still works. That is
+// the boundary rule made executable: wrkq owns collaboration, HRC is a consumer, and
 // the ledger does not depend on its consumer being alive.
 
 type wrkcFixture struct {
@@ -77,8 +77,8 @@ func runWrkcInput(t *testing.T, dbPath, principal, input string, args ...string)
 	return output.String(), err
 }
 
-// runWrkcSplit keeps the two streams apart, which is the whole point of §5's
-// advisory: the notice must ride stderr so a piped --json read stays parseable.
+// runWrkcSplit keeps the two streams apart, which is the whole point of the
+// stale-room advisory: the notice must ride stderr so a piped --json read stays parseable.
 func runWrkcSplit(t *testing.T, dbPath, principal string, args ...string) (string, string, error) {
 	t.Helper()
 	cmd := NewWrkcRootCmd()
@@ -256,7 +256,7 @@ func TestWrkcSayWaitConsumesOnlyTheExactAddresseeReply(t *testing.T) {
 	}
 }
 
-// TestWrkcFullSurfaceWithNoHRCDaemon walks the §9.1 verb list end to end against
+// TestWrkcFullSurfaceWithNoHRCDaemon walks the verb list end to end against
 // a real database with no HRC anything in the process.
 func TestWrkcFullSurfaceWithNoHRCDaemon(t *testing.T) {
 	f := newWrkcFixture(t)
@@ -602,7 +602,7 @@ func TestWrkcAdmissionFlagsAndWithdrawWithNoHRCDaemon(t *testing.T) {
 	}
 }
 
-// TestWrkcLsScopeIsAValueNotABoolean pins the §9.1 surface: `wrkc ls --scope me`
+// TestWrkcLsScopeIsAValueNotABoolean pins that `wrkc ls --scope me`
 // takes a value. It is a convenience filter, never a permission boundary —
 // rooms are readable by any principal — so the only accepted value is "me" and
 // anything else is refused rather than silently ignored.
@@ -835,7 +835,7 @@ func TestWrkcInboxListsEveryObligationUniformly(t *testing.T) {
 	}
 }
 
-// TestWrkcSayIntoAStaleRoomWritesAndNoticesOnStderr is §5 end to end: the say
+// TestWrkcSayIntoAStaleRoomWritesAndNoticesOnStderr is the stale-room rule end to end: the say
 // succeeds, stdout stays a clean machine read, and the advisory rides stderr.
 func TestWrkcSayIntoAStaleRoomWritesAndNoticesOnStderr(t *testing.T) {
 	f := newWrkcFixture(t)

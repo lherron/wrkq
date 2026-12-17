@@ -1,7 +1,5 @@
 /**
  * wrkf/evidence.ts — evidence records, schemas and suggestions (wrkf.evidence.*).
- *
- * Mirrors docs/wrkq-wrkf-rpc.md §6.3 and §7.
  */
 
 export interface WrkfEvidenceBuild {
@@ -20,7 +18,7 @@ export interface WrkfEvidence {
   data?: unknown;
   principal_ref?: string;
   role?: string;
-  /** Persisted run linkage; see docs/wrkq-wrkf-rpc.md §9.7. */
+  /** Persisted run linkage, returned by show and list. */
   runId?: string;
   contentHash?: string;
   build?: WrkfEvidenceBuild;
@@ -47,7 +45,7 @@ export interface WrkfEvidenceAddParams {
   data?: unknown;
   principal_ref?: string;
   role?: string;
-  /** Persisted run linkage; see docs/wrkq-wrkf-rpc.md §9.7. */
+  /** Persisted run linkage, returned by show and list. */
   runId?: string;
   contentHash?: string;
   build?: WrkfEvidenceBuild;

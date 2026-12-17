@@ -13,7 +13,7 @@ const nsWorkflowAttach = "wrkq.workflow.attach"
 
 // WorkflowAttach binds a workflow template to a task (a wrkq verb) and returns a
 // WrkqWorkflowAttachResult. Idempotency is mandatory when an idempotencyKey is
-// supplied: a replay returns the same instance with attached=false (§8.2).
+// supplied: a replay returns the same instance with attached=false.
 func (a *API) WorkflowAttach(ctx context.Context, p WorkflowAttachParams) (*WrkqWorkflowAttachResult, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err

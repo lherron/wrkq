@@ -67,14 +67,14 @@ type Baseline struct {
 
 // Violation is a single uncovered new RPC method.
 //
-// Message is §3-conformant: names the surface (method), the file:line where it was added,
+// Message is a full diagnostic: names the surface (method), the file:line where it was added,
 // what evidence is missing, the exact fix (add contract test / smoke / ARCH-EXCEPTION),
 // expected-vs-got, WHY, and the sanctioned escape-hatch channel.
 type Violation struct {
 	Method  string // exact method string, e.g. "wrkf.foo.bar"
 	File    string // source file of the registration
 	Line    int    // line number of the registration
-	Message string // §3-conformant diagnostic
+	Message string // full diagnostic
 }
 
 // Result is the aggregate output of a Check call.
@@ -124,7 +124,7 @@ func Check(registrations []Registration, baseline Baseline, evidenceSet map[stri
 	return result, nil
 }
 
-// violationMessage builds a §3-conformant diagnostic for an unevidenced new surface.
+// violationMessage builds the full diagnostic for an unevidenced new surface.
 func violationMessage(reg Registration) string {
 	return fmt.Sprintf(
 		"%s:%d: new public RPC surface %q is registered after the T-04369 baseline but has no executable test evidence. "+

@@ -2,7 +2,7 @@
 
 package workrpc_test
 
-// wrkf_dual_selector_acceptance_test.go — the dual-selector guard (§2.5): a
+// wrkf_dual_selector_acceptance_test.go — the dual-selector guard: a
 // wrkf method given BOTH task and instanceId must reject them, before any
 // mutation, when they resolve to different instances; instanceId alone is a
 // sufficient selector.

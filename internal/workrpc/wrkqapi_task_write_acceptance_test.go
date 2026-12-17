@@ -3,12 +3,11 @@
 package workrpc_test
 
 // wrkqapi_task_write_acceptance_test.go — wrkq.task.create and wrkq.task.update
-// over the real JSON-RPC stdio surface (T-04424 P2; docs/wrkq-wrkf-rpc.md §6.2,
-// §8.2, §9.1): the WrkqTask DTO, idempotency, expectEtag CAS, and riskClass.
+// over the real JSON-RPC stdio surface (T-04424): the WrkqTask DTO, idempotency, expectEtag CAS, and riskClass.
 
 import "testing"
 
-// assertWrkqTaskDTO checks the WrkqTask DTO (§6.2 + §8.4): required camelCase
+// assertWrkqTaskDTO checks the WrkqTask DTO: required camelCase
 // fields and no DB column name leaks.
 func assertWrkqTaskDTO(t *testing.T, result map[string]any) {
 	t.Helper()
@@ -72,7 +71,7 @@ func TestWrkqTaskCreate_Idempotency_Replay(t *testing.T) {
 }
 
 // TestWrkqTaskCreate_Idempotency_Mismatch verifies that the same idempotencyKey
-// with different request content returns WRKQ_CONFLICT (§8.2).
+// with different request content returns WRKQ_CONFLICT.
 func TestWrkqTaskCreate_Idempotency_Mismatch(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping subprocess in short mode")
@@ -108,7 +107,7 @@ func TestWrkqTaskUpdate_PatchApplies(t *testing.T) {
 	p2AssertFieldEq(t, p2ResultOrFail(t, frames[2], "wrkq.task.show after update"), "title", "Updated Title")
 }
 
-// TestWrkqTaskUpdate_Conflicts covers the CAS paths (§9.1): a stale expectEtag
+// TestWrkqTaskUpdate_Conflicts covers the CAS paths: a stale expectEtag
 // is WRKQ_CONFLICT carrying currentEtag, and updating a task that does not
 // exist is WRKQ_CONFLICT or WRKQ_NOT_FOUND.
 func TestWrkqTaskUpdate_Conflicts(t *testing.T) {

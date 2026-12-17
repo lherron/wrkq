@@ -12,7 +12,7 @@ type TaskCovers struct {
 	Tasks     []string `json:"tasks,omitempty"`
 }
 
-// WrkqTask is the stable task resource DTO (docs/wrkq-wrkf-rpc.md §6.2).
+// SubtaskSummary is one named subtask in its owner's detail.
 type SubtaskSummary struct {
 	ID        string `json:"id"`
 	Slug      string `json:"slug"`
@@ -21,6 +21,7 @@ type SubtaskSummary struct {
 	ClaimedBy string `json:"claimedBy,omitempty"`
 }
 
+// WrkqTask is the stable task resource DTO.
 type WrkqTask struct {
 	Covers                *TaskCovers      `json:"covers,omitempty"`
 	RoomLocator           string           `json:"roomLocator,omitempty"`
@@ -79,7 +80,7 @@ type WrkqTaskListResult struct {
 	NextCursor string     `json:"nextCursor,omitempty"`
 }
 
-// WrkqComment is the stable comment resource DTO (§6.2).
+// WrkqComment is the stable comment resource DTO.
 type WrkqComment struct {
 	UUID                   string         `json:"uuid"`
 	ID                     string         `json:"id"`
@@ -107,7 +108,7 @@ type WrkqCommentListResult struct {
 	NextCursor string        `json:"nextCursor,omitempty"`
 }
 
-// WrkqWorkflowAttachResult is returned by wrkq.workflow.attach (§6.2).
+// WrkqWorkflowAttachResult is returned by wrkq.workflow.attach.
 // task is the full WrkqTask DTO; instance is the WrkfInstance; attached is true
 // for a freshly attached instance and false on an idempotency replay.
 type WrkqWorkflowAttachResult struct {
@@ -131,7 +132,9 @@ type WrkqWorkflowTimelineResult struct {
 	Events []workflow.Event `json:"events"`
 }
 
-// TaskCreateParams mirrors WrkqTaskCreateParams (§6.2).
+// TaskCreateParams mirrors WrkqTaskCreateParams.
+// metaRaw stores the JSON object exactly as sent, key order included; use meta
+// unless that matters. causedBy is ordered and de-duplicated.
 type TaskCreateParams struct {
 	Covers               *TaskCovers `json:"covers,omitempty"`
 	SubtaskOwner         string      `json:"subtaskOwner,omitempty"`
@@ -168,6 +171,9 @@ type TaskCreateParams struct {
 }
 
 // TaskCreateLinkedParams adds a workstream and required receipt key to the flat create request.
+// createLinked, createFromWorkstream and task.create share one key namespace, so a
+// key used by one conflicts in the others. The workstream must be nonterminal and
+// named by its exact ID.
 type TaskCreateLinkedParams struct {
 	TaskCreateParams
 	WorkstreamID   string `json:"workstreamId"`
@@ -179,12 +185,17 @@ type TaskCreateLinkedResult struct {
 	Workstream *WrkqTask `json:"workstream"`
 }
 
+// TaskCreateFromWorkstreamResult is the new task and its workstream. LegacyReplay
+// means the key matched an older plain create: the original task is returned,
+// workstream is absent and coverage is unchanged.
 type TaskCreateFromWorkstreamResult struct {
 	Task         *WrkqTask `json:"task"`
 	Workstream   *WrkqTask `json:"workstream,omitempty"`
 	LegacyReplay bool      `json:"legacyReplay"`
 }
 
+// WorkstreamLinkTaskParams accepts a task in any project and any state but deleted. A
+// task already covered returns added=false and writes nothing.
 type WorkstreamLinkTaskParams struct {
 	WorkstreamID   string `json:"workstreamId"`
 	TaskID         string `json:"taskId"`
@@ -203,6 +214,8 @@ type TaskShowParams struct {
 
 // TaskListParams mirrors WrkqTaskListParams. state/kind accept a string or an
 // array of strings.
+// Limit defaults to 50 and is capped at 500 without an error. Only deleted tasks
+// are hidden by default.
 type TaskListParams struct {
 	Subtasks       bool       `json:"subtasks,omitempty"`
 	SubtaskOwner   string     `json:"subtaskOwner,omitempty"`
@@ -235,6 +248,8 @@ type TaskListParams struct {
 
 // TaskUpdateParams mirrors WrkqTaskUpdateParams. ExpectEtag is a pointer so a
 // supplied value of 0 is distinguishable from "not supplied".
+// A repeated idempotencyKey returns the task as first committed, even after later
+// edits. The key is bound to the caller, scope and node.
 type TaskUpdateParams struct {
 	Task            string    `json:"task"`
 	Patch           TaskPatch `json:"patch"`
@@ -249,6 +264,8 @@ type TaskUpdateParams struct {
 
 // TaskClaimParams atomically establishes or takes over task-crank authority.
 // ClaimedNode is deliberately absent: it is derived from authenticated context.
+// Claimable states are open, in_progress and blocked. takeOver is the only way past
+// a lost holder and raises the generation. The claim token is returned only once.
 type TaskClaimParams struct {
 	Task         string `json:"task"`
 	PrincipalRef string `json:"principalRef"`
@@ -293,6 +310,8 @@ type TaskMoveParams struct {
 }
 
 // TaskPatch is the mutable subset of a task.
+// "" clears dueAt, startAt, assigneePrincipalRef, parentTask and campaign. null
+// leaves every field but covers unchanged.
 type TaskPatch struct {
 	Covers               json.RawMessage `json:"covers,omitempty"`
 	Slug                 *string         `json:"slug,omitempty"`
@@ -325,6 +344,9 @@ type TaskPatch struct {
 }
 
 // CommentAddParams mirrors WrkqCommentAddParams.
+// To test whether a key was used, send only body and idempotencyKey. WRKQ_CONFLICT
+// means it was; WRKQ_VALIDATION for task and container means it was not. Neither
+// writes anything.
 type CommentAddParams struct {
 	Task           string         `json:"task,omitempty"`
 	Container      string         `json:"container,omitempty"`
@@ -338,6 +360,7 @@ type CommentAddParams struct {
 }
 
 // CommentListParams mirrors WrkqCommentListParams.
+// Limit defaults to 50 and is capped at 500 without an error.
 type CommentListParams struct {
 	Task           string `json:"task,omitempty"`
 	Container      string `json:"container,omitempty"`
@@ -471,6 +494,7 @@ type WrkqAttachmentListResult struct {
 }
 
 // AttachmentAddParams mirrors WrkqAttachmentAddParams.
+// Path is read on the server's filesystem. A remote caller must use addBytes.
 type AttachmentAddParams struct {
 	Task           string `json:"task"`
 	Path           string `json:"path"`
@@ -481,6 +505,7 @@ type AttachmentAddParams struct {
 }
 
 // AttachmentListParams mirrors WrkqAttachmentListParams.
+// Limit defaults to 50 and is capped at 500 without an error.
 type AttachmentListParams struct {
 	Task   string `json:"task"`
 	Limit  int    `json:"limit,omitempty"`
@@ -543,6 +568,9 @@ type AttachmentAddBytesParams struct {
 // WrkqAttachmentAddBytesResult is the per-chunk upload ack. While the upload is
 // in progress (not yet final) only uploadId/seq/bytesReceived/committed=false are
 // set; the finalizing chunk additionally carries the committed WrkqAttachment.
+// Check committed on every chunk: a repeated idempotencyKey answers committed=true
+// on the first one, and the rest must not be sent. A chunk out of order discards
+// the upload.
 type WrkqAttachmentAddBytesResult struct {
 	UploadID      string          `json:"uploadId"`
 	Seq           int             `json:"seq"`
@@ -684,6 +712,7 @@ type ContainerShowParams struct {
 }
 
 // ContainerListParams mirrors WrkqContainerListParams.
+// Limit defaults to 50 and is capped at 500 without an error.
 type ContainerListParams struct {
 	Project         string `json:"project,omitempty"`
 	IncludeArchived bool   `json:"includeArchived,omitempty"`
@@ -702,6 +731,8 @@ type ProjectSetRootParams struct {
 }
 
 // ProjectSetShortParams assigns or clears the input alias for one top-level project.
+// short must not equal any top-level slug or another short. It works as the first
+// path segment in any selector; results always use the full path.
 type ProjectSetShortParams struct {
 	Project    string  `json:"project"`
 	Short      *string `json:"short"`
@@ -736,6 +767,7 @@ type ContainerCampaignConvertParams struct {
 
 // ContainerCampaignUpdateParams edits campaign content. Pointer fields retain
 // omitted-vs-explicit-empty semantics.
+// labels replaces the whole list: [] clears it, and null counts as not sent.
 type ContainerCampaignUpdateParams struct {
 	Container     string    `json:"container"`
 	Description   *string   `json:"description,omitempty"`
@@ -753,6 +785,9 @@ type ContainerCampaignActivateParams struct {
 }
 
 // ContainerCampaignCloseParams declares a draft/active campaign terminal.
+// A draft can only be cancelled. completed is refused with WRKQ_WRONG_STATE while
+// data.stragglers are open; missingOutcomes never blocks. A closed campaign keeps
+// its members, lets them leave and accepts no new ones.
 type ContainerCampaignCloseParams struct {
 	Container  string `json:"container"`
 	State      string `json:"state"`
@@ -779,6 +814,8 @@ type WrkqCampaignTransitionResult struct {
 
 // ContainerCampaignPortfolioParams selects the complete campaign aggregate
 // snapshot. Empty States defaults to draft+active.
+// The newest campaign comes first and there is no paging. Archived campaigns are
+// left out unless includeArchived is set.
 type ContainerCampaignPortfolioParams struct {
 	States          []string `json:"states,omitempty"`
 	IncludeArchived bool     `json:"includeArchived,omitempty"`
@@ -831,6 +868,9 @@ type ContainerMoveParams struct {
 // event family) and {"url":...,"events":[...]} (narrowed to those classes) — so
 // pre-existing string-array callers keep working unchanged. Removal matches by
 // URL, which drops a structured entry as readily as a bare one.
+// Event classes are task, workflow, container, promise and envelope. An unknown
+// name is stored and never matches. Adding a URL that is present replaces its
+// events. all=true skips archived containers.
 type ContainerWebhookSetParams struct {
 	Container         string                    `json:"container,omitempty"`
 	All               bool                      `json:"all,omitempty"`
@@ -919,6 +959,9 @@ type WrkqContainerDeleteRecursiveResult struct {
 }
 
 // WorkflowInstancesViewParams selects a read-only cross-task bootstrap page.
+// Statuses default to open, active and waiting; an empty array matches nothing.
+// Limit defaults to 500 and must be 1..500. Order is (createdAt, id). An unknown
+// task selector is WRKQ_NOT_FOUND.
 type WorkflowInstancesViewParams struct {
 	Statuses []string `json:"statuses,omitempty"`
 	Tasks    []string `json:"tasks,omitempty"`

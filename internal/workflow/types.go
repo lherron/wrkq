@@ -465,6 +465,10 @@ type RoleBinding struct {
 	BoundAt      string `json:"boundAt"`
 }
 
+// EventQueryParams selects workflow events across instances. EventType defaults
+// to workflow.transitioned. Limit defaults to 100 and is capped at 500. Order is
+// (createdAt, id): deduplicate on event id. BoundRole uses the role bindings as
+// they are now, not as they were at the event.
 type EventQueryParams struct {
 	EventType           string   `json:"eventType,omitempty"`
 	Project             string   `json:"project,omitempty"`
@@ -697,6 +701,10 @@ type HookCatalog struct {
 	EffectHandlers map[string]HookSpec `json:"effectHandlers,omitempty"`
 }
 
+// HookSpec is one catalog entry. timeoutMs defaults to five minutes, but wrkqd
+// refuses a hook over 25 seconds, so a hook that it runs must set timeoutMs. The
+// catalog stored with the template decides, and wrkqd's own catalog must have the
+// same hash.
 type HookSpec struct {
 	Kind           string              `json:"kind"`
 	Argv           []string            `json:"argv"`

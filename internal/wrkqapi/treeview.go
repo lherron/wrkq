@@ -376,7 +376,7 @@ func (a *API) buildTreeNode(ctx context.Context, path string, maxDepth int, filt
 			}
 			node.AllTasksCompleted = !open
 		}
-		// T-08216 §8: count EVERY built child, appended or pruned. This line is
+		// Count EVERY built child, appended or pruned. This line is
 		// the whole fix; the value was already computed and then discarded when
 		// the child failed shouldShowContainer below.
 		if !node.AllTasksCompleted {

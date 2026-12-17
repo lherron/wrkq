@@ -17,7 +17,7 @@ import (
 // `condition != ""` branch, so `wrkq monitor watch <selector> --timeout 3s`
 // accepted both flags and then followed forever. Both clocks must bound a
 // follow that named no --until, on a room selector (the P-xxxxx room key a
-// supervisor arms, T-07612 §3.4) and on a task selector alike — a room selector
+// supervisor arms) and on a task selector alike — a room selector
 // has no other in-CLI bound at all, because --until terminal refuses room
 // selectors.
 //

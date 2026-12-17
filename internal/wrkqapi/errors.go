@@ -2,7 +2,7 @@ package wrkqapi
 
 import "fmt"
 
-// Stable machine-readable error codes (docs/wrkq-wrkf-rpc.md §5).
+// Stable machine-readable error codes.
 const (
 	CodeNotFound         = "WRKQ_NOT_FOUND"
 	CodeValidation       = "WRKQ_VALIDATION"
@@ -78,7 +78,7 @@ func NewNotFoundError(ref, kind string) *DomainError {
 }
 
 // NewValidationError reports malformed params or an invalid mutation
-// (WRKQ_VALIDATION). data should follow the structured validation shape (§5).
+// (WRKQ_VALIDATION). data should follow the structured validation shape.
 func NewValidationError(msg string, data any) *DomainError {
 	if msg == "" {
 		msg = "validation failed"
@@ -153,7 +153,7 @@ func NewBusyError(err error) *DomainError {
 // NewInternalError wraps an unclassified failure (WORKRPC_INTERNAL). A SQLite
 // busy/locked contention error is reclassified to the typed, retryable
 // WRKQ_DB_BUSY so contention never surfaces as a generic internal error
-// (docs/wrkq-wrkf-rpc.md §5; T-05066).
+// (T-05066).
 func NewInternalError(err error) *DomainError {
 	if isSQLiteBusy(err) {
 		return NewBusyError(err)

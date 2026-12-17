@@ -1,5 +1,8 @@
 package wrkfapi
 
+// TransitionApplyParams never runs hooks. Call wrkf.check.run first and pass its
+// run ids in checkIds. A verdict is refused if the task, evidence or obligations
+// changed since.
 type TransitionApplyParams struct {
 	TaskSelector   string   `json:"task"`
 	InstanceID     string   `json:"instanceId,omitempty"`

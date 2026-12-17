@@ -54,7 +54,7 @@ func ValidateSnapshot(snap *snapshot.Snapshot) error {
 	return nil
 }
 
-// validateSnapshotInvariants checks all domain invariants per PATCH-MODE.md §3.5.
+// validateSnapshotInvariants checks all domain invariants.
 func validateSnapshotInvariants(snap *snapshot.Snapshot) []string {
 	var errors []string
 

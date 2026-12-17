@@ -1,7 +1,5 @@
 /**
  * wrkq/comment.ts — comment DTOs (wrkq.comment.*).
- *
- * Mirrors docs/wrkq-wrkf-rpc.md §6.2 and §7.
  */
 
 export type WrkqCommentKind = "blocker" | "decision" | "postmortem" | "digest";

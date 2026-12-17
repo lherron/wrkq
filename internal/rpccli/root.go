@@ -160,7 +160,7 @@ func Execute() error {
 }
 
 // ExecuteAs runs the RPC-backed CLI under a specific executable name, through
-// the shared help/error funnel (CLI standard §1, §4).
+// the shared help/error funnel.
 func ExecuteAs(commandName string) error {
 	prof := startProfile()
 	defer prof.report(os.Stderr)
@@ -168,7 +168,7 @@ func ExecuteAs(commandName string) error {
 		clifunnel.Options{NotFoundHint: wrkqNotFoundHint, OutputModes: wrkqOutputModes})
 }
 
-// wrkqOutputModes is the --output vocabulary shared by wrkq and wrkc (§9).
+// wrkqOutputModes is the --output vocabulary shared by wrkq and wrkc.
 var wrkqOutputModes = []string{"table", "human", "json", "ndjson", "porcelain", "yaml", "tsv", "raw"}
 
 func newStubCmd(mc mirroredCommand) *cobra.Command {

@@ -13,7 +13,7 @@
 //  5. //nolint:all                                    → FINDING
 //  6. ticketed multi-rule ARCH-EXCEPTION              → NO finding + counted once per rule
 //  7. vendor fixture ignored when "vendor" excluded   → IGNORED by Scan
-//  8. diagnostic conformance §3                       → message contains required fields
+//  8. diagnostic format                               → message contains required fields
 package suppressionlint_test
 
 import (
@@ -204,7 +204,7 @@ func ValidMulti() {
 	}
 }
 
-// ── Diagnostic conformance (§3) ───────────────────────────────────────────────
+// ── Diagnostic format ──────────────────────────────────────────────────────────
 //
 // Every Finding.Message must contain:
 //   - the exact sanctioned syntax: ARCH-EXCEPTION(T-  (so the reader knows the channel)
@@ -212,7 +212,7 @@ func ValidMulti() {
 //   - fix/resolve guidance:        "resolve" or "fix" or "FIX"
 //
 // Finding.File and Finding.Line are tested by the unit tests above; Message carries the
-// remaining §3 fields (expected-vs-got, rationale, channel syntax).
+// remaining fields (expected-vs-got, rationale, channel syntax).
 
 // 8. Diagnostic conformance on each violation kind.
 func TestScanSource_DiagnosticConformance(t *testing.T) {
@@ -264,7 +264,7 @@ func TestScanSource_DiagnosticConformance(t *testing.T) {
 	}
 }
 
-// checkConformance asserts §3 diagnostic requirements on a single Finding.
+// checkConformance asserts the diagnostic format of a single Finding.
 func checkConformance(t *testing.T, idx int, file string, f suppressionlint.Finding) {
 	t.Helper()
 

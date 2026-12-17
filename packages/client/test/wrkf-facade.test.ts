@@ -2,7 +2,6 @@
  * wrkf-facade.test.ts — wrkf namespace facade.
  *
  * Unit tests over the in-memory FakeTransport; no subprocess, no I/O.
- * Contract: docs/wrkq-wrkf-rpc.md §4, §5, §6, §7.
  */
 
 import { describe, expect, test } from "bun:test";
@@ -275,7 +274,7 @@ describe("wrkf namespace", () => {
     expect(result.hasMore).toBe(true);
   });
 
-  test("evidence.add forwards runId and provenance (spec §9.7)", async () => {
+  test("evidence.add forwards runId and provenance", async () => {
     const transport = new FakeTransport().onResult("wrkf.evidence.add", {
       id: "ev_1",
       kind: "implementation",

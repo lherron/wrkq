@@ -1,7 +1,5 @@
 /**
  * wrkf/template.ts — workflow template registry (wrkf.workflow.*).
- *
- * Mirrors docs/wrkq-wrkf-rpc.md §6.3 and §7.
  */
 
 export interface WrkfWorkflowTemplateSummary {

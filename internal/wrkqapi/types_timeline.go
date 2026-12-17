@@ -5,6 +5,9 @@ import "encoding/json"
 // ContainerTimelineViewParams selects one container-neutral composite snapshot.
 // Cursor is opaque and carries both the event high-water fence and last emitted
 // event id so later pages exclude concurrent appends.
+// With only container, cursor and limit set, the stream leaves out messages,
+// project events, claims and edits. Set any other field, such as order "asc", to
+// get them. Limit defaults to 100, maximum 1000.
 type ContainerTimelineViewParams struct {
 	Container   string   `json:"container"`
 	Cursor      string   `json:"cursor,omitempty"`
@@ -141,6 +144,8 @@ type WrkqTimelineContainerState struct {
 
 // WrkqTimelineEntry is a discriminated event projection. One detail object
 // matching Type is populated; a task.created entry may also carry Requester.
+// campaignUuid and containerUuid are where the event happened, not where the task
+// is now.
 type WrkqTimelineEntry struct {
 	Type           string                      `json:"type"`
 	EventID        int64                       `json:"eventId"`

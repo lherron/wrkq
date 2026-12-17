@@ -1,7 +1,5 @@
 /**
  * wrkf/transition.ts — transition apply (wrkf.transition.*).
- *
- * Mirrors docs/wrkq-wrkf-rpc.md §6.3 and §7.
  */
 
 import type { WrkfEffect } from "./effect.js";
@@ -14,7 +12,7 @@ export interface WrkfTransitionApplyParams {
   transition: string;
   role?: string;
   principal_ref?: string;
-  /** CAS precondition; see docs/wrkq-wrkf-rpc.md §8.3. */
+  /** CAS precondition on the instance revision; a mismatch is WRKF_STALE_REVISION. */
   expectRevision?: number;
   idempotencyKey?: string;
   /** Persisted run ids returned by check.run; input hashes are revalidated at commit. */

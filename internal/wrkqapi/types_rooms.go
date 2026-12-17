@@ -97,22 +97,24 @@ type WrkqEnvelope struct {
 	From       WrkqEnvelopeParty  `json:"from"`
 	To         *WrkqEnvelopeParty `json:"to"`
 	// ReplyTo is the exact --to token that answers THIS envelope: the sender's
-	// scope handle when it has one, else its scope-less principal. HRC's §7
+	// scope handle when it has one, else its scope-less principal. HRC's
 	// reply line prints it verbatim. A bare name must never be printed in its
 	// place: bare names resolve per room, and reply-is-ack keys on scopes, so a
 	// bare reply line can address a seat that never asked (T-07638).
-	ReplyTo       string  `json:"replyTo"`
-	Obligation    string  `json:"obligation"`
-	Body          string  `json:"body"`
-	TaskID        *string `json:"taskId,omitempty"`
-	State         string  `json:"state"`
-	Terminal      bool    `json:"terminal"`
-	ExpiresAt     *string `json:"expiresAt,omitempty"`
-	Delivery      string  `json:"delivery"`
+	ReplyTo    string  `json:"replyTo"`
+	Obligation string  `json:"obligation"`
+	Body       string  `json:"body"`
+	TaskID     *string `json:"taskId,omitempty"`
+	State      string  `json:"state"`
+	Terminal   bool    `json:"terminal"`
+	ExpiresAt  *string `json:"expiresAt,omitempty"`
+	Delivery   string  `json:"delivery"`
+	// FailureReason is undeliverable, runtime_terminated, ignored, unconfirmed or legacy.
 	FailureReason *string `json:"failureReason,omitempty"`
 	// FailureDetail is the bounded detail stored on envelope.failed.
 	FailureDetail *string `json:"failureDetail,omitempty"`
-	// DischargedBy names the reply envelope recorded on envelope.acked.
+	// DischargedBy names the reply envelope recorded on envelope.acked. It is
+	// absent for operator acks, waits and replies older than the field.
 	DischargedBy *string `json:"dischargedBy,omitempty"`
 	RetryAt      *string `json:"retryAt,omitempty"`
 	DeferReason  *string `json:"deferReason,omitempty"`
@@ -224,7 +226,7 @@ type WrkqEnvelopeInboxView struct {
 }
 
 // WrkqEnvelopePresentResult is what HRC gets back after recording a
-// presentation. HistoryHint carries the §7 `history:` cue decision, which is
+// presentation. HistoryHint carries the `history:` cue decision, which is
 // keyed to the RUNTIME and not the generation: /quit clears continuation without
 // rotating the generation, so every post-quit runtime is cold and gets the cue.
 type WrkqEnvelopePresentResult struct {
@@ -253,7 +255,7 @@ type WrkqEnvelopePendingView struct {
 // ─── params ───────────────────────────────────────────────────────────────────
 
 // RoomSayParams is the single write verb of the collaboration ledger. Ref is
-// resolved by the §4 routing table; To is the addressee list that fans out.
+// resolved by the routing table (routeSay); To is the addressee list that fans out.
 // Note records addressed mail that is never presented: it is written terminal
 // (acked, reason note_recorded), and like fyi a reply is the ack.
 type RoomSayParams struct {
@@ -429,7 +431,7 @@ type EnvelopePendingViewParams struct {
 	// IncludeFyi additionally reports pending fyi envelopes in Items. It is a
 	// request parameter, not a feature flag: the default read is the wake set
 	// and stays obligation-only. A fyi never enters Blocking and never summons;
-	// gating presentation to a live generation is the consumer's half of §5.
+	// gating presentation to a live generation is the consumer's job.
 	IncludeFyi   bool   `json:"includeFyi,omitempty"`
 	PrincipalRef string `json:"principalRef,omitempty"`
 	ScopeRef     string `json:"scopeRef,omitempty"`
@@ -466,6 +468,9 @@ type WrkqEnvelopeBirth struct {
 }
 
 // EnvelopeListViewParams selects a bounded, side-effect-free ledger page.
+// States default to pending, presented and deferred, or to every state when ids is
+// set. Unknown ids are left out and an empty array matches nothing. Limit defaults
+// to 500 and must be 1..500. Overdue envelopes keep their stored state.
 type EnvelopeListViewParams struct {
 	States []string `json:"states,omitempty"`
 	IDs    []string `json:"ids,omitempty"`

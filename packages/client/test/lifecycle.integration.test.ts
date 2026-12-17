@@ -1,6 +1,6 @@
 /**
  * lifecycle.integration.test.ts — agent-loop-ready flow against the REAL
- * `wrkq rpc --stdio` and `wrkf rpc --stdio` binaries (spec §14), through
+ * `wrkq rpc --stdio` and `wrkf rpc --stdio` binaries, through
  * @wrkq/client only. The lifecycle runs once per entrypoint: both must show
  * the same observable behavior (task ids, transition outcome, effect kinds,
  * and domain codes on stale CAS and a wrong lease token).

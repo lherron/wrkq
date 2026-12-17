@@ -2,7 +2,7 @@ package rpccli
 
 import "strings"
 
-// Not-found hints for the wrkq, wrkc and wrkp binaries (CLI standard §4): the
+// Not-found hints for the wrkq, wrkc and wrkp binaries (CLI standard): the
 // valid selector forms for the missing kind and the command that lists real
 // candidates, in each binary's own vocabulary. clifunnel appends the hint after
 // the unchanged "<kind> not found: <ref>" line.

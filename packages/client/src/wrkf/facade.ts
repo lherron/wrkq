@@ -5,7 +5,7 @@
  * factory (src/client.ts). Subpath export `@wrkq/client/wrkf` re-exports this
  * type plus the wrkf DTOs.
  *
- * Mirrors docs/wrkq-wrkf-rpc.md §6.3. There is no task-mutation surface here:
+ * There is no task-mutation surface here:
  * `wrkf.*` may reference a `task` selector only to resolve the attached
  * instance.
  */

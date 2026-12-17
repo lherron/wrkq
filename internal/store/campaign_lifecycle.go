@@ -13,6 +13,8 @@ import (
 	"github.com/lherron/wrkq/internal/webhooks"
 )
 
+// Campaigns deliberately have no owner, schedule or priority. Progress,
+// footprint and last activity are computed on read and never stored.
 const (
 	CampaignStateDraft     = "draft"
 	CampaignStateActive    = "active"

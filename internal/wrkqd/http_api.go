@@ -78,6 +78,9 @@ func (s *daemonServer) allowMethod(w http.ResponseWriter, r *http.Request, metho
 	return true
 }
 
+// handleWorkRPC serves /v1/rpc. X-Wrkq-Principal-Ref and X-Wrkq-Scope-Ref set
+// the default writer. They are the caller's claim, not proof of identity, and a
+// method's own scopeRef wins.
 func (s *daemonServer) handleWorkRPC(w http.ResponseWriter, r *http.Request) {
 	if !s.allowMethod(w, r, http.MethodPost) {
 		return
