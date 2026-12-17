@@ -85,18 +85,21 @@ func newContainerSetCmd() *cobra.Command {
 		Short: "Update container fields",
 		Long: `Update container configuration fields.
 
-A webhook subscription is either a bare URL (receives every event family) or a
-URL narrowed to one or more event classes: task, workflow, container — or an
-exact event name. --webhook-events narrows every URL passed with --webhook-url /
---add-webhook-url in the same invocation; --webhook-urls takes the stored JSON
-form directly and may mix bare and narrowed entries.
+A webhook subscription is a bare URL (receives every event family) or a URL
+narrowed to event classes: task, workflow, container, promise, collaboration
+(rooms and envelopes) — or an exact event name. --webhook-events narrows every
+--webhook-url / --add-webhook-url in the same invocation; --webhook-urls takes
+the stored JSON, which may mix both forms. Re-adding a URL replaces its narrowing.
+
+URL placeholders by class; one from another class is sent literally:
+  task, workflow  {ticket_id} {project_id}
+  container       {campaign_id} {campaign_uuid} {campaign_path}
+  promise         {promise_id} {promise_uuid}
+  collaboration   {envelope_id} {envelope_uuid} {room_key}
 
 Examples:
-  wrkq container set inbox --webhook-urls '["http://localhost/hook/{ticket_id}"]'
   wrkq container set inbox --webhook-urls '[{"url":"http://localhost/hook","events":["container"]}]'
   wrkq container set P-00001 --webhook-url http://localhost/hook/{ticket_id}
-  wrkq container set inbox --webhook-url http://localhost/hook --webhook-events container
-  wrkq container set inbox --add-webhook-url http://localhost/hook2
   wrkq container set inbox --add-webhook-url http://localhost/hook2 --webhook-events task,workflow
   wrkq container set inbox --remove-webhook-url http://localhost/old-hook
   wrkq container set --all --remove-webhook-url http://localhost/old-hook
@@ -118,7 +121,7 @@ Examples:
 	cmd.Flags().StringArrayVar(&webhookURL, "webhook-url", nil, "Webhook URL (repeatable)")
 	cmd.Flags().StringArrayVar(&addWebhookURL, "add-webhook-url", nil, "Add webhook URL to existing list (repeatable)")
 	cmd.Flags().StringArrayVar(&removeWebhookURL, "remove-webhook-url", nil, "Remove webhook URL from existing list, matched by URL (repeatable)")
-	cmd.Flags().StringSliceVar(&webhookEvents, "webhook-events", nil, "Narrow --webhook-url/--add-webhook-url to these event classes (task, workflow, container) or exact event names")
+	cmd.Flags().StringSliceVar(&webhookEvents, "webhook-events", nil, "Narrow --webhook-url/--add-webhook-url to these event classes (task, workflow, container, promise, collaboration) or exact event names")
 	cmd.Flags().Int64Var(&ifMatch, "if-match", 0, "Conditional update (etag)")
 	cmd.Flags().BoolVar(&all, "all", false, "Apply to all containers")
 	return cmd

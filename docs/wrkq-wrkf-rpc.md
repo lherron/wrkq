@@ -2012,11 +2012,12 @@ lines). There is **no** `--project` scoping (the target is always the root) and
 **no** `--if-match` flag (legacy has no CAS here).
 
 Campaign state transitions use the separate, container-native
-[`wrkq.campaign-transition.v1`](campaign-webhook.md) payload. They are
-post-commit best-effort hints with the committed event id as the idempotency
-key. The `container` subscription family is disjoint from `task`; bare/empty/all
-subscriptions continue to receive every family. The downstream closed-without-
-digest sweep is the delivery guarantee because v1 has no webhook outbox.
+`wrkq.campaign-transition.v1` payload (`CampaignPayload` in
+`internal/webhooks/webhooks.go`). They are post-commit best-effort hints with the
+committed event id as the idempotency key. The `container` subscription family
+is disjoint from `task`; bare/empty/all subscriptions continue to receive every
+family. There is no webhook outbox, so a consumer that must not miss a
+transition reads the event log.
 
 #### Task-workflow methods
 

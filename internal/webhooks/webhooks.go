@@ -152,6 +152,11 @@ type Payload struct {
 // CampaignPayload is the container-native campaign transition webhook. It is
 // intentionally independent from the task-shaped Payload: consumers never
 // receive synthetic ticket/project fields for a container mutation.
+//
+// Webhooks have no outbox and no retry, so a delivery can be lost or repeated.
+// Receivers dedupe on IdempotencyKey, and one that must not miss a transition
+// reads the event log. A null OldCampaignState means a plain container became
+// a campaign.
 type CampaignPayload struct {
 	SchemaVersion    string  `json:"schema_version"`
 	Event            string  `json:"event"`
@@ -860,7 +865,7 @@ func normalizeWebhookURLs(urls []webhookSubscription, payload webhookTargetPaylo
 
 func subscriptionMatchesEvent(sub webhookSubscription, event string) bool {
 	if len(sub.Events) == 0 {
-		// No explicit events => receive everything (task + workflow + container).
+		// No explicit events => receive every family.
 		return true
 	}
 	for _, allowed := range sub.Events {

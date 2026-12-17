@@ -1091,7 +1091,7 @@
               },
               {
                 "name": "webhook-events",
-                "usage": "Narrow --webhook-url/--add-webhook-url to these event classes (task, workflow, container) or exact event names",
+                "usage": "Narrow --webhook-url/--add-webhook-url to these event classes (task, workflow, container, promise, collaboration) or exact event names",
                 "type": "stringSlice",
                 "default": "[]",
                 "hidden": false
