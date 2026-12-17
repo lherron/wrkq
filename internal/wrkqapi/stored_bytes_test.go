@@ -348,7 +348,7 @@ func TestCallerUploadReplay(t *testing.T) {
 	for _, content := range []string{"REVG", "QUJDRA==", ""} {
 		p.Content = content
 		_, err = f.api.AttachmentAddBytes(ctx, p)
-		if e, ok := err.(Error); !ok || e.Code() != CodeConflict {
+		if e, ok := err.(Error); !ok || e.Code() != CodeConflict || e.Retryable() {
 			t.Errorf("different content %q: %v", content, err)
 		}
 	}
@@ -368,7 +368,7 @@ func TestCallerUploadReplay(t *testing.T) {
 			if err != nil || !end.Committed || end.Attachment.ID != first.Attachment.ID {
 				t.Fatalf("rechunked replay: %v", err)
 			}
-		} else if e, ok := err.(Error); !ok || e.Code() != CodeConflict {
+		} else if e, ok := err.(Error); !ok || e.Code() != CodeConflict || e.Retryable() {
 			t.Errorf("changed suffix: %v", err)
 		}
 	}

@@ -344,7 +344,7 @@ func (a *API) finalizeUpload(ctx context.Context, uploadID string, up *attachmen
 			return nil, NewInternalError(err)
 		}
 		if stored.SizeBytes != up.received || stored.Checksum != checksum || hex.EncodeToString(up.replayHash.Sum(nil)) != checksum {
-			return nil, NewConflictError("upload key already used with different bytes", map[string]any{"idempotencyKey": up.idemKey, "attachmentId": prior.ID})
+			return nil, newError(CodeConflict, "upload key already used with different bytes", false, map[string]any{"idempotencyKey": up.idemKey, "attachmentId": prior.ID}, nil)
 		}
 		return prior, nil
 	}

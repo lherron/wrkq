@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
-	"os"
 	"strings"
 	"sync"
 
@@ -213,8 +212,10 @@ func runCp(cmd *cobra.Command, args []string, f cpFlags) error {
 	results := []cpResult{}
 	var resultsMu sync.Mutex
 	uuids := make([]string, len(sourceTasks))
+	labels := make(map[string]string, len(sourceTasks))
 	for i, st := range sourceTasks {
 		uuids[i] = st.uuid
+		labels[st.uuid] = st.selector
 	}
 	result := op.Execute(uuids, func(taskUUID string) error {
 		params := map[string]any{
@@ -250,41 +251,57 @@ func runCp(cmd *cobra.Command, args []string, f cpFlags) error {
 		return nil
 	})
 
-	if f.asJSON && result.Failed > 0 && result.Succeeded == 0 {
-		return result.Errors[0].Error
-	}
-	if machineJSON {
-		enc := json.NewEncoder(cmd.OutOrStdout())
+	// Render successful copies first. Every format shares the same failure path.
+	out := cmd.OutOrStdout()
+	switch {
+	case f.asJSON && result.Succeeded == 0 && result.Failed > 0:
+	// The CLI error funnel emits one JSON object on stderr.
+	case machineJSON:
+		enc := json.NewEncoder(out)
 		enc.SetIndent("", "  ")
-		return enc.Encode(results)
-	}
-	if f.ndjson {
-		enc := json.NewEncoder(cmd.OutOrStdout())
+		if err := enc.Encode(results); err != nil {
+			return err
+		}
+	case f.ndjson:
+		enc := json.NewEncoder(out)
 		for _, r := range results {
-			if eerr := enc.Encode(r); eerr != nil {
-				return eerr
+			if err := enc.Encode(r); err != nil {
+				return err
 			}
 		}
-		return nil
-	}
-	if f.porcelain || f.one || f.zero {
+	case f.porcelain || f.one || f.zero:
 		delimiter := "\n"
 		if f.zero {
 			delimiter = "\x00"
 		}
 		for _, r := range results {
-			fmt.Fprintf(cmd.OutOrStdout(), "%s%s", r.DestID, delimiter)
+			fmt.Fprint(out, r.DestID, delimiter)
 		}
-		return nil
+	default:
+		for _, r := range results {
+			fmt.Fprintf(out, "✓ %s copied to %s\n", r.SourceID, r.DestID)
+		}
 	}
 
-	result.PrintSummary(cmd.OutOrStdout())
-
 	if result.Failed > 0 {
+		code := 1
 		if f.continueOnError {
-			os.Exit(5) // Partial success
+			code = 5
 		}
-		os.Exit(1)
+		if f.asJSON && result.Succeeded == 0 {
+			if len(result.Errors) == 1 {
+				return exitError(code, result.Errors[0].Error)
+			}
+			messages := make([]string, 0, len(result.Errors))
+			for _, failure := range result.Errors {
+				messages = append(messages, fmt.Sprintf("%s: %v", labels[failure.Item], failure.Error))
+			}
+			return exitError(code, fmt.Errorf("copy failed: %s", strings.Join(messages, ", ")))
+		}
+		for _, failure := range result.Errors {
+			fmt.Fprintf(cmd.ErrOrStderr(), "Error: %s: %v\n", labels[failure.Item], failure.Error)
+		}
+		return exitErrorReported(code, result.Errors[0].Error)
 	}
 	return nil
 }
