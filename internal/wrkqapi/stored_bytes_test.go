@@ -326,3 +326,57 @@ func TestSimultaneousUploadsOfOneNameKeepTheWinnersBytes(t *testing.T) {
 		t.Fatalf("stored bytes = %q, want ab", body)
 	}
 }
+
+func TestCallerNoAttachmentDirectory(t *testing.T) {
+	f, root := newStoredBytesFixture(t)
+	f.api.attachDir = ""
+	t.Chdir(root)
+	_, err := upload(f.api, f.loneTaskID, "empty.txt", "agent:cody", "hello")
+	if e, ok := err.(Error); !ok || e.Code() != CodeValidation || len(storedFiles(t, root)) != 0 {
+		t.Fatalf("missing directory: %v", err)
+	}
+}
+
+func TestCallerUploadReplay(t *testing.T) {
+	f, root := newStoredBytesFixture(t)
+	ctx := context.Background()
+	p := AttachmentAddBytesParams{Task: f.loneTaskID, Filename: "test.txt", Actor: "agent:cody", Final: true, Content: "QUJD", IdempotencyKey: "upload"}
+	first, err := f.api.AttachmentAddBytes(ctx, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, content := range []string{"REVG", "QUJDRA==", ""} {
+		p.Content = content
+		_, err = f.api.AttachmentAddBytes(ctx, p)
+		if e, ok := err.(Error); !ok || e.Code() != CodeConflict {
+			t.Errorf("different content %q: %v", content, err)
+		}
+	}
+	p.Content = "QUJD"
+	same, err := f.api.AttachmentAddBytes(ctx, p)
+	if err != nil || same.Attachment.ID != first.Attachment.ID {
+		t.Fatalf("same content: %v", err)
+	}
+	p.Content, p.Final = "QQ==", false
+	for _, suffix := range []string{"QkM=", "QkQ="} {
+		begin, err := f.api.AttachmentAddBytes(ctx, p)
+		if err != nil || begin.Committed {
+			t.Fatalf("premature replay: %+v %v", begin, err)
+		}
+		end, err := f.api.AttachmentAddBytes(ctx, AttachmentAddBytesParams{UploadID: begin.UploadID, Seq: 1, Final: true, Content: suffix})
+		if suffix == "QkM=" {
+			if err != nil || !end.Committed || end.Attachment.ID != first.Attachment.ID {
+				t.Fatalf("rechunked replay: %v", err)
+			}
+		} else if e, ok := err.(Error); !ok || e.Code() != CodeConflict {
+			t.Errorf("changed suffix: %v", err)
+		}
+	}
+	files := storedFiles(t, root)
+	if len(files) != 1 {
+		t.Fatal(files)
+	}
+	if b, err := os.ReadFile(filepath.Join(root, files[0])); err != nil || string(b) != "ABC" {
+		t.Fatalf("stored %q: %v", b, err)
+	}
+}

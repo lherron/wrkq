@@ -162,8 +162,9 @@ func (a *API) attachmentAddBytesBegin(ctx context.Context, p AttachmentAddBytesP
 		return nil, aerr
 	}
 
-	// Idempotency replay BEFORE any file/row mutation, keyed on the begin params
-	// (task/filename/mime) so a replayed single-shot upload returns the prior DTO.
+	// The key identifies the begin metadata. Check the entire byte stream
+	// at finalization, including retries that use different chunk boundaries.
+	var replay *WrkqAttachment
 	var requestHash string
 	if p.IdempotencyKey != "" {
 		hp := p
@@ -180,13 +181,7 @@ func (a *API) attachmentAddBytesBegin(ctx context.Context, p AttachmentAddBytesP
 			if uerr := json.Unmarshal(raw, &dto); uerr != nil {
 				return nil, NewInternalError(uerr)
 			}
-			return &WrkqAttachmentAddBytesResult{
-				UploadID:      "replayed",
-				Seq:           p.Seq,
-				BytesReceived: dto.SizeBytes,
-				Committed:     true,
-				Attachment:    &dto,
-			}, nil
+			replay = &dto
 		}
 	}
 
@@ -200,7 +195,7 @@ func (a *API) attachmentAddBytesBegin(ctx context.Context, p AttachmentAddBytesP
 	).Scan(&existing); scanErr != nil {
 		return nil, NewInternalError(scanErr)
 	}
-	if existing > 0 {
+	if existing > 0 && replay == nil {
 		var taskID string
 		_ = a.db.QueryRow("SELECT id FROM tasks WHERE uuid = ?", taskUUID).Scan(&taskID)
 		return nil, NewConflictError(
@@ -214,28 +209,33 @@ func (a *API) attachmentAddBytesBegin(ctx context.Context, p AttachmentAddBytesP
 		mimeType = attach.DetectMimeType(filename)
 	}
 
-	if eerr := attach.EnsureTaskDir(a.attachDir, taskUUID); eerr != nil {
-		return nil, NewInternalError(eerr)
-	}
-
-	tmpFile, terr := os.CreateTemp(attach.TaskDir(a.attachDir, taskUUID), ".upload-*")
-	if terr != nil {
-		return nil, NewInternalError(terr)
-	}
-
 	up := &attachmentUpload{
+		replay:      replay,
 		taskUUID:    taskUUID,
 		filename:    filename,
 		mimeType:    mimeType,
 		attr:        attr,
 		idemKey:     p.IdempotencyKey,
 		idemReqHash: requestHash,
-		tmpPath:     tmpFile.Name(),
-		file:        tmpFile,
-		nextSeq:     0,
-		maxBytes:    int64(a.attachMaxMB) * 1024 * 1024,
+
+		nextSeq:  0,
+		maxBytes: int64(a.attachMaxMB) * 1024 * 1024,
 	}
 
+	if replay != nil {
+		up.replayHash = sha256.New()
+	} else {
+		if eerr := attach.EnsureTaskDir(a.attachDir, taskUUID); eerr != nil {
+			return nil, NewInternalError(eerr)
+		}
+
+		tmpFile, terr := os.CreateTemp(attach.TaskDir(a.attachDir, taskUUID), ".upload-*")
+		if terr != nil {
+			return nil, NewInternalError(terr)
+		}
+
+		up.file, up.tmpPath = tmpFile, tmpFile.Name()
+	}
 	uploadID := uuid.NewString()
 	a.uploadsMu.Lock()
 	a.uploads[uploadID] = up
@@ -246,6 +246,9 @@ func (a *API) attachmentAddBytesBegin(ctx context.Context, p AttachmentAddBytesP
 		return nil, err
 	}
 	res.UploadID = uploadID
+	if replay != nil && res.Committed {
+		res.UploadID = "replayed"
+	}
 	return res, nil
 }
 
@@ -284,7 +287,11 @@ func (a *API) attachmentAddBytesWrite(ctx context.Context, uploadID string, up *
 			a.discardUpload(uploadID, up)
 			return nil, NewValidationError("invalid base64 chunk content", map[string]any{"field": "contentBase64"})
 		}
-		if _, werr := up.file.Write(decoded); werr != nil {
+		var dst io.Writer = up.file
+		if up.replay != nil {
+			dst = up.replayHash
+		}
+		if _, werr := dst.Write(decoded); werr != nil {
 			a.discardUpload(uploadID, up)
 			return nil, NewInternalError(werr)
 		}
@@ -325,6 +332,22 @@ func (a *API) finalizeUpload(ctx context.Context, uploadID string, up *attachmen
 	a.uploadsMu.Lock()
 	delete(a.uploads, uploadID)
 	a.uploadsMu.Unlock()
+
+	if prior := up.replay; prior != nil {
+
+		stored, err := a.loadAttachment(prior.UUID)
+		if err != nil {
+			return nil, err
+		}
+		checksum, err := checksumFile(attach.AbsolutePath(a.attachDir, stored.RelativePath))
+		if err != nil {
+			return nil, NewInternalError(err)
+		}
+		if stored.SizeBytes != up.received || stored.Checksum != checksum || hex.EncodeToString(up.replayHash.Sum(nil)) != checksum {
+			return nil, NewConflictError("upload key already used with different bytes", map[string]any{"idempotencyKey": up.idemKey, "attachmentId": prior.ID})
+		}
+		return prior, nil
+	}
 
 	cleanup := func() { _ = os.Remove(up.tmpPath) }
 

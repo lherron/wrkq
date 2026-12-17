@@ -2,6 +2,7 @@ package store
 
 import (
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -66,6 +67,37 @@ type ContainerRoomsError struct {
 
 func (e *ContainerRoomsError) Error() string {
 	return fmt.Sprintf("cannot delete container: it holds %d room(s) with %d envelope(s), and deleting it would destroy those conversations and every reply still owed in them; archive it instead", e.Rooms, e.Envelopes)
+}
+
+type ContainerCauseError struct{ TaskID, CauseID string }
+
+func (e *ContainerCauseError) Error() string {
+	return fmt.Sprintf("cannot delete task %s because surviving task %s names it as a cause", e.CauseID, e.TaskID)
+}
+
+// Use the exact impact set, including the same exclusions as the task purge.
+// Remove outgoing edges first so internal references never depend on deletion order.
+func detachPurgedCausesTx(tx *sql.Tx, taskUUIDs []string) error {
+	if len(taskUUIDs) == 0 {
+		return nil
+	}
+	ids, err := json.Marshal(taskUUIDs)
+	if err != nil {
+		return err
+	}
+	var blocked ContainerCauseError
+	err = tx.QueryRow(`WITH doomed AS (SELECT value FROM json_each(?))
+ SELECT t.id,c.id FROM task_causes tc
+ JOIN tasks t ON t.uuid=tc.task_uuid JOIN tasks c ON c.uuid=tc.caused_by_task_uuid
+ WHERE c.uuid IN doomed AND t.uuid NOT IN doomed ORDER BY t.id,c.id LIMIT 1`, string(ids)).Scan(&blocked.TaskID, &blocked.CauseID)
+	if err == nil {
+		return &blocked
+	}
+	if err != sql.ErrNoRows {
+		return err
+	}
+	_, err = tx.Exec("DELETE FROM task_causes WHERE task_uuid IN (SELECT value FROM json_each(?))", string(ids))
+	return err
 }
 
 func refuseExternalEnrollmentsTx(tx *sql.Tx, containerUUID string) error {
@@ -283,6 +315,9 @@ func (cs *ContainerStore) DeleteRecursiveWithAttribution(attr attribution.Attrib
 			if _, err := logTaskEvent(tx, ew, attr, task.UUID, "task.purged", nil, payload); err != nil {
 				return err
 			}
+		}
+		if err := detachPurgedCausesTx(tx, taskUUIDs); err != nil {
+			return err
 		}
 		if err := detachExternalSubtasksForParents(tx, attr, taskUUIDs); err != nil {
 			return err

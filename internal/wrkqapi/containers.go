@@ -688,6 +688,10 @@ func mapContainerStoreError(err error, selector string) error {
 			"field": shortConflict.Field, "value": shortConflict.Value, "holder": shortConflict.Holder,
 		})
 	}
+	var cause *store.ContainerCauseError
+	if errors.As(err, &cause) {
+		return NewValidationError(cause.Error(), map[string]any{"task": cause.TaskID, "causedBy": cause.CauseID})
+	}
 	var enrolled *store.CampaignDeleteBlockedError
 	if errors.As(err, &enrolled) {
 		return NewValidationError(enrolled.Error(), map[string]any{"container": selector, "members": campaignDiagnosticsDTO(enrolled.Members)})

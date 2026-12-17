@@ -82,6 +82,10 @@ func (a *API) TaskList(ctx context.Context, p TaskListParams) (*WrkqTaskListResu
 	} else if !p.IncludeDeleted {
 		where = append(where, "t.state != 'deleted'")
 	}
+	for _, label := range uniqueLabels(p.Labels) {
+		where = append(where, taskLabelClause)
+		args = append(args, label)
+	}
 	if len(p.Kind) > 0 {
 		ph, vals := inClause(p.Kind)
 		where = append(where, "t.kind IN ("+ph+")")

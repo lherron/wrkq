@@ -360,6 +360,9 @@ func (s *Service) ListActions(p ListActionsParams) ([]ActionRun, error) {
 
 func (s *Service) resolveActiveInstance(taskSelector, instanceID string) (*Instance, error) {
 	if strings.TrimSpace(instanceID) != "" {
+		if strings.TrimSpace(taskSelector) != "" {
+			return resolveInstanceSelectors(s.db, taskSelector, instanceID)
+		}
 		inst, err := instanceByIDQuery(s.db, instanceID)
 		if err != nil {
 			if err == sql.ErrNoRows || strings.Contains(err.Error(), "not found") {

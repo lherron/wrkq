@@ -250,10 +250,9 @@ func runCp(cmd *cobra.Command, args []string, f cpFlags) error {
 		return nil
 	})
 
-	// Output rendering mirrors legacy runCp EXACTLY, including its early returns:
-	// the machine-output modes return BEFORE the result.Failed exit-code check, so a
-	// single-source failure in machine mode is exit 0 with an empty/partial array —
-	// only the human-summary path maps failures to a non-zero exit.
+	if f.asJSON && result.Failed > 0 && result.Succeeded == 0 {
+		return result.Errors[0].Error
+	}
 	if machineJSON {
 		enc := json.NewEncoder(cmd.OutOrStdout())
 		enc.SetIndent("", "  ")

@@ -227,12 +227,19 @@ func actionLeaseConflictError(actionRunID string) error {
 // current seat must settle, or an expired claim must be explicitly succeeded
 // and its successor settled, before terminalizing/moving the instance.
 func activeRunGuardError(instanceID, transitionID string, runIDs []string) error {
-	return &wrkfError{
-		code:     wrkfCodeActiveRunGuard,
-		msg:      fmt.Sprintf("transition %s refused: instance %s has an active action run (%s); settle the current seat or settle an acknowledged successor first", transitionID, instanceID, strings.Join(runIDs, ",")),
-		field:    "transition",
-		expected: "no active action run on the instance",
-		fix:      "settle the active run with `wrkf action settle`; if its lease expired, inspect it, claim a successor with `wrkf action claim --prior-run <run-id>`, then settle the successor before resolving",
+	blockers := make([]Blocker, 0, len(runIDs))
+	for _, id := range runIDs {
+		blockers = append(blockers, Blocker{Kind: "active_run", Ref: id, Message: "Settle the active run before transitioning"})
+	}
+	return &TransitionBlockedError{
+		InstanceID: instanceID, Transition: transitionID, Blockers: blockers,
+		wrkfError: wrkfError{
+			code:     wrkfCodeActiveRunGuard,
+			msg:      fmt.Sprintf("transition %s refused: instance %s has an active action run (%s); settle the current seat or settle an acknowledged successor first", transitionID, instanceID, strings.Join(runIDs, ",")),
+			field:    "transition",
+			expected: "no active action run on the instance",
+			fix:      "settle the active run with `wrkf action settle`; if its lease expired, inspect it, claim a successor with `wrkf action claim --prior-run <run-id>`, then settle the successor before resolving",
+		},
 	}
 }
 

@@ -201,6 +201,11 @@ func (s *Service) AttachTask(taskSelector, templateRef, actor string, opts ...At
 			tpl.Initial.Status, nullIfEmpty(tpl.Initial.Phase), nullIfEmpty(tpl.Initial.Outcome),
 			fmt.Sprint(task.ETag), taskHash, now, now, nil)
 		if err != nil {
+			if strings.Contains(err.Error(), "UNIQUE constraint failed: workflow_instances.task_uuid") {
+				if live, lookupErr := activeInstanceByTaskUUIDQuery(tx, taskUUID); lookupErr == nil {
+					return validationError("task", fmt.Sprintf("task %s has live workflow instance %s", taskID, live.ID), "task without a live workflow", nil, "use supersede with that instance and revision to replace it")
+				}
+			}
 			return err
 		}
 		inst = &Instance{ID: instanceID, TaskUUID: taskUUID, TaskRef: "wrkq:" + taskID, ProjectID: task.ProjectID, TemplateID: id, TemplateVersion: version, TemplateHash: templateHash, Status: tpl.Initial.Status, Phase: tpl.Initial.Phase, Outcome: tpl.Initial.Outcome, Revision: 0, TaskDocEtag: fmt.Sprint(task.ETag), TaskDocHash: taskHash, CreatedAt: now, UpdatedAt: now}

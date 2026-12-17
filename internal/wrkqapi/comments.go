@@ -186,10 +186,6 @@ func (a *API) CommentList(ctx context.Context, p CommentListParams) (*WrkqCommen
 	return result, nil
 }
 
-func (a *API) taskFriendlyID(taskUUID string) (string, error) {
-	return taskFriendlyIDOn(a.db, taskUUID)
-}
-
 func taskFriendlyIDOn(q taskQueryer, taskUUID string) (string, error) {
 	var taskID string
 	err := q.QueryRow("SELECT id FROM tasks WHERE uuid = ?", taskUUID).Scan(&taskID)
@@ -242,15 +238,11 @@ func (a *API) CommentShow(ctx context.Context, p CommentShowParams) (*WrkqCommen
 	if strings.TrimSpace(p.ID) == "" {
 		return nil, NewValidationError("comment id is required", map[string]any{"field": "id"})
 	}
-	commentUUID, taskUUID, err := resolveCommentOn(a.db, p.ID)
+	commentUUID, parent, err := resolveCommentOn(a.db, p.ID)
 	if err != nil {
 		return nil, err
 	}
-	taskID, err := a.taskFriendlyID(taskUUID)
-	if err != nil {
-		return nil, err
-	}
-	return a.loadComment(commentUUID, taskID, "")
+	return a.loadComment(commentUUID, parent.taskID, parent.containerID)
 }
 
 // CommentDelete disposes of a comment per the caller-owned-confirmation
@@ -290,15 +282,12 @@ func (a *API) CommentDelete(ctx context.Context, p CommentDeleteParams) (*WrkqCo
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	commentUUID, taskUUID, err := resolveCommentOn(tx, p.ID)
+	commentUUID, parent, err := resolveCommentOn(tx, p.ID)
 	if err != nil {
 		return nil, err
 	}
-	taskID, err := taskFriendlyIDOn(tx, taskUUID)
-	if err != nil {
-		return nil, err
-	}
-	preDTO, err := loadCommentOn(tx, commentUUID, taskID, "")
+	taskUUID := parent.taskUUID
+	preDTO, err := loadCommentOn(tx, commentUUID, parent.taskID, parent.containerID)
 	if err != nil {
 		return nil, err
 	}
@@ -348,7 +337,7 @@ func (a *API) CommentDelete(ctx context.Context, p CommentDeleteParams) (*WrkqCo
 		return nil, NewInternalError(eerr)
 	}
 
-	deleted, err := loadCommentOn(tx, commentUUID, taskID, "")
+	deleted, err := loadCommentOn(tx, commentUUID, parent.taskID, parent.containerID)
 	if err != nil {
 		return nil, err
 	}
@@ -379,19 +368,20 @@ func (a *API) CommentDelete(ctx context.Context, p CommentDeleteParams) (*WrkqCo
 	return deleted, nil
 }
 
-// resolveCommentOn resolves a comment id or uuid to (commentUUID, taskUUID).
-func resolveCommentOn(q taskQueryer, ref string) (commentUUID, taskUUID string, err error) {
-	scanErr := q.QueryRow(
-		"SELECT uuid, task_uuid FROM comments WHERE id = ? OR uuid = ? LIMIT 1",
-		ref, ref,
-	).Scan(&commentUUID, &taskUUID)
-	if scanErr == sql.ErrNoRows {
-		return "", "", NewNotFoundError(ref, "comment")
+// Resolve both kinds of comment parent without scanning nullable UUIDs into strings.
+func resolveCommentOn(q taskQueryer, ref string) (string, resolvedCommentParent, error) {
+	var uuid string
+	var parent resolvedCommentParent
+	err := q.QueryRow(`SELECT c.uuid, COALESCE(t.uuid,''), COALESCE(t.id,''), COALESCE(p.uuid,''), COALESCE(p.id,'')
+ FROM comments c LEFT JOIN tasks t ON t.uuid=c.task_uuid LEFT JOIN containers p ON p.uuid=c.container_uuid
+ WHERE c.id=? OR c.uuid=? LIMIT 1`, ref, ref).Scan(&uuid, &parent.taskUUID, &parent.taskID, &parent.containerUUID, &parent.containerID)
+	if err == sql.ErrNoRows {
+		return "", parent, NewNotFoundError(ref, "comment")
 	}
-	if scanErr != nil {
-		return "", "", NewInternalError(scanErr)
+	if err != nil {
+		return "", parent, NewInternalError(err)
 	}
-	return commentUUID, taskUUID, nil
+	return uuid, parent, nil
 }
 
 func (a *API) loadComment(commentUUID, taskID, containerID string) (*WrkqComment, error) {

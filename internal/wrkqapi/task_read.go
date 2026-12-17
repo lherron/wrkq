@@ -235,6 +235,8 @@ func mapStoreError(err error, selector string) error {
 	switch {
 	case strings.Contains(lower, "not found"):
 		return NewNotFoundError(selector, "task")
+	case strings.Contains(lower, "check constraint failed: slug"):
+		return NewValidationError("task slug must be at least 2 characters of a-z, 0-9 or -, starting with a-z or 0-9", map[string]any{"field": "slug"})
 	case strings.Contains(lower, "unique") || strings.Contains(lower, "constraint"):
 		return NewConflictError(msg, nil)
 	case strings.Contains(lower, "invalid") || strings.Contains(lower, "required") || strings.Contains(lower, "must ") || strings.Contains(lower, "cannot "):

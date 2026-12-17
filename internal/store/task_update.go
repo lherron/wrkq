@@ -167,6 +167,9 @@ func (ts *TaskStore) updateFieldsTx(tx *sql.Tx, ew *events.Writer, attr attribut
 
 		newState, hasStateChange := fields["state"].(string)
 		stateChanged := hasStateChange && currentState != newState
+		if stateChanged && currentState == "archived" {
+			fields["archived_at"] = nil
+		}
 		transitioningToCompletion := hasStateChange && !domain.IsTaskTerminal(currentState) && domain.IsTaskTerminal(newState)
 		fieldNames := sortedFieldNames(fields)
 		oldValues, err := loadTaskFieldValues(tx, taskUUID, fieldNames)

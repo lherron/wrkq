@@ -143,13 +143,21 @@ func (a *API) FindListView(ctx context.Context, p FindListViewParams) (*WrkqFind
 	return view, nil
 }
 
+const taskLabelClause = `EXISTS (
+ SELECT 1 FROM json_each(CASE WHEN json_valid(t.labels) THEN t.labels ELSE '[]' END) AS task_label
+ WHERE task_label.type = 'text' AND task_label.value = ?
+)`
+
 func (a *API) executeFindQuery(ctx context.Context, opts findQueryOptions) ([]WrkqFindEntry, bool, error) {
 	results := []WrkqFindEntry{}
 
 	searchTasks := opts.typeFilter == "" || opts.typeFilter == "t"
 	searchContainers := opts.typeFilter == "" || opts.typeFilter == "p"
 
-	if opts.subtasks || len(opts.labels) > 0 || opts.claimedBy != "" || opts.claimedNode != "" || opts.hasOutcome {
+	if opts.subtasks || len(opts.labels) > 0 || opts.claimedBy != "" || opts.claimedNode != "" || opts.hasOutcome ||
+		opts.assigneePrincipalRef != "" || opts.parentTaskUUID != "" || opts.requestedByProjectID != "" ||
+		opts.assignedProjectID != "" || opts.causedByTaskUUID != "" || opts.ackPending ||
+		opts.dueBefore != "" || opts.dueAfter != "" {
 		searchContainers = false
 	}
 	if opts.campaignUUID != "" {
@@ -266,11 +274,7 @@ func (a *API) findTasks(ctx context.Context, opts findQueryOptions, skipPaginati
 		args = append(args, opts.kind)
 	}
 	for _, label := range opts.labels {
-		query += ` AND EXISTS (
-			SELECT 1
-			FROM json_each(CASE WHEN json_valid(t.labels) THEN t.labels ELSE '[]' END) AS task_label
-			WHERE task_label.type = 'text' AND task_label.value = ?
-		)`
+		query += " AND " + taskLabelClause
 		args = append(args, label)
 	}
 	if opts.assigneePrincipalRef != "" {
@@ -313,7 +317,7 @@ func (a *API) findTasks(ctx context.Context, opts findQueryOptions, skipPaginati
 		if perr != nil {
 			return nil, false, NewValidationError(fmt.Sprintf("invalid due-before date: %s", perr.Error()), map[string]any{"field": "dueBefore"})
 		}
-		query += " AND t.due_at IS NOT NULL AND t.due_at < ?"
+		query += " AND t.due_at <> '' AND t.due_at < ?"
 		args = append(args, dueBeforeTime.Format(time.RFC3339))
 	}
 	if opts.dueAfter != "" {

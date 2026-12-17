@@ -92,7 +92,7 @@ func (a *API) ContainerWebhookSet(ctx context.Context, p ContainerWebhookSetPara
 		}
 		updated := 0
 		for _, c := range containers {
-			newURLs, changed := applyWebhookDelta(c.WebhookURLs, adds, p.RemoveWebhookURLs)
+			newURLs, changed := applyWebhookDelta(c.WebhookURLs, adds, p.RemoveWebhookURLs, true)
 			if !changed {
 				continue
 			}
@@ -142,7 +142,7 @@ func (a *API) ContainerWebhookSet(ctx context.Context, p ContainerWebhookSetPara
 		if err != nil {
 			return nil, NewInternalError(err)
 		}
-		webhookURLs, _ = applyWebhookDelta(container.WebhookURLs, adds, p.RemoveWebhookURLs)
+		webhookURLs, _ = applyWebhookDelta(container.WebhookURLs, adds, p.RemoveWebhookURLs, true)
 	}
 
 	payload, err := webhooksub.Encode(webhookURLs)
@@ -220,7 +220,8 @@ func (a *API) mutateRootWebhooks(
 		return nil, NewInternalError(err)
 	}
 
-	newURLs, changed := applyWebhookDelta(container.WebhookURLs, add, remove)
+	// Only container.webhookSet explicitly edits event filters.
+	newURLs, changed := applyWebhookDelta(container.WebhookURLs, add, remove, false)
 	if !changed {
 		return marshalAlpha(map[string]any{
 			"changed":      false,
@@ -290,7 +291,7 @@ func mapWebhookStoreError(err error) error {
 // returning the new list and whether it changed. Mirrors the legacy
 // internal/cli applyWebhookDelta byte-for-byte (idempotent dedupe on add, exact
 // match on remove, order preserved).
-func applyWebhookDelta(existing *string, add []webhooksub.Subscription, remove []string) ([]webhooksub.Subscription, bool) {
+func applyWebhookDelta(existing *string, add []webhooksub.Subscription, remove []string, replaceEvents bool) ([]webhooksub.Subscription, bool) {
 	subs := webhooksub.Decode(existing)
 
 	removeSet := make(map[string]bool, len(remove))
@@ -311,8 +312,9 @@ func applyWebhookDelta(existing *string, add []webhooksub.Subscription, remove [
 	for _, sub := range add {
 		trimmed := strings.TrimSpace(sub.URL)
 		if at, ok := index[trimmed]; ok {
-
-			filtered[at].Events = sub.Events
+			if replaceEvents {
+				filtered[at].Events = sub.Events
+			}
 			continue
 		}
 		index[trimmed] = len(filtered)

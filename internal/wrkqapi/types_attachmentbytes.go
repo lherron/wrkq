@@ -1,6 +1,7 @@
 package wrkqapi
 
 import (
+	"hash"
 	"os"
 
 	"github.com/lherron/wrkq/internal/attribution"
@@ -8,6 +9,8 @@ import (
 
 // attachmentUpload is the staged state for one chunked byte upload.
 type attachmentUpload struct {
+	replay      *WrkqAttachment
+	replayHash  hash.Hash
 	taskUUID    string
 	filename    string
 	mimeType    string
