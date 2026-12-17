@@ -140,8 +140,9 @@ state, including `archived`.
 ## Event log, watch, monitor, diff, log
 
 wrkq keeps an append-only `event_log` for durable events such as task,
-container, comment, room, and envelope mutations. Event rows carry attribution,
-an etag, and a JSON payload. Several commands read from
+container, comment, room, and envelope mutations. It is an audit trail, not
+proof against tampering: entries are not hashed or signed. Event rows carry
+attribution, an etag, and a JSON payload. Several commands read from
 or around it, and they answer different questions:
 
 | Command | Question it answers | Shape |

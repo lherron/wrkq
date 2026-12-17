@@ -4,10 +4,7 @@
 
 | Document | Kind | Code | Grader |
 | --- | --- | --- | --- |
-| [Product, CLI, and daemon specification](SPEC.md) | spec | `internal/domain/**`, `internal/store/**`, `internal/wrkqapi/**`, `internal/rpccli/**`, `internal/wrkqd/**` | `internal/rpccli/*_acceptance_test.go`, `internal/workrpc/*_acceptance_test.go`, `internal/wrkqd/*_test.go` |
-| [Unified wrkq and wrkf RPC contract](wrkq-wrkf-rpc.md) | spec | `internal/workrpc/**`, `internal/wrkqapi/**`, `internal/wrkfapi/**`, `pkg/client/**`, `packages/client/src/**` | `internal/workrpc/*_contract_test.go`, `internal/workrpc/*_acceptance_test.go`, `internal/workrpc/entrypoint_equivalence_test.go` |
-| [Promise contract](../architecture/contracts/WRKQ_PROMISES.md) | spec | `internal/store/promise*.go`, `internal/wrkqapi/promise*.go`, `internal/webhooks/*.go` | `internal/store/promises_test.go`, `internal/store/promises_webhooks_test.go`, `internal/wrkqapi/promises_test.go`, `internal/workrpc/promise_acceptance_test.go` |
-| [wrkf RPC recovery and client guide](wrkf-rpc.md) | guide | | |
+| [RPC contract locations, workflow model, recovery and clients](wrkf-rpc.md) | guide | | |
 | [Rooms, handoffs, search, monitoring, and attribution](wrkq-concepts.md) | guide | | |
 
 ## Architecture

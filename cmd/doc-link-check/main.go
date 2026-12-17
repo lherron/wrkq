@@ -12,7 +12,6 @@ import (
 var trackedDocs = []string{
 	"AGENTS.md",
 	"internal/search/README.md",
-	"docs/SPEC.md",
 	"docs/wrkf-rpc.md",
 	"docs/change-validation.md",
 	"internal/rpccli/embedded/WRKQ-USAGE.md",

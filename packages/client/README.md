@@ -15,7 +15,8 @@ namespaces (`client.task`, `client.workflow`, … are intentionally absent).
 The client speaks **only** the unified stdio JSON-RPC protocol. It never calls
 `wrkqd` HTTP and never parses human/JSON CLI output.
 
-Contract: [`docs/wrkq-wrkf-rpc.md`](../../docs/wrkq-wrkf-rpc.md)
+Contract: the exported types. The [RPC guide](../../docs/wrkf-rpc.md) says where
+methods and error codes are defined.
 
 The request envelope carries `caller`, resolved once per client from
 `componentName` → `PRAESIDIUM_CALLER` → `ASP_HANDLE` → `tty`/`unknown`.
@@ -107,7 +108,9 @@ const { added } = await client.wrkq.workstream.linkTask({
 Both methods return committed snapshots and require a key. The kernel's
 `client.wrkq.task.createFromWorkstream` method additionally requires a caller
 scope for the requested W-id and can replay an eligible pre-cutover create.
-See the [coverage and replay contract](../../docs/wrkq-wrkf-rpc.md#workstream-coverage).
+Repeating a call with the same key returns the first result, and reusing a key
+for a different request is `WRKQ_CONFLICT`. Linking a task that is already covered
+returns `added: false`.
 
 ## wrkf: evidence / transition / run / effect
 

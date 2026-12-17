@@ -12,7 +12,7 @@ provenance: authored
 
 Operational reference for locating, backing up, and running wrkq's canonical
 database and daemon, plus how principal attribution actually resolves at
-runtime. Derived from `docs/SPEC.md`, `wrkqadm`/`wrkq` `--help` output, and
+runtime. Derived from `wrkqadm`/`wrkq` `--help` output and
 live configuration in this environment.
 
 ## Database location
@@ -184,11 +184,6 @@ wrkqadm patch apply ...
 wrkqadm patch rebase ...
 wrkqadm patch summarize ...
 ```
-
-`docs/SPEC.md` §10 records that "the former Git-ops bundle workflow is not
-part of the production CLI, admin, daemon, or workrpc contract" —
-`state export`/`import`/`verify` are the current canonical snapshot
-operations.
 
 ## Database health
 
@@ -408,8 +403,8 @@ installed `~/.local/bin/wrkq` can update itself when
 remote endpoint. This updates the standalone CLI. Package consumers still
 need the matching `@wrkq/client` release.
 
-The WorkRPC method catalog, `docs/wrkq-wrkf-rpc.md`, is served through
-`POST /v1/rpc`, which the production `wrkq` CLI, `@wrkq/client`, and MCP server use.
+`docs/wrkf-rpc.md` says where the WorkRPC methods, types and error codes are
+defined. They are served through `POST /v1/rpc`, which the production `wrkq` CLI, `@wrkq/client`, and MCP server use.
 
 ## Attachment storage
 

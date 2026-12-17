@@ -10,7 +10,7 @@ from c0e607e (`failureDetail`/`dischargedBy` on `WrkqEnvelope`, T-13013); it was
 (`--db path`) or bridged to a daemon (`rpc://`). `@wrkq/client` is the Bun TypeScript client. It spawns that
 stdio server and exposes `client.wrkq.*` and `client.wrkf.*`. Every CLI also rides the same protocol. Code:
 `internal/workrpc/` (catalog, codec, errors), `internal/rpccli/rpc.go`, and `packages/client/`
-(`src/client.ts`, `src/stdio-transport.ts`, `src/wrkq/`, `src/wrkf/`). Contract: `docs/wrkq-wrkf-rpc.md`; client usage: `packages/client/README.md`.
+(`src/client.ts`, `src/stdio-transport.ts`, `src/wrkq/`, `src/wrkf/`). Contract: `docs/wrkf-rpc.md`; client usage: `packages/client/README.md`.
 
 ## Sub-features
 
@@ -92,8 +92,8 @@ stdio server and exposes `client.wrkq.*` and `client.wrkf.*`. Every CLI also rid
 - **Cancel is a no-op.** `rpc.initialize` advertises `capabilities.cancel: true`, but `$/cancelRequest` does
   nothing on the stdio server (`internal/workrpc/server.go#Server.dispatch`) and the `rpc://` bridge drops notifications
   (`internal/workrpc/remote_stdio.go#ServeRemoteStdio`): a 3 s `commit.wait` cancelled at once still answered `changed:false` after 3.0 s.
-  See the transport behavior in `docs/wrkf-rpc.md#transport-and-initialization` and the capability definition in
-  `docs/wrkq-wrkf-rpc.md#rpcinitialize`.
+  See the transport behavior in `docs/wrkf-rpc.md#transport-and-initialization` and the capability in
+  `internal/workrpc/lifecycle.go`.
 
 ## How to get to it
 

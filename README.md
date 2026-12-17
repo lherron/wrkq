@@ -6,6 +6,9 @@ served by a small daemon and driven through filesystem-flavored CLIs with
 stable machine-readable output. Every mutation is attributed to a principal
 and recorded in an append-only event log.
 
+wrkq does not aim to offer cloud sync, user accounts or team permissions, a
+mountable filesystem or a full browser UI.
+
 The easiest way to put an agent on wrkq is to have it run `wrkq info` (and
 `wrkc info`, `wrkp info`) at session start; each prints an embedded agent
 guide.
@@ -85,7 +88,7 @@ wrkq cat T-00001 --json --one
 | Concept | Summary |
 | --- | --- |
 | **Container** | Hierarchical unit of organization. Kinds: `project`, `directory`, `feature`, `area`. Top-level projects can register checkout roots. |
-| **Task** | The work item. Kinds `task`, `spike`, `bug`, `chore`; priority `1` (highest) to `4`; labels, due dates, assignee, metadata, description and specification. |
+| **Task** | The work item. Kinds `task`, `spike`, `bug`, `chore`, plus `workstream` for `W-` threads; priority `1` (highest) to `4`; labels, due dates, assignee, metadata, description and specification. |
 | **Named subtask** | An assignment owned by a task, addressed `T-00001.render`. Created with `wrkq touch T-00001.render --subtask`; moves with its owner and is hidden from default listings (`--subtasks` includes it). |
 | **Child task** | An independent task linked with `--parent-task`; it keeps its own ID and project. |
 | **Comment** | Append-only task or container notes, optionally a judgment kind (`blocker`, `decision`, `postmortem`, `digest`). |
@@ -101,7 +104,8 @@ wrkq cat T-00001 --json --one
 
 `idea`, `draft`, `open`, `in_progress`, `blocked`, `completed`, `cancelled`,
 `archived`, `deleted`. The common path is
-`idea -> draft -> open -> in_progress -> completed`. `find` and `tree` show the
+`idea -> draft -> open -> in_progress -> completed`, but any state can be set
+from any other. `find` and `tree` show the
 actionable set (`draft`, `open`, `in_progress`, `blocked`) unless given
 `--state <state>` or `--state all`.
 
@@ -189,9 +193,9 @@ wrkf attaches workflow instances to wrkq tasks without replacing the task
 lifecycle. Templates are validated and installed by id, version and hash
 (`wrkf workflow`); agents act through runs (`wrkf action`, `wrkf next`), record
 evidence and resolve obligations, and supervisors recover stuck instances.
-`wrkf rpc` serves the unified JSON-RPC stdio contract in
-[docs/wrkq-wrkf-rpc.md](docs/wrkq-wrkf-rpc.md); the
-[wrkf recovery guide](docs/wrkf-rpc.md) covers clients and recovery.
+`wrkf rpc` serves the same JSON-RPC methods as `wrkq rpc`; the
+[RPC guide](docs/wrkf-rpc.md) says where methods, types and error codes are
+defined, and covers clients and recovery.
 
 ## Running the daemon
 
@@ -259,16 +263,15 @@ contracts. See [AGENTS.md](AGENTS.md) for agent-specific working rules.
 
 ## Documentation
 
-Browse the [documentation catalog](docs/README.md) for contracts and guides.
+Browse the [documentation catalog](docs/README.md) for every guide.
 
-- [docs/SPEC.md](docs/SPEC.md): canonical product, domain, CLI and daemon
-  contract. It wins when docs disagree.
 - Run `wrkq <command> --help` for current command syntax.
 - [docs/wrkq-concepts.md](docs/wrkq-concepts.md): handoffs, search, monitoring,
   attribution, and room mail
 - [docs/wrkq-operations.md](docs/wrkq-operations.md): database location,
   backups, daemon deployment
-- [docs/wrkf-rpc.md](docs/wrkf-rpc.md): wrkf RPC recovery and client guide
+- [docs/wrkf-rpc.md](docs/wrkf-rpc.md): where the RPC contract is defined, the workflow
+  model, recovery and clients
 
 ## License
 

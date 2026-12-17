@@ -1,13 +1,40 @@
 # wrkf RPC — recovery and client guide
 
-The maintained machine contract is [the unified wrkq/wrkf RPC protocol](docs/wrkq-wrkf-rpc.md).
-Both `wrkq rpc --stdio` and `wrkf rpc --stdio` expose that registry; workflow
-binding and task-record operations use `wrkq.workflow.*`, while workflow
-execution uses `wrkf.*`. This companion explains recovery and client usage.
-Link paths on this page are repo-root-relative.
+Both `wrkq rpc --stdio` and `wrkf rpc --stdio` expose one registry. Workflow
+binding and task-record operations use `wrkq.workflow.*`, and workflow
+execution uses `wrkf.*`. This page covers where the contract is defined, how a
+workflow fits together, recovery and client usage. Link paths here are
+repo-root-relative.
 
-wrkq owns the `WRKF_*` codes and whether each is retryable. They are defined in
-`internal/wrkfapi/errors.go`, and clients receive them unchanged.
+## Where the contract is defined
+
+- **Methods:** the `methods` list in the `rpc.initialize` result is complete
+  for the running server. Each `Register` line in
+  [registry.go](internal/workrpc/registry.go) names a method's parameter type
+  and the API method whose return type is its result.
+- **Fields:** the Go types in the `types` files of `internal/wrkqapi` and
+  `internal/wrkfapi`. Some `wrkfapi` types are aliases of types in
+  `internal/workflow`. `@wrkq/client` exports matching TypeScript types from
+  `packages/client/src`.
+- **Error codes:** [workrpc/errors.go](internal/workrpc/errors.go) maps each
+  code to its JSON-RPC number and meaning. The server decides whether an error
+  is retryable, and clients receive the code and that flag unchanged.
+
+## How a workflow fits together
+
+A template declares states, roles, evidence kinds, checks and transitions, and
+is installed as `id@version`. Attaching it to a task creates an instance, which
+holds the current state and a revision. A transition names the states it leaves
+and the roles that may run it. If the template or the instance binds a role to
+principals, the caller must be one of them, except for `system` and `supervisor`.
+Evidence is a typed record on the instance: its `facts` can decide a route and
+its `data` is for readers. wrkf never opens the artifact the facts describe. A check runs a hook, a stored condition or a
+built-in test, and stores a verdict. An open blocking obligation stops every
+transition until it is satisfied, waived or cancelled.
+When nothing blocks a transition, its first outcome whose condition holds is
+committed: it moves or suspends the instance, raises the revision, and can open
+obligations and queue effects. An effect is a delivery job that an adapter claims
+under a lease and acknowledges. [pbc/](pbc/) is a complete sample template.
 
 ## Transport and initialization
 

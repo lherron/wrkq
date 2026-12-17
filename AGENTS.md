@@ -61,11 +61,10 @@ explicit ruling and scope.
 
 ## Territory docs
 
-- [Documentation catalog](docs/README.md) lists every contract, guide and runbook.
+- [Documentation catalog](docs/README.md) lists every guide and runbook.
 - [Invariants](architecture/INVARIANTS.md) lists the rules that the code and tests
   don't show. Read it before you change claims, identity, deletion, attachments or rooms.
-- [Product and CLI spec](docs/SPEC.md)
-- [WorkRPC machine contract](docs/wrkq-wrkf-rpc.md) and [workflow recovery](docs/wrkf-rpc.md)
+- [WorkRPC methods, types and error codes, and workflow recovery](docs/wrkf-rpc.md)
 - [Search index operations](internal/search/README.md)
 - [Embedded CLI guide](internal/rpccli/embedded/WRKQ-USAGE.md)
 - [Rule-authoring template](docs/rule-template.md) for the seven-field candidate

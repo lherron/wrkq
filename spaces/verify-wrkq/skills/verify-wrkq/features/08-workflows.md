@@ -5,7 +5,7 @@ moves only when its role is allowed, its required evidence exists, and its check
 catalog) return a verdict that selects an outcome. Ledger, obligations, effects, suspensions, runs and a
 supervisor role sit on top. Code: `cmd/wrkf/`, `internal/wrkfcli/`, `internal/workflow/` (`transition.go`,
 `service.go`, `suspension_resolve.go`, `instance_cancel.go`), `internal/wrkfapi/`, and `internal/workrpc/`
-(`wrkf.*` methods). Contract: `docs/wrkf-rpc.md`, `docs/wrkq-wrkf-rpc.md`. Sample template: `pbc/`.
+(`wrkf.*` methods). Contract: `docs/wrkf-rpc.md`. Sample template: `pbc/`.
 
 ## Sub-features
 
