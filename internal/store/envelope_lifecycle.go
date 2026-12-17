@@ -360,12 +360,12 @@ func resolveDeferralPromiseTx(tx *sql.Tx, ew *events.Writer, attr attribution.At
 // EnvelopeDisposition is one terminal or paused transition applied to a single
 // envelope.
 type EnvelopeDisposition struct {
-	State            domain.EnvelopeState
-	DeferReason      *string
-	RetryAt          *string
-	RetryPromiseUUID *string
-	Reason           string
-	DischargedBy     string
+	State        domain.EnvelopeState
+	DeferReason  *string
+	RetryAt      *string
+	RetryPromise *PromiseCreateParams
+	Reason       string
+	DischargedBy string
 }
 
 // DisposeEnvelopeWithAttribution applies one disposition under a
@@ -408,6 +408,28 @@ func disposeEnvelopeTx(tx *sql.Tx, ew *events.Writer, attr attribution.Attributi
 		}
 		return nil, &EnvelopeWrongStateError{Envelope: current.ID, State: current.State, Verb: string(disposition.State)}
 	}
+	var retryUUID *string
+	if p := disposition.RetryPromise; p != nil {
+		if current.RetryPromiseUUID != nil {
+			old, err := getPromiseTx(tx, *current.RetryPromiseUUID)
+			if err != nil {
+				return nil, err
+			}
+			if old.State == domain.PromiseStateOpen {
+				if _, err := updatePromiseTx(tx, ew, attr, old.UUID, map[string]any{"subject": p.Subject, "review_at": p.ReviewAt}, old.ETag); err != nil {
+					return nil, err
+				}
+				retryUUID = &old.UUID
+			}
+		}
+		if retryUUID == nil {
+			created, err := createPromiseTx(tx, ew, attr, *p)
+			if err != nil {
+				return nil, err
+			}
+			retryUUID = &created.UUID
+		}
+	}
 	var terminalActor, terminalAt interface{}
 	if domain.IsEnvelopeTerminal(disposition.State) {
 		terminalActor = attr.PrincipalRef
@@ -420,12 +442,11 @@ func disposeEnvelopeTx(tx *sql.Tx, ew *events.Writer, attr attribution.Attributi
 		}
 		terminalAt = now
 	}
-	if _, err := tx.Exec(`UPDATE envelopes SET state = ?, defer_reason = ?, retry_at = ?, retry_promise_uuid = ?, terminal_actor = ?, terminal_at = ?, etag = etag + 1, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ','now'), updated_by_principal_ref = ?, updated_by_scope_ref = ? WHERE uuid = ?`, disposition.State, disposition.DeferReason, disposition.RetryAt, disposition.RetryPromiseUUID, terminalActor, terminalAt, attr.PrincipalRef, scopeSQL(attr), current.UUID); err != nil {
+	if _, err := tx.Exec(`UPDATE envelopes SET state = ?, defer_reason = ?, retry_at = ?, retry_promise_uuid = ?, terminal_actor = ?, terminal_at = ?, etag = etag + 1, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ','now'), updated_by_principal_ref = ?, updated_by_scope_ref = ? WHERE uuid = ?`, disposition.State, disposition.DeferReason, disposition.RetryAt, retryUUID, terminalActor, terminalAt, attr.PrincipalRef, scopeSQL(attr), current.UUID); err != nil {
 		return nil, fmt.Errorf("failed to dispose envelope: %w", err)
 	}
-	// Leaving deferred for a terminal state retires the retry that carried
-	// the deferral; otherwise its promise stays open with nothing to re-pend.
-	if current.State == domain.EnvelopeStateDeferred && domain.IsEnvelopeTerminal(disposition.State) &&
+	// A terminal disposition or an indefinite defer retires the prior retry.
+	if current.State == domain.EnvelopeStateDeferred && retryUUID == nil &&
 		current.RetryPromiseUUID != nil {
 		if err := resolveDeferralPromiseTx(tx, ew, attr, *current.RetryPromiseUUID, "deferred envelope "+string(disposition.State)); err != nil {
 			return nil, err

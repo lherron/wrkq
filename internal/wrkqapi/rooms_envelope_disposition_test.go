@@ -480,3 +480,56 @@ func assertPromiseResolvedEvent(t *testing.T, f *roomFixture, promiseID string) 
 		t.Fatalf("%s has %d promise.resolved events, want 1", promiseID, seen)
 	}
 }
+
+func TestCallerDeferAtomic(t *testing.T) {
+	f := newRoomFixture(t)
+	ask := f.say(t, RoomSayParams{Ref: f.loneTaskID, Body: "ask", To: []string{"cody"}, PrincipalRef: "agent:clod"})
+	p := EnvelopeDeferParams{Envelope: ask.Envelopes[0].ID, Reason: "first", RetryAfter: "2h", PrincipalRef: "agent:cody", ScopeRef: "cody@proj:" + f.loneTaskID, IfMatch: 99}
+	ctx := context.Background()
+	if _, err := f.api.EnvelopeDefer(ctx, p); err == nil {
+		t.Fatal("stale defer accepted")
+	}
+	var n int
+	if err := f.s.DB().QueryRow("SELECT count(*) FROM promises").Scan(&n); err != nil || n != 0 {
+		t.Errorf("refused defer left %d promises: %v", n, err)
+	}
+	p.IfMatch = 0
+	first, err := f.api.EnvelopeDefer(ctx, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Reason, p.RetryAfter = "second", "4h"
+	second, err := f.api.EnvelopeDefer(ctx, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *first.RetryPromiseID != *second.RetryPromiseID {
+		t.Error("retry promise replaced")
+	}
+	if err := f.s.DB().QueryRow("SELECT count(*) FROM promises WHERE state='open' AND subject LIKE '%second' AND review_at=?", *second.RetryAt).Scan(&n); err != nil || n != 1 {
+		t.Errorf("updated promises %d: %v", n, err)
+	}
+}
+
+func TestCallerSayCollision(t *testing.T) {
+	f := newRoomFixture(t)
+	p := RoomSayParams{Ref: f.loneTaskID, Body: "ask", To: []string{"cody"}, PrincipalRef: "agent:clod", IdempotencyKey: "guard"}
+	first := f.say(t, p)
+	_, err := f.api.RoomSay(context.Background(), p)
+	e, ok := err.(*DomainError)
+	if !ok || e.Code() != CodeConflict || e.Retryable() {
+		t.Fatalf("collision: %v", err)
+	}
+	data := e.Data().(map[string]any)
+	if data["idempotencyKey"] != "guard" || data["existingEnvelopeId"] != first.Envelopes[0].ID {
+		t.Fatal(data)
+	}
+}
+
+func TestCallerRecordWithoutTask(t *testing.T) {
+	f := newRoomFixture(t)
+	r := f.say(t, RoomSayParams{Ref: f.campaignPath, Body: "ask", To: []string{"cody"}, PrincipalRef: "agent:clod", Record: true})
+	if len(r.Envelopes) != 1 || r.RecordedCommentID != nil || !strings.Contains(strings.Join(r.Notices, " "), "no comment") {
+		t.Fatal(r)
+	}
+}

@@ -238,9 +238,9 @@ func (a *API) RoomSay(ctx context.Context, p RoomSayParams) (*WrkqRoomSayResult,
 			taskUUID = refreshed.row.TaskUUID
 		}
 		if taskUUID == nil {
-			return nil, NewValidationError("--record requires a room with a task", map[string]any{
-				"room": refreshed.key, "kind": string(refreshed.row.Kind),
-			})
+			result.Notices = append(result.Notices, "Message sent. This room has no task, so no comment was recorded.")
+			result.Notice = &result.Notices[0]
+			return result, nil
 		}
 		comment, cerr := a.CommentAdd(ctx, CommentAddParams{Task: *taskUUID, Body: body, Actor: p.PrincipalRef})
 		if cerr != nil {

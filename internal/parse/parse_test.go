@@ -324,3 +324,10 @@ func deref(s *string) string {
 	}
 	return *s
 }
+
+func TestCallerRawComments(t *testing.T) {
+	u, err := ParseMarkdown([]byte("---\ntitle: Test\n---\n\nreal text\n\n---\n\n<!-- wrkq-comments: do not edit below -->\n> note"))
+	if err != nil || u.Description == nil || *u.Description != "real text" {
+		t.Fatalf("description: %v, error %v", u, err)
+	}
+}

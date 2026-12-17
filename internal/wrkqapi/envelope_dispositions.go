@@ -126,16 +126,9 @@ func (a *API) EnvelopeDefer(ctx context.Context, p EnvelopeDeferParams) (*WrkqEn
 	}
 	if supplied {
 		disposition.RetryAt = &retryAt
-		promise, perr := a.store.Promises.CreateWithAttribution(attr, store.PromiseCreateParams{
-			OwnerPrincipalRef: envelopePrincipal(envelope, attr),
-			Subject:           "Deferred " + envelope.ID + ": " + reason,
-			ReviewAt:          retryAt,
-			SubjectTaskUUID:   envelope.TaskUUID,
-		})
-		if perr != nil {
-			return nil, mapPromiseStoreError(perr, "")
+		disposition.RetryPromise = &store.PromiseCreateParams{
+			OwnerPrincipalRef: envelopePrincipal(envelope, attr), Subject: "Deferred " + envelope.ID + ": " + reason, ReviewAt: retryAt, SubjectTaskUUID: envelope.TaskUUID,
 		}
-		disposition.RetryPromiseUUID = &promise.UUID
 	}
 
 	updated, err := a.store.Rooms.DisposeEnvelopeWithAttribution(attr, envelope.UUID, disposition, p.IfMatch)

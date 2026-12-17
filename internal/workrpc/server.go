@@ -106,8 +106,7 @@ func (s *Server) Serve(ctx context.Context, in io.Reader) error {
 }
 
 // HandleRequest dispatches a single JSON-RPC request against this server's
-// registry. It returns ok=false only for rpc.exit, which terminates streaming
-// transports. HTTP transports can reject notifications before calling this.
+// registry for HTTP. Only streaming transports own a server lifecycle.
 //
 // Requests run concurrently: nothing here serializes one handler behind
 // another (T-09997). Writes are serialized by SQLite itself
@@ -116,6 +115,9 @@ func (s *Server) Serve(ctx context.Context, in io.Reader) error {
 // transport, so no stdout isolation is applied — wrkqd points os.Stdout at
 // stderr once at startup instead.
 func (s *Server) HandleRequest(ctx context.Context, req Request) (Response, bool) {
+	if req.Method == "rpc.shutdown" || req.Method == "rpc.exit" {
+		return Response{JSONRPC: "2.0", ID: responseID(req.ID), Error: MapError(NewValidationError(req.Method+" is only available over stdio", nil))}, true
+	}
 	return s.dispatch(ctx, req, callHandler, true)
 }
 

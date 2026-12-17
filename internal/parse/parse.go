@@ -85,6 +85,10 @@ func ParseYAML(data []byte) (*TaskUpdate, error) {
 // If no front matter is present, treats entire content as description
 func ParseMarkdown(data []byte) (*TaskUpdate, error) {
 	text := string(data)
+	// cat --output raw appends a separator and read-only comment history.
+	if body, _, found := strings.Cut(text, "\n<!-- wrkq-comments: do not edit below -->"); found {
+		text = strings.TrimSuffix(body, "\n---\n")
+	}
 	var update TaskUpdate
 
 	// No front matter - treat entire content as description

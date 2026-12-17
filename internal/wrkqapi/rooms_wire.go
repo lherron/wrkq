@@ -204,6 +204,10 @@ func optionalString(value string) *string {
 }
 
 func mapRoomStoreError(err error, selector string) error {
+	var collision *store.EnvelopeKeyConflict
+	if errors.As(err, &collision) {
+		return newError(CodeConflict, collision.Error(), false, map[string]any{"idempotencyKey": collision.Key, "existingEnvelopeId": collision.ExistingID}, err)
+	}
 	var roomMissing *store.RoomNotFoundError
 	if errors.As(err, &roomMissing) {
 		if selector == "" {

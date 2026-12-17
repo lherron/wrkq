@@ -12,6 +12,10 @@ import (
 	"github.com/lherron/wrkq/internal/webhooks"
 )
 
+type EnvelopeKeyConflict struct{ Key, ExistingID string }
+
+func (e *EnvelopeKeyConflict) Error() string { return "message key already used for this recipient" }
+
 type EnvelopeDischargeInvalidError struct {
 	Envelope string
 	Reason   string
@@ -207,6 +211,12 @@ func (rs *RoomStore) createEnvelopesTx(tx *sql.Tx, ew *events.Writer, attr attri
 			terminalActor, terminalAt,
 			attr.PrincipalRef, scopeSQL(attr), attr.PrincipalRef, scopeSQL(attr))
 		if err != nil {
+			if idempotencyKey != nil && strings.Contains(err.Error(), "envelopes_idempotency_idx") {
+				var id string
+				if lookup := tx.QueryRow("SELECT id FROM envelopes WHERE idempotency_key=? AND COALESCE(to_principal_ref,'')=COALESCE(?,'')", idempotencyKey, toPrincipal).Scan(&id); lookup == nil {
+					return nil, &EnvelopeKeyConflict{Key: *params.IdempotencyKey, ExistingID: id}
+				}
+			}
 			return nil, fmt.Errorf("failed to create envelope: %w", err)
 		}
 		rowID, err := res.LastInsertId()

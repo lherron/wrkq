@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/lherron/wrkq/internal/attribution"
+	"github.com/lherron/wrkq/internal/db"
 	"github.com/lherron/wrkq/internal/domain"
 	"github.com/lherron/wrkq/internal/events"
 	"github.com/lherron/wrkq/internal/taskmember"
@@ -82,6 +83,15 @@ const promiseColumns = `
 // One owner may hold several open promises on one subject, with no warning,
 // because each can ask a different question. (Lance, 2026-08-23)
 func (ps *PromiseStore) CreateWithAttribution(attr attribution.Attribution, params PromiseCreateParams) (*domain.Promise, error) {
+	var created *domain.Promise
+	err := ps.store.withTx(func(tx *sql.Tx, ew *events.Writer) error {
+		var err error
+		created, err = createPromiseTx(tx, ew, attr, params)
+		return err
+	})
+	return created, err
+}
+func createPromiseTx(tx *sql.Tx, ew *events.Writer, attr attribution.Attribution, params PromiseCreateParams) (*domain.Promise, error) {
 	if err := requireAttribution(attr); err != nil {
 		return nil, err
 	}
@@ -96,7 +106,7 @@ func (ps *PromiseStore) CreateWithAttribution(attr attribution.Attribution, para
 	var created *domain.Promise
 	var webhookMetadata events.EventMetadata
 	var webhookChanges map[string]interface{}
-	err = ps.store.withTx(func(tx *sql.Tx, ew *events.Writer) error {
+	err = func() error {
 		columns := "id, owner_principal_ref, subject, review_question, subject_task_uuid, subject_container_uuid, review_at, meta, created_by_principal_ref, created_by_scope_ref, updated_by_principal_ref, updated_by_scope_ref"
 		placeholders := "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?"
 		args := []interface{}{"", params.OwnerPrincipalRef, strings.TrimSpace(params.Subject), params.ReviewQuestion, params.SubjectTaskUUID, params.SubjectContainerUUID, reviewAt, params.Meta, attr.PrincipalRef, scopeSQL(attr), attr.PrincipalRef, scopeSQL(attr)}
@@ -142,9 +152,11 @@ func (ps *PromiseStore) CreateWithAttribution(attr attribution.Attribution, para
 		webhookChanges = payload
 		webhookMetadata, err = logPromiseEvent(tx, ew, attr, created.UUID, "promise.created", created.ETag, payload)
 		return err
-	})
-	if err == nil && created != nil {
-		webhooks.DispatchPromiseEvent(ps.store.db, *created, "promise.created", webhookChanges, webhookMetadata, attr.PrincipalRef)
+	}()
+	if err == nil {
+		ew.AfterCommit(func(database *db.DB) {
+			webhooks.DispatchPromiseEvent(database, *created, "promise.created", webhookChanges, webhookMetadata, attr.PrincipalRef)
+		})
 	}
 	return created, err
 }
@@ -261,6 +273,15 @@ func (ps *PromiseStore) readyAt(ownerPrincipalRef, canonicalNow string) ([]domai
 // promise.updated. nil values clear nullable fields. Lifecycle and target
 // changes must use their explicit verbs.
 func (ps *PromiseStore) UpdateFieldsWithAttribution(attr attribution.Attribution, promiseUUID string, fields map[string]interface{}, ifMatch int64) (int64, error) {
+	var newETag int64
+	err := ps.store.withTx(func(tx *sql.Tx, ew *events.Writer) error {
+		var err error
+		newETag, err = updatePromiseTx(tx, ew, attr, promiseUUID, fields, ifMatch)
+		return err
+	})
+	return newETag, err
+}
+func updatePromiseTx(tx *sql.Tx, ew *events.Writer, attr attribution.Attribution, promiseUUID string, fields map[string]interface{}, ifMatch int64) (int64, error) {
 	if err := requireAttribution(attr); err != nil {
 		return 0, err
 	}
@@ -303,7 +324,7 @@ func (ps *PromiseStore) UpdateFieldsWithAttribution(attr attribution.Attribution
 
 	var newETag int64
 	var webhookMetadata events.EventMetadata
-	err := ps.store.withTx(func(tx *sql.Tx, ew *events.Writer) error {
+	err := func() error {
 		current, err := getPromiseTx(tx, promiseUUID)
 		if err != nil {
 			return err
@@ -333,9 +354,12 @@ func (ps *PromiseStore) UpdateFieldsWithAttribution(attr attribution.Attribution
 		newETag = current.ETag + 1
 		webhookMetadata, err = logPromiseEvent(tx, ew, attr, promiseUUID, "promise.updated", newETag, normalized)
 		return err
-	})
+	}()
 	if err == nil {
-		ps.dispatchPromiseWebhook(promiseUUID, "promise.updated", normalized, webhookMetadata, attr.PrincipalRef)
+		ew.AfterCommit(func(database *db.DB) {
+			ps := New(database).Promises
+			ps.dispatchPromiseWebhook(promiseUUID, "promise.updated", normalized, webhookMetadata, attr.PrincipalRef)
+		})
 	}
 	return newETag, err
 }
