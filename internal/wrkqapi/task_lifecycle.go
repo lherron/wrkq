@@ -68,10 +68,8 @@ func (a *API) TaskAcknowledge(ctx context.Context, p TaskAcknowledgeParams) (*Wr
 	return a.loadTask(ctx, uuid)
 }
 
-// TaskDelete disposes of a task per the caller-owned-confirmation invariant
-// (architecture/records/invariants/wrkq.mutation.caller-owned-confirmation.yaml):
-// the disposition is the EXPLICIT, caller-supplied mode — the server never
-// prompts, inspects a TTY, reads stdin, or infers confirmation from transport.
+// TaskDelete disposes of a task. The disposition is the EXPLICIT,
+// caller-supplied mode — the server never prompts, inspects a TTY, reads stdin, or infers confirmation from transport.
 //
 //   - mode "" (legacy, PRESERVED): reversible delete — state='deleted' +
 //     deleted_at=now, cascading to subtasks. Never sets archived_at, never

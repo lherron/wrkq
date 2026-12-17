@@ -6,9 +6,7 @@ Protocol version: **2026-06-30**
 Companion: [wrkf recovery and client guide](docs/wrkf-rpc.md)
 Implementation: `internal/workrpc`
 
-Active architecture records and contracts take precedence over this reference;
-see `wrkq.contract.wrkf-rpc`, `wrkq.rpc.remote-transport-locator`, and
-`wrkq.wrkf-rpc.stdout-purity` under `architecture/`.
+`architecture/INVARIANTS.md` takes precedence over this reference.
 
 ---
 
@@ -46,7 +44,7 @@ creation take precedence and retain their existing normalization; otherwise
 the header scope must match the effective caller principal. An absent scope
 header preserves principal-only attribution, and task requester attribution
 remains independent of creator attribution. These headers are caller assertions,
-not authenticated agent identity (`wrkq.attribution.caller-asserted`), and are
+not authenticated agent identity, and are
 outside the protocol schema hash.
 
 Request logging attribution uses the optional top-level `caller` envelope field
@@ -65,7 +63,7 @@ merged process/child environment. The stdio bridge preserves an explicit frame
 caller and supplies its resolved caller when absent. Named components also pass
 their name in the child environment; wrkq binaries have no component name and
 preserve inherited hints. Attribution is independent of principal/scope authority
-and preserves `wrkq.attribution.caller-asserted` and `wrkq.wrkf-rpc.stdout-purity`.
+and is no proof of who called. Stdout still carries only protocol frames.
 
 Both entrypoints produce identical stdio behavior:
 
@@ -98,7 +96,7 @@ Take the token **before** reading the existing bounded view, then wait with that
 token and repeat. A commit crossing the read advances the sequence synchronously,
 so the next wait returns immediately even before a coalesced notification flushes.
 Durable view cursors remain authoritative across restarts. This is the sole
-bounded-wait exception in `wrkq.wrkf-rpc.bounded-polling-streaming` (ADR 0004),
+bounded-wait exception to polling,
 with no subscription, event payload, filter, or retained per-client state.
 
 The Go client exposes `Client.CommitWait(CommitWaitParams)` and the TypeScript
@@ -457,8 +455,8 @@ UUIDs), all states are eligible unless `states` is supplied. Unknown IDs are
 omitted; an empty selector array matches nothing. Unknown states and limits
 outside 1..500 are `WRKQ_VALIDATION`. Limit defaults to 500. Pages use numeric
 message sequence ascending and an opaque keyset cursor; `nextCursor` is
-omitted on the last page. Room lookups are batched per page. This additive
-surface follows invariant `wrkq.collaboration-ledger.authority`.
+omitted on the last page. Room lookups are batched per page. This surface
+is additive.
 
 #### Promise and workflow instance bootstrap reads
 
@@ -663,7 +661,7 @@ wrkq.task.copy        [new mutation method — server-owned deep copy; see copy 
 > back the live-tailing surfaces `wrkq monitor watch|wait` (+ `monitor watch
 > --raw`, which replaced the retired `wrkq watch`). Daedalus ruled (#10211) monitor + watch IN SCOPE as
 > **BOUNDED POLLING over RPC — NO server push/subscribe/stream in v1**
-> (`wrkq.wrkf-rpc.bounded-polling-streaming` arch record, shared by both). The
+> (shared by both). The
 > SERVER owns only stateless bounded read models; the CLIENT (production wrkq) owns the
 > blocking poll loop, the interval, the monotonic high-water cursor carried across
 > polls, the timeout/stall clocks, the per-event NDJSON lines, EXACTLY ONE terminal
@@ -734,8 +732,8 @@ wrkq.task.copy        [new mutation method — server-owned deep copy; see copy 
 > The projection includes nullable `outcome`, which raw `cat` renders as a
 > front-matter block and the styled card renders as its own section.
 > It also carries the optional `campaign: { id, path, membership }` object — the
-> task's EFFECTIVE campaign membership under
-> `wrkq.campaign.canonical-portfolio-authority`, `membership` being `resident`
+> task's EFFECTIVE campaign membership,
+> `membership` being `resident`
 > (the task's container IS the campaign) or `enrolled` (`tasks.campaign_uuid`,
 > the cross-project form). Residency wins; campaign state is not consulted, so a
 > member of a completed campaign still reads as a member. The key is omitted
@@ -1331,7 +1329,7 @@ interface WrkqAttachmentAddBytesResult {
 DTO. Both `WrkqAttachmentBytes` and `WrkqAttachmentAddBytesResult` are cataloged +
 fingerprinted (byte-transfer boundary, **not canonical**). Absence of byte
 capability (no explicit attach dir) hard-gates with `WRKQ_VALIDATION`; there is no
-silent host-path fallback. See invariant `wrkq.wrkf-rpc.attachment-byte-transfer`.
+silent host-path fallback.
 
 Attachment storage config (attach dir + max size) is sourced from the SAME wrkq
 configuration on both the `wrkq` and `wrkf` rpc entrypoints. When no attach dir

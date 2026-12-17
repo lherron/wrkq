@@ -11,8 +11,8 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// newCommentRmCmd mirrors `wrkq comment rm` on the caller-owned-confirmation seam
-// (architecture/records/invariants/wrkq.mutation.caller-owned-confirmation.yaml).
+// newCommentRmCmd mirrors `wrkq comment rm`. The CLI asks the person;
+// the server never prompts.
 // The durable mutation runs through wrkq.comment.delete with an EXPLICIT mode
 // (soft default, purge for --purge); the mirror owns the legacy [y/N] prompt +
 // abort + --yes, dry-run rendering, the unknown-ref warn-and-continue, and the

@@ -76,8 +76,8 @@ type WrkqTaskCatView struct {
 	Promises              []WrkqPromise     `json:"promises"`
 }
 
-// CatViewCampaign is the task's EFFECTIVE campaign membership under
-// wrkq.campaign.canonical-portfolio-authority: resident (the task's own
+// CatViewCampaign is the task's EFFECTIVE campaign membership:
+// resident (the task's own
 // container IS the campaign) or enrolled (tasks.campaign_uuid, the
 // cross-project form). Residency wins. Omitted entirely when the task is in no
 // campaign, so a non-member's cat output is byte-identical to before.

@@ -15,7 +15,7 @@ guarantees:
     violation: python3 -B tools/guarantees/scratch.py --plant holder
     ruled: 2026-12-05 Lance
     limits:
-      - Applies to task.update completion under wrkq.task-claim.authority. Cancellation, deletion, and workflow transitions follow their own authority.
+      - Applies to task.update completion. Cancellation, deletion, and workflow transitions follow their own authority.
   - id: claim-history-replay
     statement: For a task with complete claim history, replaying its claims and releases yields its current holder and claim generation.
     gate: just guarantee-gate

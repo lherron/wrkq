@@ -83,7 +83,7 @@ func useForeignRootB(t *testing.T) {
 }
 
 // TestCampaignSelectorAbsoluteFallback pins the scoped-first / absolute-fallback
-// container-selector rule (wrkq.project-root.caller-semantics, T-07701). From a
+// container-selector rule (T-07701). From a
 // FOREIGN project root a campaign was previously reachable only by its P- id:
 // every path form was prefixed with the caller's root and missed.
 func TestCampaignSelectorAbsoluteFallback(t *testing.T) {

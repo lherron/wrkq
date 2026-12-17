@@ -62,9 +62,8 @@ explicit ruling and scope.
 ## Territory docs
 
 - [Documentation catalog](docs/README.md) lists every contract, guide and runbook.
-- [Durable architecture law](architecture/README.md) holds the canonical
-  invariant and risk records, producer contracts, and generated projections.
-  Consult and cite record IDs before changing a recorded surface.
+- [Invariants](architecture/INVARIANTS.md) lists the rules that the code and tests
+  don't show. Read it before you change claims, identity, deletion, attachments or rooms.
 - [Product and CLI spec](docs/SPEC.md)
 - [WorkRPC machine contract](docs/wrkq-wrkf-rpc.md) and [workflow recovery](docs/wrkf-rpc.md)
 - [Search index operations](internal/search/README.md)

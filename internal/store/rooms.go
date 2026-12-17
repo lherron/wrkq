@@ -15,7 +15,7 @@ import (
 // RoomStore persists the wrkq collaboration ledger: rooms, envelopes, members,
 // and presentation receipts. It has NO dependency on hrc — every HRC identifier
 // it stores is an opaque string — so the whole surface works with every HRC
-// daemon down. (T-07612 §2, invariant wrkq.collaboration-ledger.authority.)
+// daemon down. (T-07612 §2)
 type RoomStore struct {
 	store *Store
 }

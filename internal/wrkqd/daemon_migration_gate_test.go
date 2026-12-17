@@ -73,7 +73,7 @@ func freeAddr(t *testing.T) string {
 }
 
 // TestServeDaemonRefusesPendingMigrationBeforeExposingRPC pins the canonical
-// host's half of wrkq.rpc.remote-transport-locator: migrations are owned by
+// host's half of the remote handshake: migrations are owned by
 // the server, so a wrkqd whose own embedded migrations are pending must refuse
 // exposure outright. Remote clients rely on this readiness gate rather than
 // trying to infer DB compatibility from migration names, which they cannot do

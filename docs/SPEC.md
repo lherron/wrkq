@@ -1,8 +1,8 @@
 # wrkq Canonical Specification
 
 This specification describes wrkq's product model, CLI behavior, local daemon
-surface, and configuration. Active records under `architecture/` govern
-durable architecture requirements and take precedence on the surfaces they cover.
+surface, and configuration. `architecture/INVARIANTS.md` takes precedence where
+the two disagree.
 
 The maintained machine contract is `docs/wrkq-wrkf-rpc.md`.
 `docs/wrkf-rpc.md` covers workflow client recovery.
@@ -290,8 +290,7 @@ including an open subtask under a deleted owner.
 `--parent-task` creates an ordinary **child task**, default kind `task`, with a
 global task ID and independent residency. Parent links remain bounded task-graph
 edges and may cross project/container boundaries. Existing legacy `kind=subtask`
-labels remain valid. See `architecture/records/contracts/wrkq.named-subtasks.v1.yaml`
-for the complete behavior. The approved revision 5 proposal is preserved as
+labels remain valid. The approved revision 5 proposal is preserved as
 attachment `ATT-00415` on authoring task `T-09873`; retrieve it with
 `wrkq attach get ATT-00415`.
 

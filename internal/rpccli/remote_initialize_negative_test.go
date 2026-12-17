@@ -109,7 +109,7 @@ func newSkewedRemote(t *testing.T, skew func(map[string]any)) *skewedRemote {
 }
 
 // TestRemoteInitializeRefusesIncompatibleDaemons is the negative bundle for
-// wrkq.rpc.remote-transport-locator: a same-protocolVersion daemon that is
+// the remote handshake: a same-protocolVersion daemon that is
 // nonetheless incompatible must be refused during the handshake, never reach
 // business dispatch, and never be reported as SQLite contention.
 func TestRemoteInitializeRefusesIncompatibleDaemons(t *testing.T) {

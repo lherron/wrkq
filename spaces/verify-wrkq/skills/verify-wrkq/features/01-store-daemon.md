@@ -48,7 +48,7 @@ the store's lifecycle: `init`, `migrate`, `doctor`, `db`, `state`, `attach`. Cod
 - **Routes.** wrkqd serves `/v1/health`, `/v1/rpc` and `/v1/client/wrkq` (9350dcd, T-12856; 914bc34). The old REST
   paths (`/v1/tasks/*`, `/v1/containers/tree`, `/v1/comments/*`, `/v1/relations/*`) answer 404 `route: unmatched`,
   with or without a token (driven 2026-11-16, T-13642).
-- **Client download** (914bc34, 362146f; frozen in `wrkq.rpc.remote-transport-locator`). `GET /v1/client/wrkq?os=&arch=`
+- **Client download** (914bc34, 362146f; its request and response shape is frozen). `GET /v1/client/wrkq?os=&arch=`
   with a token serves `$WRKQD_CLIENTS_DIR` (default `~/.local/share/wrkq/clients`)`/<daemon revision>/wrkq-<os>-<arch>`
   for **any** staged platform: 200 `application/octet-stream` with `X-Wrkq-Revision: <40-hex>`. A selector outside
   `^[a-z0-9]+$` (`Darwin`), a missing one, or an unstaged platform (`plan9`) is 404 `{"code":"client_unavailable"}`;

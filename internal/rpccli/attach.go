@@ -256,8 +256,7 @@ func newAttachPutCmd() *cobra.Command {
 // back across the RPC boundary as base64 PROTOCOL DATA (chunked) via
 // wrkq.attachment.getBytes; the mirror decodes each frame and writes the RAW
 // bytes to stdout (default) or `--output-file <path>`. The server stdout stays
-// JSON-RPC-pure — raw bytes are emitted only here, post-decode (T-05103,
-// daedalus OPTION 1; invariant wrkq.wrkf-rpc.attachment-byte-transfer).
+// JSON-RPC-pure — raw bytes are emitted only here, post-decode (T-05103).
 func newAttachGetCmd() *cobra.Command {
 	var outputFile string
 	cmd := &cobra.Command{

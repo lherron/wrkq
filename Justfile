@@ -603,11 +603,6 @@ surface-guard:
 doc-links:
   go run ./cmd/doc-link-check --root .
 
-# Fail on malformed/stale durable architecture records or out-of-date projections under architecture/
-# (pass --write to regenerate the generated projections: just architecture-records --write)
-architecture-records *args:
-  go run ./cmd/architecture-records --root . {{args}}
-
 # Install tracked Git hooks into .git/hooks — only when ABSENT, never clobbering
 hooks-install:
   #!/usr/bin/env bash
@@ -641,7 +636,7 @@ test:
   @echo "✓ Golang tests complete"
 
 # Copy the shared scope grammar fixture from the sibling agent-spaces checkout
-# (contract: agent-spaces architecture/contracts/scope-env-conformance.md). The
+# (contract: agent-spaces contracts/agent-scope/conformance/README.md). The
 # scope conformance test fails while the copy differs from the sibling file.
 sync-scope-fixture:
   cp ../agent-spaces/contracts/agent-scope/conformance/scope-cases.json internal/scope/testdata/scope-cases.json
@@ -651,8 +646,8 @@ sync-scope-fixture:
 test-verbose:
   go test -v -tags "{{go_tags}}" ./...
 
-# Verify code quality (suppression meta-lint + layer boundary + lint + test + rot sensor + surface guard + doc links + architecture records + downstream sync + install probe + @wrkq/client unit+integration RPC)
-verify summary="": suppression-lint layer-boundary lint test rot-sensor surface-guard doc-links architecture-records sync-downstream-test install-probe-test verify-rpc
+# Verify code quality (suppression meta-lint + layer boundary + lint + test + rot sensor + surface guard + doc links + downstream sync + install probe + @wrkq/client unit+integration RPC)
+verify summary="": suppression-lint layer-boundary lint test rot-sensor surface-guard doc-links sync-downstream-test install-probe-test verify-rpc
   @just verify-evidence-summary "{{summary}}"
   @echo "✓ All checks passed"
 

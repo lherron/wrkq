@@ -16,8 +16,8 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// newRmCmd mirrors `wrkq rm` on the caller-owned-confirmation seam
-// (architecture/records/invariants/wrkq.mutation.caller-owned-confirmation.yaml).
+// newRmCmd mirrors `wrkq rm`. The CLI asks the person;
+// the server never prompts.
 // The durable mutation runs through wrkq.task.delete with an EXPLICIT mode
 // (archive for the legacy default, purge for --purge); the mirror owns the
 // project-root scoping, the legacy purge prompt + abort + --yes, dry-run

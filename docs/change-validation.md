@@ -7,9 +7,7 @@ checks remain the source of truth; do not copy their flags or behavior here.
 
 Run `just verify` for scoped code and documentation changes. The recipe in
 `Justfile` runs the local guards and test suites without installing binaries or
-restarting a service. For a change to a durable record, regenerate with
-`just architecture-records --write` and review the projection diff with the
-record.
+restarting a service.
 
 ## Slow backstop
 

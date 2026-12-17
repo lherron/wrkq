@@ -201,7 +201,7 @@ func (w *TaskWriter) Create(attr attribution.Attribution, params CreateParams) (
 		return nil, fmt.Errorf("failed to get task UUID: %w", err)
 	}
 	// Enrolment is staged before validation so create is a full admission
-	// path: wrkq.campaign.canonical-portfolio-authority requires create to
+	// path: create must
 	// be gated for RESIDENT and ENROLLED members alike, and the shared
 	// validator rejecting inside this transaction rolls the insert back.
 	if params.CampaignUUID != nil {

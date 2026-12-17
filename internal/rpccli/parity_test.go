@@ -15,9 +15,7 @@ import (
 	"github.com/lherron/wrkq/internal/db"
 )
 
-// This file keeps the historical filename because active architecture records
-// used it as required-test evidence. The implementation is now a production
-// contract harness: it builds cmd/wrkq and asserts RPC-backed behavior directly.
+// This is a production contract harness: it builds cmd/wrkq and asserts RPC-backed behavior directly.
 
 func TestProductionCommandContract_ReadWriteCommentAttachment(t *testing.T) {
 	if testing.Short() {

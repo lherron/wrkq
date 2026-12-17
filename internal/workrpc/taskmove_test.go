@@ -447,7 +447,7 @@ func TestWrkqTaskMove_TargetPathNotFound_ReturnsError(t *testing.T) {
 // ─── wrkq.task.move: independent subtask blocked ──────────────────────────
 
 // TestWrkqTaskMove_IndependentSubtask_ReturnsValidation guards the same-residency
-// containment behavior preserved by wrkq.task-hierarchy.cross-project-parents.
+// containment behavior.
 // Cross-project parent edges are allowed, but a child currently resident with
 // its parent must move with that root. The cross-project-parent implementation
 // (3d50a35) explicitly preserved this refusal. Named subtasks have a separate

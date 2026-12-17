@@ -503,9 +503,8 @@ creator of an on-behalf promise holds no standing authority over it after
 creation. Reads (`cat`, `log`, `list`, `ready --for`, `tree`) are not
 restricted. There is no delegated-mutation grant in the MVP; if an owner wants
 an agent to renew on their behalf, the agent must act as the owner's principal.
-Existing records `wrkq.attribution.caller-principal-exact` and
-`wrkq.mutation.caller-owned-confirmation` prove attribution and explicit
-intent; this rule adds the owner-permission check they do not provide.
+Other writes check only that the caller names an exact principal and states its
+intent; this rule adds an owner-permission check.
 
 ### Assignment boundary
 

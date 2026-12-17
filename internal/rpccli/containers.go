@@ -337,8 +337,8 @@ func mkdirParents(cmd *cobra.Command, tr Transport, path, actor string) error {
 	return nil
 }
 
-// newRmdirCmd mirrors `wrkq rmdir` on the caller-owned-confirmation seam
-// (architecture/records/invariants/wrkq.mutation.caller-owned-confirmation.yaml).
+// newRmdirCmd mirrors `wrkq rmdir`. The CLI asks the person;
+// the server never prompts.
 // Empty containers go through wrkq.container.delete. `--force` (non-empty
 // recursive) uses the TWO-PHASE wrkq.container.deleteRecursive contract: a
 // dryRun:true preflight returns the impact {containers,tasks,attachments,bytes},

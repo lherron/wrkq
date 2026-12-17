@@ -11,8 +11,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// newHandoffCmd mirrors `wrkq handoff` on the CALLER-OWNED-SCOPE seam
-// (architecture/records/invariants/wrkq.handoff.caller-owned-scope.yaml).
+// newHandoffCmd mirrors `wrkq handoff`. The caller resolves the scope.
 //
 // Handoff scope is caller-owned but NOT project-root: the mirror resolves
 // --scope / agent-runtime env via scope.Resolve and enforces self-scope for

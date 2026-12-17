@@ -14,16 +14,7 @@
 
 | Document | Kind | Code | Grader |
 | --- | --- | --- | --- |
-| [Durable architecture and ADRs](../architecture/README.md) | decisions | | |
-| [Active invariants](../architecture/INVARIANTS.md) | guide | | |
-| [Accepted risks](../architecture/RISKS.md) | guide | | |
-| [ADR 0001 ― wrkf RPC recovery](../architecture/adr/0001-wrkf-rpc-recovery-contract.md) | guide | | |
-| [ADR 0002 ― durable collaboration ownership](../architecture/adr/0002-wrkq-owns-durable-agent-collaboration.md) | guide | | |
-| [ADR 0003 ― caller-selected task views](../architecture/adr/0003-task-view-caller-state-selection.md) | guide | | |
-| [ADR 0004 ― bounded commit waits](../architecture/adr/0004-bounded-commit-wait.md) | guide | | |
-| [wrkf ledger record](../architecture/contracts/wrkf-ledger.yaml) | record | | |
-| [wrkf RPC record](../architecture/contracts/wrkf-rpc.yaml) | record | | |
-| [wrkf verify-launch producer record](../architecture/contracts/wrkf-verify-launch-producer.yaml) | record | | |
+| [Invariants](../architecture/INVARIANTS.md) | guide | | |
 
 ## Operations and development
 

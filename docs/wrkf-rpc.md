@@ -6,10 +6,8 @@ binding and task-record operations use `wrkq.workflow.*`, while workflow
 execution uses `wrkf.*`. This companion explains recovery and client usage.
 Link paths on this page are repo-root-relative.
 
-The active architecture contract
-[wrkq.contract.wrkf-rpc](architecture/contracts/wrkf-rpc.yaml) owns the
-`WRKF_*` error/retryability contract and its producer/client obligations.
-Its [ADR](architecture/adr/0001-wrkf-rpc-recovery-contract.md) records provenance.
+wrkq owns the `WRKF_*` codes and whether each is retryable. They are defined in
+`internal/wrkfapi/errors.go`, and clients receive them unchanged.
 
 ## Transport and initialization
 

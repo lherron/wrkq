@@ -395,7 +395,7 @@ func (r *wrkpFollowRun) run() error {
 		// committed in wrkqd, so park again instead of re-reading the
 		// timeline. Writes outside wrkqd (wrkqadm, migrations, restores)
 		// never move the token, so a read is still forced every
-		// wrkpFollowForcedReadInterval (ADR 0004 unsupported list).
+		// wrkpFollowForcedReadInterval.
 		// Locally, other processes' writes never move the token, so
 		// every wait return still reads.
 		for {

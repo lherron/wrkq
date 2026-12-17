@@ -18,8 +18,8 @@ import (
 // ASCENDING raw event_log read model: the SERVER owns the cursored page
 // (`id > cursor`, hard limit), actor slug/id + resource_id hydration, and the
 // high-water cursor; the CLIENT (here) repeats it to follow and writes NDJSON.
-// This is the shared bounded-polling-as-RPC-v1-streaming arch record (with
-// monitor): NO server push/subscribe in v1; the loop lives caller-side.
+// As with monitor, there is NO server push/subscribe in v1; the loop lives
+// caller-side.
 // `monitor watch --raw` is its only command; `wrkq watch` is retired.
 
 // watchEvent mirrors the legacy internal/cli watchEvent shape EXACTLY (field order

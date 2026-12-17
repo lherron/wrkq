@@ -12,7 +12,6 @@ const predicates = [
   "rot-sensor",
   "surface-guard",
   "doc-links",
-  "architecture-records",
   "sync-downstream-test",
   "install-probe-test",
   "verify-rpc",

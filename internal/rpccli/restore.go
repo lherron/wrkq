@@ -8,8 +8,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// newRestoreCmd mirrors `wrkq restore` on the caller-owned-confirmation seam
-// (architecture/records/invariants/wrkq.mutation.caller-owned-confirmation.yaml).
+// newRestoreCmd mirrors `wrkq restore` over the RPC boundary.
 //
 // restore is the rare mutation that NEVER prompts, so it carries no confirmation
 // flow: the seam contribution is purely the non-interactive, server-side semantic

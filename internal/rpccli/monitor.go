@@ -26,8 +26,7 @@ import (
 // authoritative --until condition snapshot. The CLIENT (here) owns the blocking
 // poll loop, the timeout/stall clocks, the monotonic high-water cursor across
 // polls, exactly-ONE terminal NDJSON record, the exit codes, and stdout/stderr.
-// This is daedalus's bounded-polling-as-RPC-v1-streaming arch record: NO server
-// push/subscribe in v1; the loop lives caller-side.
+// There is NO server push/subscribe in v1; the loop lives caller-side.
 
 const monitorPollInterval = 100 * time.Millisecond
 

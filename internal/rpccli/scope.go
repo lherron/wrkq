@@ -66,7 +66,7 @@ func (s *scoper) projectRoot() string {
 // does it fall back to the raw selector as an ABSOLUTE path rooted at a
 // registered project.
 //
-// Scoped-first is what keeps wrkq.project-root.caller-semantics intact: a
+// Scoped-first keeps the caller's own project in charge: a
 // selector that resolves under the caller's own root always wins, and the error
 // a caller sees for a genuinely missing path still names the SCOPED path. The
 // fallback exists because a campaign in ANOTHER project was otherwise reachable

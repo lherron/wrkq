@@ -114,7 +114,7 @@ func e2eBinary(t *testing.T) string {
 
 // eventBridgeDaemon gives the monitor and mutators the same process-local
 // commit broadcaster. External SQLite writers intentionally only surface at
-// the wait timeout (ADR 0004), so they cannot prove immediate invalidation.
+// the wait timeout, so they cannot prove immediate invalidation.
 func eventBridgeDaemon(t *testing.T, dbPath string) string {
 	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
