@@ -279,6 +279,7 @@ secrets.json
 # wrkq local data directory
 .wrkq/
 asp_modules/
+asp-lock.json
 /tmp/wrkq-async-run-linkage-smoke-test.db
 .wrkq/wrkq.db
 /tmp/wrkf-scaffold-smoke.db
