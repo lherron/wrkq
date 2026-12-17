@@ -22,6 +22,16 @@ export interface WrkqCommentAddParams {
   idempotencyKey?: string;
 }
 
+export interface WrkqCommentUpdateParams {
+  id: string;
+  actor?: string;
+  ifMatch: number;
+  body?: string;
+  /** Replaces the entire object. Omit to preserve it or pass {} to clear. */
+  meta?: Record<string, unknown>;
+  idempotencyKey?: string;
+}
+
 export interface WrkqCommentListParams {
   task?: string;
   container?: string;

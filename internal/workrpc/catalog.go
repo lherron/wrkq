@@ -130,6 +130,7 @@ var methodCatalog = []string{
 	"wrkq.envelope.fail",
 	"wrkq.envelope.birthEnvelope",
 	"wrkq.comment.add",
+	"wrkq.comment.update",
 	"wrkq.comment.list",
 	"wrkq.comment.show",
 	"wrkq.comment.catView",
@@ -283,8 +284,9 @@ var dtoCatalog = []string{
 	"WrkqTaskListParams",
 	"WrkqTaskUpdateParams", // scoped writer attribution on task mutations
 	"WrkqCommentAddParams", // scoped writer attribution on comment mutations
-	"WrkqTaskCopyParams",   // wrkq.task.copy request envelope (server-owned deep copy)
-	"WrkqTaskCopyResult",   // wrkq.task.copy per-source outcome (legacy copyResult output shape)
+	"WrkqCommentUpdateParams",
+	"WrkqTaskCopyParams", // wrkq.task.copy request envelope (server-owned deep copy)
+	"WrkqTaskCopyResult", // wrkq.task.copy per-source outcome (legacy copyResult output shape)
 	"WrkqTaskClaim",
 	"ExtSubject",
 	"ExtSubjectRef",

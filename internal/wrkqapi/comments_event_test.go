@@ -86,3 +86,88 @@ func TestCommentAddDispatchesLegacyWebhookProjection(t *testing.T) {
 		t.Fatalf("webhook event = %q, want comment_added", payload.Event)
 	}
 }
+
+func TestCommentPurgeReservesID(t *testing.T) {
+	api, s := newMonitorAPI(t)
+	project := createProjectEventContainer(t, s, "reserve", "project", nil)
+	ctx := context.Background()
+	add := CommentAddParams{Container: project.ID, Actor: "agent:author", Body: "first"}
+	c, err := api.CommentAdd(ctx, add)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := api.CommentDelete(ctx, CommentDeleteParams{ID: c.ID, Mode: "purge", Actor: add.Actor}); err != nil {
+		t.Fatal(err)
+	}
+	replacement, err := api.CommentAdd(ctx, add)
+	if err != nil || replacement.ID == c.ID {
+		t.Fatalf("purged %s reused: %+v %v", c.ID, replacement, err)
+	}
+}
+
+func TestCommentUpdateHistoryAndResume(t *testing.T) {
+	api, s, db := newWebhookAPI(t)
+	project := createProjectEventContainer(t, s, "edits", "project", nil)
+	task := createTimelineTask(t, s, project.UUID, "thought", "open", "")
+	ctx := context.Background()
+	const actor = "agent:author"
+	c, err := api.CommentAdd(ctx, CommentAddParams{Task: task.ID, Actor: actor, Body: "first", Meta: map[string]any{"image": "a"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := ContainerTimelineViewParams{Container: project.UUID, Types: []string{"comment"}, EntriesOnly: true, Tail: true, Since: "1h"}
+	page, err := api.ContainerTimelineView(ctx, q)
+	if err != nil || len(page.Entries) != 1 || page.NextCursor == "" {
+		t.Fatalf("initial page %+v %v", page, err)
+	}
+	q.Cursor = page.NextCursor
+	body := "second"
+	edit := CommentUpdateParams{ID: c.ID, Actor: actor, IfMatch: c.ETag, Body: &body, IdempotencyKey: "edit"}
+	refuse := func(p CommentUpdateParams, code string) {
+		t.Helper()
+		_, err := api.CommentUpdate(ctx, p)
+		if e, ok := err.(*DomainError); !ok || e.Code() != code {
+			t.Fatalf("want %s got %v", code, err)
+		}
+	}
+	other := edit
+	other.Actor = "agent:reader"
+	refuse(other, CodeForbidden)
+	blank := " "
+	bad := edit
+	bad.Body = &blank
+	refuse(bad, CodeValidation)
+	second, err := api.CommentUpdate(ctx, edit)
+	if err != nil || second.UpdatedAt == "" || second.Meta["image"] != "a" || second.CreatedAt != c.CreatedAt || second.ETag != c.ETag+1 {
+		t.Fatalf("edit %+v %v", second, err)
+	}
+	page, err = api.ContainerTimelineView(ctx, q)
+	if err != nil || len(page.Entries) != 1 || page.Entries[0].Comment == nil || page.Entries[0].Comment.Body != body {
+		t.Fatalf("resume %+v %v", page, err)
+	}
+	clear := map[string]any{}
+	changed := edit
+	changed.Meta = &clear
+	refuse(changed, CodeConflict)
+	changed.IdempotencyKey = ""
+	refuse(changed, CodeConflict)
+	changed.IfMatch = second.ETag
+	changed.Body = nil
+	third, err := api.CommentUpdate(ctx, changed)
+	if err != nil || len(third.Meta) != 0 || third.Body != body {
+		t.Fatalf("clear %+v %v", third, err)
+	}
+	replay, err := api.CommentUpdate(ctx, edit)
+	if err != nil || replay.ETag != second.ETag || replay.Meta["image"] != "a" {
+		t.Fatalf("replay %+v %v", replay, err)
+	}
+	var history string
+	err = db.QueryRow(`SELECT group_concat(old, ',') FROM (SELECT json_extract(payload,'$.previous_body') || ':' || json_extract(payload,'$.previous_meta.image') AS old FROM event_log WHERE resource_uuid=? AND event_type='comment.updated' ORDER BY id)`, c.UUID).Scan(&history)
+	if err != nil || history != "first:a,second:a" {
+		t.Fatalf("history %s %v", history, err)
+	}
+	if _, err := api.CommentDelete(ctx, CommentDeleteParams{ID: c.ID, Actor: actor}); err != nil {
+		t.Fatal(err)
+	}
+	refuse(changed, CodeNotFound)
+}

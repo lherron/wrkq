@@ -165,6 +165,7 @@ class WorkClientImpl implements WorkClient {
     },
     comment: {
       add: (p) => this.call("wrkq.comment.add", p),
+      update: (p) => this.call("wrkq.comment.update", p),
       list: (p) => this.call("wrkq.comment.list", p),
       show: (p) => this.call("wrkq.comment.show", p),
       delete: (p) => this.call("wrkq.comment.delete", p),

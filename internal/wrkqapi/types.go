@@ -359,6 +359,16 @@ type CommentAddParams struct {
 	IdempotencyKey string         `json:"idempotencyKey,omitempty"`
 }
 
+// CommentUpdateParams replaces supplied fields. An explicit {} clears meta.
+type CommentUpdateParams struct {
+	ID             string          `json:"id"`
+	Actor          string          `json:"actor,omitempty"`
+	IfMatch        int64           `json:"ifMatch"`
+	Body           *string         `json:"body,omitempty"`
+	Meta           *map[string]any `json:"meta,omitempty"`
+	IdempotencyKey string          `json:"idempotencyKey,omitempty"`
+}
+
 // CommentListParams mirrors WrkqCommentListParams.
 // Limit defaults to 50 and is capped at 500 without an error.
 type CommentListParams struct {

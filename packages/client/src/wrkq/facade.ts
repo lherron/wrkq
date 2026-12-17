@@ -65,6 +65,7 @@ import type {
 import type {
   WrkqComment,
   WrkqCommentAddParams,
+  WrkqCommentUpdateParams,
   WrkqCommentDeleteParams,
   WrkqCommentListParams,
   WrkqCommentListResult,
@@ -235,6 +236,7 @@ export interface WrkqTaskFacade {
 
 export interface WrkqCommentFacade {
   add(params: WrkqCommentAddParams): Promise<WrkqComment>;
+  update(params: WrkqCommentUpdateParams): Promise<WrkqComment>;
   list(params: WrkqCommentListParams): Promise<WrkqCommentListResult>;
   show(params: WrkqCommentShowParams): Promise<WrkqComment>;
   delete(params: WrkqCommentDeleteParams): Promise<WrkqComment>;

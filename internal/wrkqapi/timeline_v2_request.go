@@ -336,7 +336,7 @@ func parseTimelineOrder(raw string) (string, error) {
 // The public vocabulary is smaller than the stored event vocabulary. Keep
 // task.updated for both state and edited: its payload decides the public type.
 var timelinePublicStoredTypes = map[string][]string{
-	"comment": {"comment.created"}, "message": {"envelope.created"},
+	"comment": {"comment.created", "comment.updated"}, "message": {"envelope.created"},
 	"task.outcome": {"task.outcome_set"}, "task.created": {"task.created"},
 	"task.claimed": {"task.claimed"}, "task.claim_released": {"task.claim_released"},
 	"task.edited": {"task.updated"}, "task.moved": {"task.moved"},

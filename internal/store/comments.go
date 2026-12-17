@@ -75,7 +75,8 @@ func (cs *CommentStore) CreateTxWithAttribution(tx *sql.Tx, ew *events.Writer, a
 
 	var nextSeq int
 	if err := tx.QueryRow(
-		"SELECT COALESCE(MAX(CAST(SUBSTR(id, 3) AS INTEGER)), 0) + 1 FROM comments",
+		`SELECT MAX(COALESCE((SELECT value FROM comment_sequences WHERE name='next_comment'),0),
+ COALESCE(MAX(CAST(SUBSTR(id, 3) AS INTEGER)), 0)) + 1 FROM comments`,
 	).Scan(&nextSeq); err != nil {
 		return nil, fmt.Errorf("failed to allocate comment id: %w", err)
 	}
@@ -104,7 +105,7 @@ func (cs *CommentStore) CreateTxWithAttribution(tx *sql.Tx, ew *events.Writer, a
 		return nil, fmt.Errorf("failed to create comment: %w", err)
 	}
 
-	payload, err := commentCreatedEventPayload(tx, params, commentID)
+	payload, err := CommentEventPayload(tx, params.TaskUUID, params.ContainerUUID, commentID, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -129,31 +130,33 @@ func (cs *CommentStore) CreateTxWithAttribution(tx *sql.Tx, ew *events.Writer, a
 	}, nil
 }
 
-// commentCreatedEventPayload is the single construction point for the
-// canonical event payload and its production-time campaign/container stamps.
-func commentCreatedEventPayload(tx *sql.Tx, params CommentCreateParams, commentID string) (string, error) {
-	payloadFields := map[string]any{"comment_id": commentID}
-	if params.TaskUUID != "" {
-		payloadFields["task_id"] = params.TaskUUID
-		if err := StampTaskCampaignContext(tx, params.TaskUUID, payloadFields); err != nil {
+// CommentEventPayload stamps creation and edit events with their parent at write time.
+func CommentEventPayload(tx *sql.Tx, taskUUID, containerUUID, commentID string, payloadFields map[string]any) (string, error) {
+	if payloadFields == nil {
+		payloadFields = make(map[string]any)
+	}
+	payloadFields["comment_id"] = commentID
+	if taskUUID != "" {
+		payloadFields["task_id"] = taskUUID
+		if err := StampTaskCampaignContext(tx, taskUUID, payloadFields); err != nil {
 			return "", err
 		}
 	} else {
-		payloadFields["container_uuid"] = params.ContainerUUID
+		payloadFields["container_uuid"] = containerUUID
 		payloadFields["campaign_uuid"] = nil
 		var campaignState sql.NullString
 		if err := tx.QueryRow(
-			"SELECT campaign_state FROM containers WHERE uuid = ?", params.ContainerUUID,
+			"SELECT campaign_state FROM containers WHERE uuid = ?", containerUUID,
 		).Scan(&campaignState); err != nil {
 			return "", fmt.Errorf("failed to load container campaign context: %w", err)
 		}
 		if campaignState.Valid {
-			payloadFields["campaign_uuid"] = params.ContainerUUID
+			payloadFields["campaign_uuid"] = containerUUID
 		}
 	}
 	payload, err := json.Marshal(payloadFields)
 	if err != nil {
-		return "", fmt.Errorf("failed to marshal comment.created payload: %w", err)
+		return "", fmt.Errorf("failed to marshal comment event payload: %w", err)
 	}
 	return string(payload), nil
 }

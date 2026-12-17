@@ -96,7 +96,8 @@ import (
 // T-15311 adds optional campaign_state to WrkqContainerCatView.
 // T-15471 adds the optional stored project root to WrkqContainerCatView.
 // T-15624 adds update time and claim scope to active workstream summary rows.
-const pinnedProtocolSchemaHash = "sha256:8bad5cda395c70059bb57afe6288e6fc4f3ab878dc29643beb1b1a9afbc2f454"
+// T-16850 adds comment.update and its request DTO.
+const pinnedProtocolSchemaHash = "sha256:e5418b422198ca723fe104b0cfd2385e1e18ad8cc51ec4ae43786abb26abc24f"
 
 func TestProtocolSchemaHashPinned(t *testing.T) {
 	if got := ProtocolSchemaHash(); got != pinnedProtocolSchemaHash {
@@ -115,9 +116,9 @@ func TestProtocolCatalogCardinality(t *testing.T) {
 		got  int
 		want int
 	}{
-		{"methods", len(MethodCatalog()), 199},
+		{"methods", len(MethodCatalog()), 200},
 		{"errorCodes", len(ErrorCodeCatalog()), 33},
-		{"dtos", len(dtoCatalog), 193},
+		{"dtos", len(dtoCatalog), 194},
 	} {
 		if tc.got != tc.want {
 			t.Errorf("%s catalog: want %d, got %d", tc.name, tc.want, tc.got)

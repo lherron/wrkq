@@ -60,7 +60,7 @@ type timelineRawProjectEvent struct {
 // timelineSupportedEventTypes are the stored event types the reader delivers,
 // each subject to affiliation; every other raw row only advances the cursor.
 var timelineSupportedEventTypes = []string{
-	"comment.created", "envelope.created", "task.outcome_set",
+	"comment.created", "comment.updated", "envelope.created", "task.outcome_set",
 	"task.archived", "task.deleted", "task.restored", "task.purged",
 	"container.campaign_state_changed", "task.created", "task.updated",
 	"task.moved", "task.claimed", "task.claim_released",
@@ -94,8 +94,8 @@ func loadTimelineRawEvents(ctx context.Context, tx timelineQueryer, low, high in
 		  FROM event_log e
 		  LEFT JOIN tasks t ON e.resource_type = 'task' AND t.uuid = e.resource_uuid
 		  LEFT JOIN v_task_paths tp ON tp.uuid = t.uuid
-		  LEFT JOIN comments cm ON e.event_type = 'comment.created' AND cm.uuid = e.resource_uuid
-		  LEFT JOIN tasks comment_task ON e.event_type = 'comment.created' AND comment_task.uuid = json_extract(e.payload, '$.task_id')
+		  LEFT JOIN comments cm ON e.event_type IN ('comment.created','comment.updated') AND cm.uuid = e.resource_uuid
+		  LEFT JOIN tasks comment_task ON e.event_type IN ('comment.created','comment.updated') AND comment_task.uuid = json_extract(e.payload, '$.task_id')
 		  LEFT JOIN v_task_paths comment_tp ON comment_tp.uuid = comment_task.uuid
 		  LEFT JOIN envelopes env ON e.event_type = 'envelope.created' AND env.uuid = e.resource_uuid
 		                         AND env.id = COALESCE(env.group_id, env.id)
@@ -132,7 +132,7 @@ func loadTimelineRawEvents(ctx context.Context, tx timelineQueryer, low, high in
     WHERE r.task_uuid IN (` + tasks + `)
    UNION ALL
    SELECT ev.id FROM event_log ev INDEXED BY event_log_type_time_idx
-    WHERE ev.event_type = 'comment.created'
+    WHERE ev.event_type IN ('comment.created','comment.updated')
      AND json_extract(ev.payload, '$.task_id') IN (` + tasks + `)
      AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.uuid = ev.resource_uuid)
   )`

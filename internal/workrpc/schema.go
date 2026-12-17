@@ -18,6 +18,7 @@ var dtoSchemaTypes = map[string]reflect.Type{
 	"WrkqTask":                        dtoType[wrkqapi.WrkqTask](),
 	"WrkqTaskUpdateParams":            dtoType[wrkqapi.TaskUpdateParams](),
 	"WrkqCommentAddParams":            dtoType[wrkqapi.CommentAddParams](),
+	"WrkqCommentUpdateParams":         dtoType[wrkqapi.CommentUpdateParams](),
 	"WrkqTaskCopyParams":              dtoType[wrkqapi.TaskCopyParams](),
 	"WrkqTaskCopyResult":              dtoType[wrkqapi.WrkqTaskCopyResult](),
 	"WrkqTaskCatView":                 dtoType[wrkqapi.WrkqTaskCatView](),

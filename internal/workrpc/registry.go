@@ -306,6 +306,9 @@ func registerWrkqMethods(s *Server, api *wrkfapi.API, opts RegistryOptions) {
 	s.Register("wrkq.comment.add", apiHandler(func(ctx context.Context, p wrkqapi.CommentAddParams) (any, error) {
 		return wq.CommentAdd(ctx, p)
 	}))
+	s.Register("wrkq.comment.update", apiHandler(func(ctx context.Context, p wrkqapi.CommentUpdateParams) (any, error) {
+		return wq.CommentUpdate(ctx, p)
+	}))
 	s.Register("wrkq.comment.catView", apiHandler(func(ctx context.Context, p wrkqapi.CommentCatViewParams) (any, error) {
 		return wq.CommentCatView(ctx, p)
 	}))

@@ -453,3 +453,110 @@ func sessionGeneration(session *SessionRef) *int64 {
 	}
 	return &session.Generation
 }
+
+const nsCommentUpdate = "wrkq.comment.update"
+
+// CommentUpdate edits an author's comment under the same immediate write
+// transaction as its history and replay receipt.
+func (a *API) CommentUpdate(ctx context.Context, p CommentUpdateParams) (*WrkqComment, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(p.ID) == "" || p.IfMatch <= 0 {
+		return nil, NewValidationError("comment id and positive ifMatch are required", nil)
+	}
+	if p.Body == nil && p.Meta == nil {
+		return nil, NewValidationError("supply body or meta", nil)
+	}
+	if p.Body != nil && strings.TrimSpace(*p.Body) == "" {
+		return nil, NewValidationError("comment body is required", map[string]any{"field": "body"})
+	}
+	attr, err := a.attributionFor(ctx, p.Actor)
+	if err != nil {
+		return nil, err
+	}
+	tx, err := a.db.Begin()
+	if err != nil {
+		return nil, NewInternalError(err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var hash string
+	if p.IdempotencyKey != "" {
+		// Include the effective caller even when the principal came from a header.
+		request := p
+		request.Actor = attr.PrincipalRef
+		request.IdempotencyKey = ""
+		hash = canonicalRequestHash(request)
+		raw, ok, err := idempotentReplayOn(tx, nsCommentUpdate, p.IdempotencyKey, hash)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			var result WrkqComment
+			if err := json.Unmarshal(raw, &result); err != nil {
+				return nil, NewInternalError(err)
+			}
+			return &result, nil
+		}
+	}
+	uuid, parent, err := resolveCommentOn(tx, p.ID)
+	if err != nil {
+		return nil, err
+	}
+	old, err := loadCommentOn(tx, uuid, parent.taskID, parent.containerID)
+	if err != nil {
+		return nil, err
+	}
+	if old.DeletedAt != "" {
+		return nil, NewNotFoundError(p.ID, "comment")
+	}
+	if old.CreatedByPrincipalRef != attr.PrincipalRef {
+		return nil, NewForbiddenError("only the comment author may edit it", nil)
+	}
+	if old.ETag != p.IfMatch {
+		return nil, NewConflictError("comment etag precondition failed", map[string]any{"currentEtag": old.ETag, "expectedEtag": p.IfMatch})
+	}
+	var meta *string
+	if p.Meta != nil {
+		meta = metaString(*p.Meta)
+	}
+	if _, err := tx.Exec(`UPDATE comments SET body=COALESCE(?,body), meta=COALESCE(?,meta),
+ updated_at=datetime('now'), etag=etag+1 WHERE uuid=?`, p.Body, meta, uuid); err != nil {
+		return nil, NewInternalError(err)
+	}
+	edited, err := loadCommentOn(tx, uuid, parent.taskID, parent.containerID)
+	if err != nil {
+		return nil, err
+	}
+	payload, err := store.CommentEventPayload(tx, parent.taskUUID, parent.containerUUID, old.ID, map[string]any{
+		"previous_body": old.Body, "previous_meta": old.Meta, "body": edited.Body, "meta": edited.Meta,
+	})
+	if err != nil {
+		return nil, NewInternalError(err)
+	}
+	writer := events.NewWriter(a.db.DB)
+	event, err := writer.LogEventReturning(tx, &domain.Event{
+		PrincipalRef: attr.PrincipalRef, ScopeRef: attr.ScopeRef, ResourceType: "comment", ResourceUUID: &uuid,
+		EventType: "comment.updated", ETag: &edited.ETag, Payload: &payload,
+	})
+	if err != nil {
+		return nil, NewInternalError(err)
+	}
+	if p.IdempotencyKey != "" {
+		if err := idempotentStoreOn(tx, nsCommentUpdate, p.IdempotencyKey, hash, edited); err != nil {
+			return nil, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, NewInternalError(err)
+	}
+	writer.RunAfterCommit(a.db)
+	if parent.taskUUID != "" {
+		webhooks.DispatchTaskEvent(a.db, parent.taskUUID, webhooks.EventContext{
+			Metadata: event, Event: "comment_updated", PrincipalRef: attr.PrincipalRef, Via: "rpc",
+			Changed: []string{"comment"}, Changes: map[string]webhooks.Change{"comment": {To: edited}},
+		})
+	}
+	return edited, nil
+}
