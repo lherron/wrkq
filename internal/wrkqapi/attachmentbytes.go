@@ -153,6 +153,14 @@ func (a *API) attachmentAddBytesBegin(ctx context.Context, p AttachmentAddBytesP
 	if filename == "" {
 		return nil, NewValidationError("--name is required when reading from stdin", map[string]any{"field": "filename"})
 	}
+	if verr := attach.ValidateFilename(filename); verr != nil {
+		return nil, NewValidationError(verr.Error(), map[string]any{"field": "filename"})
+	}
+	// Check the caller before any byte is stored.
+	attr, aerr := a.attributionFor(ctx, p.Actor)
+	if aerr != nil {
+		return nil, aerr
+	}
 
 	// Idempotency replay BEFORE any file/row mutation, keyed on the begin params
 	// (task/filename/mime) so a replayed single-shot upload returns the prior DTO.
@@ -219,7 +227,7 @@ func (a *API) attachmentAddBytesBegin(ctx context.Context, p AttachmentAddBytesP
 		taskUUID:    taskUUID,
 		filename:    filename,
 		mimeType:    mimeType,
-		actor:       p.Actor,
+		attr:        attr,
 		idemKey:     p.IdempotencyKey,
 		idemReqHash: requestHash,
 		tmpPath:     tmpFile.Name(),
@@ -309,9 +317,9 @@ func (a *API) attachmentAddBytesWrite(ctx context.Context, uploadID string, up *
 	}, nil
 }
 
-// finalizeUpload flushes the staging file, validates the total size, atomically
-// renames it into the canonical attach path, inserts the metadata row + event,
-// and returns the committed DTO. The session + temp file are always removed.
+// finalizeUpload flushes the staging file, validates the total size, publishes it
+// with its metadata row + event, and returns the committed DTO. The session + temp
+// file are always removed.
 func (a *API) finalizeUpload(ctx context.Context, uploadID string, up *attachmentUpload) (*WrkqAttachment, error) {
 
 	a.uploadsMu.Lock()
@@ -352,28 +360,16 @@ func (a *API) finalizeUpload(ctx context.Context, uploadID string, up *attachmen
 		return nil, NewInternalError(herr)
 	}
 
-	relativePath := attach.RelativePath(up.taskUUID, up.filename)
-	absPath := attach.AbsolutePath(a.attachDir, relativePath)
-	if rerr := os.Rename(up.tmpPath, absPath); rerr != nil {
-		cleanup()
-		return nil, NewInternalError(rerr)
-	}
-
-	attr, aerr := a.attributionFor(ctx, up.actor)
-	if aerr != nil {
-		return nil, aerr
-	}
-
 	attachUUID, err := a.createAttachment(stagedAttachment{
-		taskUUID:     up.taskUUID,
-		filename:     up.filename,
-		relativePath: relativePath,
-		absPath:      absPath,
-		mimeType:     up.mimeType,
-		size:         up.received,
-		checksum:     checksum,
-	}, attr, up.taskUUID)
+		taskUUID:   up.taskUUID,
+		filename:   up.filename,
+		stagedPath: up.tmpPath,
+		mimeType:   up.mimeType,
+		size:       up.received,
+		checksum:   checksum,
+	}, up.attr, up.taskUUID)
 	if err != nil {
+		cleanup()
 		return nil, err
 	}
 

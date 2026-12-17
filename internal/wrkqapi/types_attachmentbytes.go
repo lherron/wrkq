@@ -1,13 +1,17 @@
 package wrkqapi
 
-import "os"
+import (
+	"os"
+
+	"github.com/lherron/wrkq/internal/attribution"
+)
 
 // attachmentUpload is the staged state for one chunked byte upload.
 type attachmentUpload struct {
 	taskUUID    string
 	filename    string
 	mimeType    string
-	actor       string
+	attr        attribution.Attribution
 	idemKey     string
 	tmpPath     string
 	file        *os.File

@@ -121,22 +121,14 @@ func (a *API) TaskDelete(ctx context.Context, p TaskDeleteParams) (*WrkqTask, er
 			return nil, serr
 		}
 
-		attachments, gerr := a.store.Tasks.GetAttachments(uuid)
-		if gerr != nil {
-			return nil, NewInternalError(gerr)
-		}
-		if _, perr := a.store.Tasks.PurgeWithAttribution(attr, uuid, 0); perr != nil {
+		purged, perr := a.store.Tasks.PurgeWithAttribution(attr, uuid, 0)
+		if perr != nil {
 			return nil, mapStoreError(perr, p.Task)
 		}
-
 		if strings.TrimSpace(a.attachDir) != "" {
-			for _, at := range attachments {
-				if at.RelativePath == "" {
-					continue
-				}
-				_ = attach.DeleteFile(a.attachDir, at.RelativePath)
+			for _, taskUUID := range purged.TaskUUIDs {
+				_ = attach.DeleteTaskDir(a.attachDir, taskUUID)
 			}
-			_ = attach.DeleteTaskDir(a.attachDir, uuid)
 		}
 		return snapshot, nil
 	default:

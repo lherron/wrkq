@@ -326,6 +326,18 @@ func TestRmdirProjectAlwaysRequiresTypedYes(t *testing.T) {
 		assertContainerMissing(t, f.db, f.project.UUID)
 	})
 
+	t.Run("rm purge of an empty project ignores yes flag", func(t *testing.T) {
+		f := newContainerLifecycleFixture(t, "rm-purge-project", false)
+		_, stderr, err := runContainerLifecycleCLI(t, f.dbPath, "", "--project", "rm-purge-project", "rm", "rm-purge-project", "--purge", "--yes")
+		assertProjectConfirmationAbort(t, stderr, err)
+		assertContainerExists(t, f.db, f.project.UUID)
+
+		if _, _, err := runContainerLifecycleCLI(t, f.dbPath, "yes\n", "--project", "rm-purge-project", "rm", "rm-purge-project", "--purge", "--yes"); err != nil {
+			t.Fatalf("typed yes did not purge empty project: %v", err)
+		}
+		assertContainerMissing(t, f.db, f.project.UUID)
+	})
+
 	t.Run("forced non-empty project ignores yes flag", func(t *testing.T) {
 		f := newContainerLifecycleFixture(t, "rmdir-force-project", true)
 		_, stderr, err := runContainerLifecycleCLI(t, f.dbPath, "", "--project", "rmdir-force-project", "rmdir", "rmdir-force-project", "--force", "--yes")

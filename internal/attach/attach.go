@@ -39,6 +39,24 @@ func TaskDir(attachDir, taskUUID string) string {
 	return filepath.Join(attachDir, "tasks", taskUUID)
 }
 
+// ValidateFilename refuses a name that is not a single path element, because the
+// file is stored under that name inside its task's directory.
+func ValidateFilename(filename string) error {
+	if filename == "" || filename == "." || filename == ".." || strings.ContainsAny(filename, "/\\\x00") {
+		return fmt.Errorf("attachment filename %q must be a plain filename, without a path", filename)
+	}
+	return nil
+}
+
+// Publish moves a staged file to dst and fails with fs.ErrExist if dst is taken.
+// A rename would replace the other attachment's bytes.
+func Publish(staged, dst string) error {
+	if err := os.Link(staged, dst); err != nil {
+		return err
+	}
+	return os.Remove(staged)
+}
+
 // RelativePath returns the relative path for an attachment file.
 // Relative to attach_dir, e.g., tasks/<task_uuid>/<filename>
 func RelativePath(taskUUID, filename string) string {

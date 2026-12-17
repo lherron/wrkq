@@ -3392,7 +3392,7 @@
           },
           {
             "name": "yes",
-            "usage": "Skip confirmation prompts",
+            "usage": "Skip confirmation prompts, except for a project",
             "type": "bool",
             "default": "false",
             "hidden": false

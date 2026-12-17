@@ -690,6 +690,10 @@ func mapContainerStoreError(err error, selector string) error {
 	if errors.As(err, &enrolled) {
 		return NewValidationError(enrolled.Error(), map[string]any{"container": selector, "members": campaignDiagnosticsDTO(enrolled.Members)})
 	}
+	var rooms *store.ContainerRoomsError
+	if errors.As(err, &rooms) {
+		return NewValidationError(rooms.Error(), map[string]any{"container": selector, "rooms": rooms.Rooms, "envelopes": rooms.Envelopes})
+	}
 	var impactMismatch *store.ContainerDeleteImpactMismatchError
 	if errors.As(err, &impactMismatch) {
 		return NewConflictError("container deleteRecursive impact changed", map[string]any{

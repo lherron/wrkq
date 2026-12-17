@@ -59,6 +59,15 @@ func (e *CampaignDeleteBlockedError) Error() string {
 	return "cannot delete campaign with enrolled members; unenroll them first: " + strings.Join(names, ", ")
 }
 
+// ContainerRoomsError refuses a delete that would destroy conversations.
+type ContainerRoomsError struct {
+	Rooms, Envelopes int
+}
+
+func (e *ContainerRoomsError) Error() string {
+	return fmt.Sprintf("cannot delete container: it holds %d room(s) with %d envelope(s), and deleting it would destroy those conversations and every reply still owed in them; archive it instead", e.Rooms, e.Envelopes)
+}
+
 func refuseExternalEnrollmentsTx(tx *sql.Tx, containerUUID string) error {
 	rows, err := tx.Query(`
  WITH RECURSIVE selected(uuid) AS (
@@ -135,6 +144,9 @@ func (cs *ContainerStore) DeleteWithAttribution(attr attribution.Attribution, co
 		if childCount > 0 {
 			return fmt.Errorf("container is not empty: has %d children", childCount)
 		}
+		if err := refuseSubtreeRoomsTx(tx, containerUUID); err != nil {
+			return err
+		}
 
 		if err := refuseExternalEnrollmentsTx(tx, containerUUID); err != nil {
 			return err
@@ -171,8 +183,35 @@ func (cs *ContainerStore) DeleteRecursiveImpact(containerUUID string) (*Containe
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	if err := refuseSubtreeRoomsTx(tx, containerUUID); err != nil {
+		return nil, err
+	}
 	impact, _, _, err := cs.recursiveDeleteImpactTx(tx, containerUUID)
 	return impact, err
+}
+
+// refuseSubtreeRoomsTx refuses to delete a container while it, a container inside
+// it, or a task or named subtask inside it has a room. Rooms cascade from both, so the delete would
+// destroy their conversations and the replies still owed in them.
+func refuseSubtreeRoomsTx(tx *sql.Tx, containerUUID string) error {
+	var rooms, envelopes int
+	if err := tx.QueryRow(`
+		`+containerSubtreeCTE+`,
+		doomed AS (
+			SELECT r.uuid FROM rooms r JOIN subtree ON subtree.uuid = r.container_uuid
+			UNION
+			SELECT r.uuid FROM rooms r JOIN tasks t ON t.uuid = r.task_uuid JOIN subtree ON subtree.uuid = t.project_uuid
+			 WHERE `+taskmember.Filter("t", true)+`
+		)
+		SELECT (SELECT COUNT(*) FROM doomed),
+		       (SELECT COUNT(*) FROM envelopes e JOIN doomed ON doomed.uuid = e.room_uuid)
+	`, containerUUID).Scan(&rooms, &envelopes); err != nil {
+		return fmt.Errorf("failed to check rooms in container: %w", err)
+	}
+	if rooms > 0 {
+		return &ContainerRoomsError{Rooms: rooms, Envelopes: envelopes}
+	}
+	return nil
 }
 
 // DeleteRecursiveWithAttribution hard-deletes a container and all descendant
@@ -197,6 +236,9 @@ func (cs *ContainerStore) DeleteRecursiveWithAttribution(attr attribution.Attrib
 			return fmt.Errorf("root container cannot be deleted")
 		}
 		if err := checkETag(currentETag, ifMatch); err != nil {
+			return err
+		}
+		if err := refuseSubtreeRoomsTx(tx, containerUUID); err != nil {
 			return err
 		}
 

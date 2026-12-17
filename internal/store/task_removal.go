@@ -112,6 +112,27 @@ func (ts *TaskStore) ArchiveWithViaAttribution(attr attribution.Attribution, tas
 type PurgeResult struct {
 	AttachmentsDeleted int
 	BytesFreed         int64
+	// TaskUUIDs names every task the purge removed, resident subtasks included.
+	// The caller removes their attachment directories.
+	TaskUUIDs []string
+}
+
+// refuseTaskRoomTx refuses to delete a task that has a room. rooms.task_uuid
+// cascades, so the delete would silently destroy the conversation, every envelope
+// in it, its members and receipts, including replies owed to another seat.
+func refuseTaskRoomTx(tx *sql.Tx, taskUUID, slug string) error {
+	var roomCount, envelopeCount int
+	if err := tx.QueryRow(
+		`SELECT COUNT(DISTINCT r.uuid), COUNT(e.uuid) FROM rooms r
+		 LEFT JOIN envelopes e ON e.room_uuid = r.uuid
+		 WHERE r.task_uuid = ?`, taskUUID,
+	).Scan(&roomCount, &envelopeCount); err != nil {
+		return fmt.Errorf("failed to check task room: %w", err)
+	}
+	if roomCount > 0 {
+		return fmt.Errorf("cannot purge task %s: it has a room with %d envelope(s); a purge would destroy the conversation and every live obligation in it — archive it instead (rm without --purge)", slug, envelopeCount)
+	}
+	return nil
 }
 
 // Purge hard-deletes a task. The caller must handle attachment file cleanup.
@@ -168,21 +189,8 @@ func (ts *TaskStore) PurgeWithAttribution(attr attribution.Attribution, taskUUID
 			return fmt.Errorf("cannot purge task %s: it is referenced by the caused_by lineage of %d surviving task(s); clear those references first", slug, causedByReferrers)
 		}
 
-		// Guard the room (T-07641): rooms.task_uuid cascades on delete, so a
-		// purge would silently destroy the task's conversation, every envelope
-		// in it, its members and receipts — including reply_required obligations
-		// presented to another seat. Talk outlives the runtime that carried it;
-		// it must outlive the task row too. Archive instead (rm without --purge).
-		var roomCount, envelopeCount int
-		if err := tx.QueryRow(
-			`SELECT COUNT(r.uuid), COUNT(e.uuid) FROM rooms r
-			 LEFT JOIN envelopes e ON e.room_uuid = r.uuid
-			 WHERE r.task_uuid = ?`, taskUUID,
-		).Scan(&roomCount, &envelopeCount); err != nil {
-			return fmt.Errorf("failed to check task room: %w", err)
-		}
-		if roomCount > 0 {
-			return fmt.Errorf("cannot purge task %s: it has a room with %d envelope(s); a purge would destroy the conversation and every live obligation in it — archive it instead (rm without --purge)", slug, envelopeCount)
+		if err := refuseTaskRoomTx(tx, taskUUID, slug); err != nil {
+			return err
 		}
 
 		// Capture webhook payload info before deletion
@@ -244,7 +252,8 @@ func (ts *TaskStore) PurgeWithAttribution(attr attribution.Attribution, taskUUID
 		if err := detachExternalSubtasks(tx, attr, taskUUID); err != nil {
 			return fmt.Errorf("failed to detach external subtasks: %w", err)
 		}
-		if err := purgeResidentSubtasks(tx, ew, attr, taskUUID); err != nil {
+		subtaskUUIDs, err := purgeResidentSubtasks(tx, ew, attr, taskUUID)
+		if err != nil {
 			return fmt.Errorf("failed to purge resident subtasks: %w", err)
 		}
 		if err := retargetPromisesForPurgedTask(tx, ew, attr, taskUUID, id, slug); err != nil {
@@ -263,6 +272,7 @@ func (ts *TaskStore) PurgeWithAttribution(attr attribution.Attribution, taskUUID
 		result = &PurgeResult{
 			AttachmentsDeleted: attachmentCount,
 			BytesFreed:         totalBytes,
+			TaskUUIDs:          append(subtaskUUIDs, taskUUID),
 		}
 		return nil
 	})
@@ -279,25 +289,6 @@ type AttachmentInfo struct {
 	TaskUUID     string
 	RelativePath string
 	SizeBytes    int64
-}
-
-// GetAttachments returns all attachments for a task.
-func (ts *TaskStore) GetAttachments(taskUUID string) ([]AttachmentInfo, error) {
-	rows, err := ts.store.db.Query("SELECT relative_path, size_bytes FROM attachments WHERE task_uuid = ?", taskUUID)
-	if err != nil {
-		return nil, fmt.Errorf("failed to query attachments: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
-
-	var attachments []AttachmentInfo
-	for rows.Next() {
-		var a AttachmentInfo
-		if err := rows.Scan(&a.RelativePath, &a.SizeBytes); err != nil {
-			return nil, fmt.Errorf("failed to scan attachment: %w", err)
-		}
-		attachments = append(attachments, a)
-	}
-	return attachments, nil
 }
 
 // detachExternalSubtasks detaches child tasks that are linked by parent_task_uuid
@@ -396,7 +387,7 @@ func cascadeDeleteResidentSubtasks(tx *sql.Tx, ew *events.Writer, attr attributi
 // purgeResidentSubtasks hard-deletes same-residency subtasks before their parent
 // task is purged. The schema no longer cascades via parent_task_uuid because
 // cross-project parent edges are graph backlinks, not containment.
-func purgeResidentSubtasks(tx *sql.Tx, ew *events.Writer, attr attribution.Attribution, parentTaskUUID string) error {
+func purgeResidentSubtasks(tx *sql.Tx, ew *events.Writer, attr attribution.Attribution, parentTaskUUID string) ([]string, error) {
 	rows, err := tx.Query(`
 		SELECT c.uuid, c.id, c.slug
 		FROM tasks c
@@ -406,7 +397,7 @@ func purgeResidentSubtasks(tx *sql.Tx, ew *events.Writer, attr attribution.Attri
 		ORDER BY c.id
 	`, parentTaskUUID)
 	if err != nil {
-		return fmt.Errorf("failed to query resident subtasks for purge: %w", err)
+		return nil, fmt.Errorf("failed to query resident subtasks for purge: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 
@@ -419,43 +410,49 @@ func purgeResidentSubtasks(tx *sql.Tx, ew *events.Writer, attr attribution.Attri
 	for rows.Next() {
 		var st subtask
 		if err := rows.Scan(&st.uuid, &st.id, &st.slug); err != nil {
-			return fmt.Errorf("failed to scan resident subtask for purge: %w", err)
+			return nil, fmt.Errorf("failed to scan resident subtask for purge: %w", err)
 		}
 		subtasks = append(subtasks, st)
 	}
 	if err := rows.Err(); err != nil {
-		return fmt.Errorf("failed to iterate resident subtasks for purge: %w", err)
+		return nil, fmt.Errorf("failed to iterate resident subtasks for purge: %w", err)
 	}
 
+	var purged []string
 	for _, st := range subtasks {
+		if err := refuseTaskRoomTx(tx, st.uuid, st.slug); err != nil {
+			return nil, err
+		}
 		var namedCount int
 		if err := tx.QueryRow("SELECT count(*) FROM tasks WHERE subtask_owner_uuid=?", st.uuid).Scan(&namedCount); err != nil {
-			return err
+			return nil, err
 		}
 		if namedCount > 0 {
-			return fmt.Errorf("cannot purge a task owning named subtasks; archive instead")
+			return nil, fmt.Errorf("cannot purge a task owning named subtasks; archive instead")
 		}
 
 		if err := detachExternalSubtasks(tx, attr, st.uuid); err != nil {
-			return err
+			return nil, err
 		}
-		if err := purgeResidentSubtasks(tx, ew, attr, st.uuid); err != nil {
-			return err
+		nested, err := purgeResidentSubtasks(tx, ew, attr, st.uuid)
+		if err != nil {
+			return nil, err
 		}
+		purged = append(append(purged, nested...), st.uuid)
 		payloadMap := map[string]interface{}{
 			"slug":                st.slug,
 			"purged_by":           attr.PrincipalRef,
 			"cascadeRootTaskUuid": parentTaskUUID,
 		}
 		if _, err := logTaskEvent(tx, ew, attr, st.uuid, "task.purged", nil, payloadMap); err != nil {
-			return err
+			return nil, err
 		}
 		if err := retargetPromisesForPurgedTask(tx, ew, attr, st.uuid, st.id, st.slug); err != nil {
-			return err
+			return nil, err
 		}
 		if _, err := tx.Exec("DELETE FROM tasks WHERE uuid = ?", st.uuid); err != nil {
-			return fmt.Errorf("failed to purge resident subtask %s: %w", st.uuid, err)
+			return nil, fmt.Errorf("failed to purge resident subtask %s: %w", st.uuid, err)
 		}
 	}
-	return nil
+	return purged, nil
 }

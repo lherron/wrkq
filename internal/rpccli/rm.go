@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -61,7 +62,7 @@ WARNING: --purge permanently deletes tasks and attachments. This CANNOT be undon
 	}
 	cmd.Flags().BoolVarP(&recursive, "recursive", "r", false, "Remove containers recursively")
 	cmd.Flags().BoolVarP(&force, "force", "f", false, "Force removal")
-	cmd.Flags().BoolVar(&yes, "yes", false, "Skip confirmation prompts")
+	cmd.Flags().BoolVar(&yes, "yes", false, "Skip confirmation prompts, except for a project")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "Show what would be removed")
 	cmd.Flags().BoolVar(&purge, "purge", false, "Permanently delete (CANNOT BE UNDONE)")
 	cmd.Flags().BoolVar(&nullglob, "nullglob", false, "Zero matches is not an error")
@@ -199,13 +200,19 @@ func runRm(cmd *cobra.Command, args []string, f rmFlags) error {
 		return showRemovalPlan(ctx, cmd, tr, targets, f.purge)
 	}
 
-	// Confirmation for purge (legacy prompts ONLY for purge; archive never prompts).
-	if f.purge && !f.yes {
+	// Only a purge asks; archive never does. --yes answers for anything but a
+	// project, which always needs a typed yes, as in rmdir.
+	purgesProject := f.purge && slices.ContainsFunc(targets, func(t rmTarget) bool { return t.Kind == "project" })
+	if f.purge && (!f.yes || purgesProject) {
 		warning, perr := purgeWarning(ctx, tr, targets)
 		if perr != nil {
 			return perr
 		}
-		if cerr := purgeConfirm(cmd, false, warning); cerr != nil {
+		if purgesProject {
+			if cerr := confirmProjectDeletion(cmd, warning); cerr != nil {
+				return cerr
+			}
+		} else if cerr := purgeConfirm(cmd, false, warning); cerr != nil {
 			return cerr
 		}
 	}

@@ -6,6 +6,8 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"os"
 	"strings"
 
@@ -66,6 +68,14 @@ func (a *API) AttachmentAdd(ctx context.Context, p AttachmentAddParams) (*WrkqAt
 	if filename == "" {
 		return nil, NewValidationError("attachment filename could not be determined", map[string]any{"field": "filename"})
 	}
+	if verr := attach.ValidateFilename(filename); verr != nil {
+		return nil, NewValidationError(verr.Error(), map[string]any{"field": "filename"})
+	}
+	// Check the caller before any file is written.
+	attr, aerr := a.attributionFor(ctx, p.Actor)
+	if aerr != nil {
+		return nil, aerr
+	}
 
 	// Duplicate filename for a task → conflict.
 	var existing int
@@ -99,32 +109,29 @@ func (a *API) AttachmentAdd(ctx context.Context, p AttachmentAddParams) (*WrkqAt
 		return nil, NewInternalError(eerr)
 	}
 
-	relativePath := attach.RelativePath(taskUUID, filename)
-	absPath := attach.AbsolutePath(a.attachDir, relativePath)
+	staged, terr := os.CreateTemp(attach.TaskDir(a.attachDir, taskUUID), ".upload-*")
+	if terr != nil {
+		return nil, NewInternalError(terr)
+	}
+	_ = staged.Close()
+	defer func() { _ = os.Remove(staged.Name()) }()
 
-	size, checksum, cerr := attach.CopyFile(p.Path, absPath)
+	size, checksum, cerr := attach.CopyFile(p.Path, staged.Name())
 	if cerr != nil {
 		return nil, NewInternalError(cerr)
 	}
-	// Enforce size limit on actual copied bytes, cleaning up on reject.
+	// Enforce the size limit on the bytes copied: the source may have grown.
 	if verr := attach.ValidateSize(size, int64(a.attachMaxMB)); verr != nil {
-		_ = os.Remove(absPath)
 		return nil, NewValidationError(verr.Error(), map[string]any{"field": "path"})
 	}
 
-	attr, aerr := a.attributionFor(ctx, p.Actor)
-	if aerr != nil {
-		return nil, aerr
-	}
-
 	attachUUID, err := a.createAttachment(stagedAttachment{
-		taskUUID:     taskUUID,
-		filename:     filename,
-		relativePath: relativePath,
-		absPath:      absPath,
-		mimeType:     mimeType,
-		size:         size,
-		checksum:     checksum,
+		taskUUID:   taskUUID,
+		filename:   filename,
+		stagedPath: staged.Name(),
+		mimeType:   mimeType,
+		size:       size,
+		checksum:   checksum,
 	}, attr, p.Task)
 	if err != nil {
 		return nil, err
@@ -143,23 +150,39 @@ func (a *API) AttachmentAdd(ctx context.Context, p AttachmentAddParams) (*WrkqAt
 }
 
 type stagedAttachment struct {
-	taskUUID     string
-	filename     string
-	relativePath string
-	absPath      string
-	mimeType     string
-	size         int64
-	checksum     string
+	taskUUID   string
+	filename   string
+	stagedPath string
+	mimeType   string
+	size       int64
+	checksum   string
 }
 
-// createAttachment commits the metadata row and creation event for a staged file.
-// It removes that file on transaction failure. After commit, the file belongs to
-// the attachment even if the caller fails to load the DTO or store its replay.
-func (a *API) createAttachment(file stagedAttachment, attr attribution.Attribution, taskSelector string) (string, error) {
-	tx, err := a.db.Begin()
-	if err != nil {
-		_ = os.Remove(file.absPath)
-		return "", NewInternalError(err)
+// createAttachment publishes a staged file under its final name and commits its
+// metadata row and creation event. Publishing never replaces an existing file, so
+// on a later failure the file removed here is always this call's own. After
+// commit, the file belongs to the attachment even if the caller fails to load the
+// DTO or store its replay.
+func (a *API) createAttachment(file stagedAttachment, attr attribution.Attribution, taskSelector string) (attachUUID string, err error) {
+	relativePath := attach.RelativePath(file.taskUUID, file.filename)
+	absPath := attach.AbsolutePath(a.attachDir, relativePath)
+	if perr := attach.Publish(file.stagedPath, absPath); perr != nil {
+		if errors.Is(perr, fs.ErrExist) {
+			return "", NewConflictError("an attachment file with this name is already stored for the task", map[string]any{
+				"filename": file.filename,
+			})
+		}
+		return "", NewInternalError(perr)
+	}
+	defer func() {
+		if err != nil {
+			_ = os.Remove(absPath)
+		}
+	}()
+
+	tx, terr := a.db.Begin()
+	if terr != nil {
+		return "", NewInternalError(terr)
 	}
 	defer func() { _ = tx.Rollback() }()
 
@@ -169,26 +192,22 @@ func (a *API) createAttachment(file stagedAttachment, attr attribution.Attributi
 			created_by_principal_ref, created_by_scope_ref
 		)
 		VALUES ('', ?, ?, ?, ?, ?, ?, ?, ?)
-	`, file.taskUUID, file.filename, file.relativePath, file.mimeType, file.size, file.checksum,
+	`, file.taskUUID, file.filename, relativePath, file.mimeType, file.size, file.checksum,
 		attr.PrincipalRef, scopeBind(attr))
 	if ierr != nil {
-		_ = os.Remove(file.absPath)
 		return "", mapStoreError(ierr, taskSelector)
 	}
 
-	var attachUUID string
 	lastID, _ := res.LastInsertId()
 	if scanErr := tx.QueryRow("SELECT uuid FROM attachments WHERE rowid = ?", lastID).Scan(&attachUUID); scanErr != nil {
-		_ = os.Remove(file.absPath)
 		return "", NewInternalError(scanErr)
 	}
 
 	payloadData := map[string]any{
 		"filename": file.filename, "size_bytes": file.size, "mime_type": file.mimeType, "task_id": file.taskUUID,
 	}
-	if err := store.StampTaskCampaignContext(tx, file.taskUUID, payloadData); err != nil {
-		_ = os.Remove(file.absPath)
-		return "", NewInternalError(err)
+	if serr := store.StampTaskCampaignContext(tx, file.taskUUID, payloadData); serr != nil {
+		return "", NewInternalError(serr)
 	}
 	payload, _ := json.Marshal(payloadData)
 	payloadStr := string(payload)
@@ -200,15 +219,12 @@ func (a *API) createAttachment(file stagedAttachment, attr attribution.Attributi
 		EventType:    "attachment.created",
 		Payload:      &payloadStr,
 	}); eerr != nil {
-		_ = os.Remove(file.absPath)
 		return "", NewInternalError(eerr)
 	}
 
 	if cerr := a.db.CommitEvents(tx); cerr != nil {
-		_ = os.Remove(file.absPath)
 		return "", NewInternalError(cerr)
 	}
-
 	return attachUUID, nil
 }
 
