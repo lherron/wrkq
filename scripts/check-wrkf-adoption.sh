@@ -17,11 +17,13 @@ ADOPTION_TASK="${WRKF_ADOPTION_TASK:-T-06783}"
 
 if [ -n "${WRKF_BIN:-}" ]; then
   WRKF="$WRKF_BIN"
+elif [ -x "$HOME/.local/bin/wrkf" ]; then
+  # The installed wrkf, never a bare PATH lookup (T-12652, D2). It matches the
+  # canonical wrkqd this probe reads; a fresh build that changes the RPC schema
+  # is refused by that server until the change is activated.
+  WRKF="$HOME/.local/bin/wrkf"
 elif [ -x "$ROOT/bin/wrkf" ]; then
   WRKF="$ROOT/bin/wrkf"
-elif [ -x "$HOME/.local/bin/wrkf" ]; then
-  # The install path, never a bare PATH lookup (T-12652, D2).
-  WRKF="$HOME/.local/bin/wrkf"
 else
   echo "FAIL: wrkf CLI not found (build bin/wrkf, install ~/.local/bin/wrkf, or set WRKF_BIN)" >&2
   exit 1

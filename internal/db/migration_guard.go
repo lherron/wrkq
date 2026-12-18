@@ -140,13 +140,18 @@ func (db *DB) guardMigration() (func(), error) {
 	return func() { _ = lease.Close() }, nil
 }
 
+// inspectionTimeout bounds the lsof and launchctl probes. lsof walks every
+// process on the host and slows sharply under load; a timeout refuses the
+// migration, so the bound is generous.
+const inspectionTimeout = 30 * time.Second
+
 // Inspect in a child process. Opening/closing the SQLite file ourselves could
 // release this process's SQLite POSIX locks (SQLite howtocorrupt.html §2.2).
 func refuseServingProcess(path string) error {
 	if _, err := os.Stat(path); os.IsNotExist(err) {
 		return nil
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), inspectionTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "lsof", "+c0", "-w", "-Fpc", "--", path)
 	var stderr strings.Builder
@@ -188,7 +193,7 @@ func refuseLoadedMigrationJob(path string) error {
 		return nil
 	}
 	target := fmt.Sprintf("gui/%d/%s", os.Getuid(), migrationJobLabel())
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), inspectionTimeout)
 	defer cancel()
 	out, err := exec.CommandContext(ctx, "launchctl", "print", target).CombinedOutput()
 	if err != nil {
