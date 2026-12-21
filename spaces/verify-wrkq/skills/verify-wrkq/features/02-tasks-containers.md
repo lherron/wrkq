@@ -217,7 +217,7 @@ export WRKQ_PRINCIPAL_REF=agent:<you>
   it means nothing.
 - `wrkq tree` without a TTY prints JSON lines, and an empty project prints nothing at all.
 - **A one-character slug is refused `WRKQ_VALIDATION`.** Both `wrkq mkdir x` (e9c5054) and `wrkq touch inbox/x -t x`
-  (8b5446b, `internal/wrkqapi/task_read.go:238-239`, completing T-10355) return `WRKQ_VALIDATION` with
+  (8b5446b, `internal/wrkqapi/task_read.go#mapStoreError`, completing T-10355) return `WRKQ_VALIDATION` with
   `retryable: false`, `data.field: "slug"`, and `"must be at least 2 characters of a-z, 0-9 or -, starting with a-z or
   0-9"` (driven 2026-12-21, T-17074 `02-tasks-containers/drive.txt`).
 
