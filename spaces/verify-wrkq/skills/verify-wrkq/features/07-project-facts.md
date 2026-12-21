@@ -12,10 +12,12 @@ MAINTAIN.md. Code: `cmd/wrkp/`, `internal/rpccli/wrkp*.go` (`wrkp.go`, `wrkp_log
 - **Post.** `wrkp post <project> --type a.b --key K -m SUMMARY --attr k=v ... [--task T] [--occurred-at TS]`.
   The same `--key` again returns the same uuid, so a repeated post is a single fact.
 - **Read.** `wrkp log <project> [--after CURSOR] [--since] [--type a,b,x.*] [--task T] [--json|--ndjson]`. Each
-  entry is `{type: "project.event"|task.*|message, principalRef, projectEvent: {type, summary, attributes}}`.
+  entry is `{type: "project.event"|task.*|comment|message, principalRef, projectEvent: {type, summary, attributes}}`.
   `task.created` is visible by default for every task (781d176, T-10783). `task.edited` and `task.moved` stay
   quiet: they show only when `--type` names them (`task.*` or exactly). Driven 2026-10-20, T-11374: an unfiltered
-  read after a create, an edit and a move returned only `task.created`.
+  read after a create, an edit and a move returned only `task.created`. Editing a comment via `wrkq.comment.update`
+  (8475809) surfaces as a `type: "comment"` entry on both default and `--type comment` reads, including across
+  `--after` cursor resumes (driven 2026-12-21, T-17074).
 - **Forward cursor.** `wrkp cursor <project>` captures a point, and `wrkp log --after C` reads oldest-first from
   it up to now. A cursor binds its request: resuming with a different `--type` is refused `WRKQ_VALIDATION
   "timeline cursor does not match the request"`.
@@ -149,8 +151,10 @@ followed post arrives within about 1 s and the follow ends with a `wrkp.log.term
 delivers each project's post tagged with its `project` path and ends with `cursors` for both. A new-branch push counts
 only what the remote lacks, and the `tasks` attribute stops at 128 ids.
 
-Driven 2026-12-14 on wv `t-16549` (T-16549 upkeep) with installed 2cce4ac: `var/wrkq-artifacts/T-16549/07-project-facts/drive.txt`,
-the T-15949 replay (push counts, shorts, follow-twice and the `root` round trip in `container cat` included; only the scratch uuid in the cursor and a wall-clock time differed). T-14889 (follow named by slug and short delivers twice) still reproduces. The follow's shutdown behaviour is feature 1's drain drive. Live reads: `live/reads.txt` (`wrkp types wrkq`).
+Driven 2026-12-21 on wv `t-17074` (T-17074 upkeep) with installed c895f14:
+`var/wrkq-artifacts/T-17074/07-project-facts/drive.txt`, the T-16549 replay plus the 8475809 `comment.updated`
+`wrkp log --after` drive (filtered `--type comment` and unfiltered). T-14889 (follow named by slug and short delivers
+twice) still reproduces at c895f14. Live reads: `live/reads.txt` (`wrkp types wrkq`).
 
 T-15471 drove the project-root detail round-trip on a disposable daemon, including stale fence refusal,
 literal tilde and absolute roots, clearing, and ordinary-container detail. See

@@ -64,7 +64,12 @@ Run `eval "$(wv env <name>)"`, then create a container in the scratch project to
   in the message and `data.members` (the CLI's `--json` shows `error.data.members` since d1e7b9c; driven with an
   enrolled `W-` member 2026-11-16, T-13642). Both empty deletion and recursive purge refuse without mutation.
   Unenroll first; a recursive purge selecting both the campaign and its enrolled tasks succeeds
-  (2026-10-26, T-11953 `05-campaigns/drive.txt`).
+  (2026-10-26, T-11953 `05-campaigns/drive.txt`). Since b950bcb (T-16826) hard deletion (empty `rmdir`, recursive
+  preview, and `rmdir --force`) also refuses (`WRKQ_VALIDATION`, `data: {container, rooms, envelopes}`, checked before
+  external enrollments) if the campaign container, any subcontainer, or any resident task/subtask has a room; recursive
+  purge also refuses (`WRKQ_VALIDATION`, `data: {task, causedBy}`) if a surviving external task names a doomed task as
+  `caused_by` (8b5446b; driven 2026-12-21, T-17074). Non-recursive `wrkq rmdir --json` currently drops the RPC domain
+  code and `data` to `WRKQ_ERROR` / `data: null` (product task T-17075).
 
 - Campaign verbs take `--json` or `--output json` (both force JSON on a TTY; a non-TTY stdout gets JSON anyway).
 - An unknown `wrkq campaign <verb>` is a usage error, `unknown command "enroll" for "wrkq campaign"`, exit 2.
@@ -101,5 +106,7 @@ path and shows `membership: enrolled`. `find --campaign` returns both the reside
 `container.campaign_close_nudged`, recorded when the last direct member goes terminal. `mkdir --campaign` makes an
 active (or `=draft` a draft) campaign in one write, and a member under a subdirectory is not a member.
 
-Driven 2026-12-14 on wv `t-16549` (T-16549 upkeep) with installed 2cce4ac: `var/wrkq-artifacts/T-16549/05-campaigns/drive.txt`,
-the T-15949 replay, with `campaign_state` in `container cat` (JSON and TTY front matter: `draft`, then `active`; absent on a plain container). T-10355 (one-char slug, `WRKQ_CONFLICT retryable:true`) still reproduces.
+Driven 2026-12-21 on wv `t-17074` (T-17074 upkeep) with installed c895f14:
+`var/wrkq-artifacts/T-17074/05-campaigns/drive.txt`, the T-16549 replay (confirming T-10355 fixed by 8b5446b) plus the
+b950bcb campaign-room and resident-task-room hard-delete guard drives (filing T-17075 for non-recursive `rmdir --json`
+dropping `WRKQ_VALIDATION`/`data`).

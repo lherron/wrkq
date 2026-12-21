@@ -69,13 +69,22 @@ and `internal/store/` (rooms, envelopes, `envelope_send.go`, `envelope_lifecycle
   inbox ends with `1 note in the last 24h: wrkc notes` when the count is non-zero.
 - **Defer and withdraw.** `wrkc defer EN-<n> --reason ... [--retry-after ...]` pauses an obligation (paused,
   never terminal). With `--retry-after` the result carries `retryAt` and a `retryPromiseId` (`PR-<n>`, owned by the
-  deferrer). When the retry comes due, the next inbox sweep re-pends the envelope and logs `promise.resolved`
+  deferrer). Since 2785a49 retry-promise creation runs inside the defer transaction (a refused defer leaves no orphan
+  promise), re-deferring with a new `--retry-after` updates the existing open retry promise in place (`promise.updated`,
+  same `PR-` id), and re-deferring without `--retry-after` resolves the prior retry promise (`promise.resolved`,
+  `"deferred envelope deferred"`; driven 2026-12-21, T-17074). When the retry comes due, the next inbox sweep re-pends the envelope and logs `promise.resolved`
   ("deferred envelope re-pended"), attributed to **whoever read first**, the sender included
   (`updated_by_scope_ref` in handle form, 289acbd); a `--discharges` reply resolves it too, by the replier
   (9e1bc3a, T-12463). Driven 2026-11-09, T-12762. `wrkc withdraw EN-<n> --reason ...` withdraws unpresented mail and returns
   `{withdrawn[], refused[]}`. Only the sender (or a scope-less operator) may withdraw. The addressee gets
   `WRKQ_FORBIDDEN`. Withdrawing a single presented envelope is a top-level `WRKQ_ALREADY_PRESENTED` error carrying
   `data.presentation {memberRef, presentedAt}` (driven 2026-11-30, T-14888).
+- **Idempotency key & `--record` (2785a49).** Reusing `--idempotency-key` for the same recipient on `wrkc say` /
+  `wrkq.room.say` returns typed `WRKQ_CONFLICT` with `retryable: false` and `data: {idempotencyKey, existingEnvelopeId}`
+  (`"message key already used for this recipient"`). Calling `wrkc say --record` on a taskless room (such as an ad-hoc
+  pair room) succeeds (rc 0), omits `recordedCommentId`, and returns a notice (`"Message sent. This room has no task, so
+  no comment was recorded."`, printed to stderr). Rooms also protect their task, resident subtasks, and owning
+  container/campaign from hard purge (`b950bcb`, features 2 and 5). Driven 2026-12-21, T-17074.
 - **Reads.** `wrkc show <EN|R>`, `wrkc log <room>`, `wrkc members <room>` (`items[].memberRef`, `source`),
   `wrkc ls` (a bare JSON array of rooms), and `hide`/`unhide`, `join`/`leave`/`invite`. `wrkc ack` is labelled
   operator-only, but the daemon doesn't enforce it: an agent scope acked an envelope (`terminalActor: agent:cody`).
@@ -104,7 +113,10 @@ and `internal/store/` (rooms, envelopes, `envelope_send.go`, `envelope_lifecycle
   reads stored envelope state in `EN-` sequence order **without** presenting, acking or sweeping anything: by
   default the live states (`pending`, `presented`, `deferred`), and with `ids` the named envelopes in any state.
   `wrkc show` gave the same `presentedTo: []` and etag before and after a listView (2026-11-02, T-12309). Feature 10
-  has its shape and refusals.
+  has its shape and refusals. The RPC-only `wrkq.envelope.memberPage {memberRef, beforeMessageSeq?, afterMessageSeq?,
+  limit?}` returns a bounded chronological page (ascending `messageSeq`, `ledgerIncarnation`, `headMessageSeq`,
+  `hasMoreBefore`, `hasMoreAfter`); since 61c5710 (T-16718) its global sequence scan caps at 1,000 sequences before
+  falling back to the member's own rooms via covering index (driven 2026-12-21, T-17074).
   `wrkc ack --output json` returns an array.
 
 ## How to get to it
@@ -184,6 +196,7 @@ show/log/inbox; a hand-presented fyi acks `fyi_presented`; an fyi `--ttl` never 
 shows every envelope with its sender and addressee. Live, read only: your own `wrkc inbox` matches what you
 know you owe.
 
-Driven 2026-12-14 on wv `t-16549` (T-16549 upkeep) with installed 2cce4ac: `var/wrkq-artifacts/T-16549/06-rooms/drive.txt`
-(the T-15949 replay, its present, withdraw-after-present, `sent*` filter and `consumed_by_wait` drives included; no room
-code changed). T-10358 and T-14443 still reproduce at 2cce4ac. Live inbox read: `live/reads.txt`.
+Driven 2026-12-21 on wv `t-17074` (T-17074 upkeep) with installed c895f14: `var/wrkq-artifacts/T-17074/06-rooms/drive.txt`
+(the T-16549 replay plus W52 drift drives for 2785a49 duplicate `--idempotency-key` `WRKQ_CONFLICT`, `--record` notice
+on taskless room, atomic defer/re-defer in `04-claims-promises/drive.txt`, and 61c5710 `wrkq.envelope.memberPage`).
+T-10358 and T-14443 still reproduce at c895f14. Live inbox read: `live/reads.txt`.

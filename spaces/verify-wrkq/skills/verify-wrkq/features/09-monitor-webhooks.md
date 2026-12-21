@@ -38,23 +38,27 @@ downward) or global, on the internal root. Code: `internal/rpccli/monitor.go`, `
   `nope.event` is accepted, rc 0). `container set --help` lists all five classes and each one's placeholders. A bare
   `/bare/{ticket_id}` URL also gets `envelope.created` and `promise.created`, POSTed to the **literal**
   `/bare/%7Bticket_id%7D`: the placeholder doesn't expand for those families (product task T-14444). Use
-  `{envelope_id}` with `collaboration` and `{promise_id}` with `promise` (`/env/EN-<n>`, `/pr/PR-<n>`). Driven
-  2026-11-23, T-14442.
+  `{envelope_id}` with `collaboration` and `{promise_id}` with `promise` (`/env/EN-<n>`, `/pr/PR-<n>`). A standalone or
+  detached promise (no task or container) sends no webhook, not even to a global webhook (`container set --help`,
+  08b1cbd). Driven 2026-11-23, T-14442; help check driven 2026-12-21, T-17074.
 - **Container webhooks.** `wrkq container set <c> --webhook-url URL [--webhook-events <class>|<name>]`,
   plus `--add-webhook-url`, `--remove-webhook-url`, `--webhook-urls '<json>'` and `--all`. `{ticket_id}` in a URL
   expands to the task id and `{project_id}` to the subscribing container's `P-<n>`. The body carries `event`,
   `ticket_id`, `event_seq` and more. Every POST carries `User-Agent: wrkq/<version>` (0655f69; all 15 sink rows
   read `wrkq/v0.1.0-555-g401c525`, driven 2026-11-09, T-12762) and `X-Praesidium-Caller: wrkqd:webhooks` (76af1a4;
-  driven 2026-12-07, T-15949 with `fixtures/sink-caller.py` from its artifact dir, since `sink.py` doesn't record it). A comment on a task posts `comment_added` to the `task` class.
+  driven 2026-12-07, T-15949 with `fixtures/sink-caller.py` from its artifact dir, since `sink.py` doesn't record it). A comment on a task posts `comment_added` to the `task` class, and editing a task comment via `wrkq.comment.update`
+  posts `comment_updated` (`changed: ["comment"]`, `changes.comment.to`) to the `task` class and writes `comment.updated`
+  to `monitor watch --raw` (8475809; driven 2026-12-21, T-17074).
   An `ext put` writes a `task.ext.put` row to the raw feed and POSTs nothing (a `P-` subject's `container.ext.put`
   too, even to a `*`-class URL: 0 sink lines, 2026-11-30, T-14888), and a replayed `task.update`
   idempotency key POSTs one `updated`, not two (driven 2026-11-09, T-12762).
   `--webhook-events` without a URL is refused. `--webhook-url` replaces the container's whole list, and
   `--add-webhook-url` appends. Without `--webhook-events` the result lists plain URL strings, with it
   `{url, events}` objects (driven 2026-10-20, T-11374).
-- **Global webhooks.** `wrkq webhook list|add|rm <url>` manage subscriptions on the internal root, which every
-  project inherits. A second `add` of the same URL returns `changed: false`, and a bad URL is refused
-  (`invalid webhook url`). `list --json` (hidden, feature 2) and `list --output json` both print one
+- **Global webhooks.** `wrkq webhook list|add|rm <url>` manage subscriptions on the internal root (`P-00000`), which every
+  project inherits. A second `add` of the same URL returns `changed: false` and preserves any existing `events`
+  narrowing set via `container set P-00000 --add-webhook-url ... --webhook-events ...` (8b5446b; driven 2026-12-21,
+  T-17074), and a bad URL is refused (`invalid webhook url`). `list --json` (hidden, feature 2) and `list --output json` both print one
   `{"url": ...}` object per line, and an empty list prints nothing (2026-10-20, T-11374).
 
 ## How to get to it
@@ -104,6 +108,9 @@ timeout` with exit 1 for a state that never arrives. `watch --raw` streams event
 and then updating a task in it POSTs exactly two `task` events (`created`, `updated`) to `/hook/<task id>`, with
 increasing `event_seq` (a comment adds a third, `comment_added`).
 
-Driven 2026-12-14 on wv `t-16549` (T-16549 upkeep) with installed 2cce4ac: `var/wrkq-artifacts/T-16549/09-monitor-webhooks/drive.txt`
-and `evidence/t-16549/sink.jsonl`: the T-15949 replay (T-14444 still reproduces), the caller-header drive included
-(`evidence/sink-caller.jsonl`). Live read of the global sinks (ACP and taskboard on the tailnet address): `live/reads.txt`.
+Driven 2026-12-21 on wv `t-17074` (T-17074 upkeep) with installed c895f14:
+`var/wrkq-artifacts/T-17074/09-monitor-webhooks/drive.txt` and `evidence/t-17074/sink.jsonl`: the T-16549 replay
+(T-14444 bare `{ticket_id}` literal-path half still reproduces; its help-text half was fixed in 027a028) plus W52
+drift drives (`comment_updated` sink delivery and `monitor watch --raw` `comment.updated`, root `P-00000` `webhook add`
+preserving `events: ["task"]`, and `container set --help`). Live read of the global sinks (ACP and taskboard on the
+tailnet address): `live/reads.txt`.

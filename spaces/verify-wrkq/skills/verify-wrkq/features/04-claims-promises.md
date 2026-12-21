@@ -4,7 +4,7 @@
 takeover supersedes the holder and bumps the generation, and only the current holder's token can release. A
 **promise** is a future-attention record about a task or container, with a review time and a review question.
 It is renewed, resolved or abandoned after review. Code: `internal/rpccli/claim.go`, `internal/rpccli/promise.go`,
-`internal/nodeauth/`, `internal/wrkqapi/` (`claims.go`, `task_update.go`, promises), and `internal/store/` (promises, `envelope_lifecycle.go` for retry promises). Background: AGENTS.md "Federated Task Claims".
+`internal/nodeauth/`, `internal/wrkqapi/` (`claims.go`, `task_update.go`, promises), and `internal/store/` (promises, `envelope_lifecycle.go` for retry promises). Background: AGENTS.md "Transport and claims" and `architecture/INVARIANTS.md`.
 
 ## Sub-features
 
@@ -44,8 +44,10 @@ It is renewed, resolved or abandoned after review. Code: `internal/rpccli/claim.
   task's title. Only the owner sees a promise in `ready` or can change it (others get `WRKQ_FORBIDDEN: only the
   promise owner may mutate it`, driven 2026-10-20). `promise add --for agent:<other>` needs `--on-behalf`
   (`WRKQ_FORBIDDEN: creating a promise for another owner requires onBehalf`); with it the owner is the other agent
-  (driven 2026-11-09, T-12762). A `wrkc defer --retry-after` makes a retry promise that closes with
-  `promise.resolved` (feature 6).
+  (driven 2026-11-09, T-12762). A `wrkc defer --retry-after` creates its retry promise atomically inside the defer
+  transaction (a refused defer leaves no orphan promise), re-deferring with a new `--retry-after` updates the existing
+  open retry promise in place (`promise.updated`, same `PR-` id), and re-deferring without `--retry-after` resolves the
+  prior retry promise (`promise.resolved`; 2785a49; driven 2026-12-21, T-17074; feature 6).
 - **Bootstrap page.** The RPC-only `wrkq.promise.listView {states?, limit?, cursor?}` (5fbf10c, no CLI verb) pages
   every owner's promises in `(created_at, uuid)` order, `open` only by default. Feature 10 has its shape and
   refusals. Driven 2026-11-02, T-12309: `limit 1` returned clod's PR-00002 with a cursor, the next page cody's PR-00003.
@@ -110,5 +112,7 @@ it drops it from `ready`, and resolving it leaves `state: resolved` with three `
 workstream is unclaimable, a claimed task completes only with the holder's credentials, and an on-behalf promise is
 owned by the other agent.
 
-Driven 2026-12-14 on wv `t-16549` (T-16549 upkeep) with installed 2cce4ac: `var/wrkq-artifacts/T-16549/04-claims-promises/drive.txt`,
-the T-15949 replay (re-claim, scope-mismatch and cancelled drives included; no claim or promise code changed). Only random claim tokens and T-12319 differed. T-11374's five zsh driver-error claims (see Gotchas) are not replayed.
+Driven 2026-12-21 on wv `t-17074` (T-17074 upkeep) with installed c895f14:
+`var/wrkq-artifacts/T-17074/04-claims-promises/drive.txt`, the T-16549 replay plus the 2785a49 transactional defer
+retry-promise atomicity, in-place re-defer (`promise.updated`) and indefinite re-defer (`promise.resolved`) drive.
+T-12319 still reproduces. T-11374's five zsh driver-error claims (see Gotchas) are not replayed.

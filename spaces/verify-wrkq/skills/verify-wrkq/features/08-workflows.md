@@ -14,7 +14,9 @@ supervisor role sit on top. Code: `cmd/wrkf/`, `internal/wrkfcli/`, `internal/wo
   same file returns `installed: false`. Source read, not driven: the daemon's hook catalog is pinned into the
   template at install, and a later catalog change makes check runs fail `hook catalog hash mismatch`.
 - **Attach.** `wrkf task attach <task> --workflow id@version` creates an instance at the template's `initial`
-  state, revision 0. `--supersede` replaces a live instance, and it needs `--predecessor-instance <wfi_...>` and
+  state, revision 0. Re-attaching without `--supersede` onto a task that already has a live instance refuses
+  `WRKF_VALIDATION` (`field: "task"`) naming the live `wfi_...` instance (8b5446b; driven 2026-12-21, T-17074).
+  `--supersede` replaces a live instance, and it needs `--predecessor-instance <wfi_...>` and
   `--predecessor-revision N`. Alone it is refused `WRKF_VALIDATION: predecessor instance id is required for supersede`.
 - **Next.** `wrkf next <task> --role R --json` lists the role's actions (for example `collect_implementation` for the fixture, with
   `why` and `unblocks`) and `blockedTransitions` with what each one is waiting on.
@@ -26,7 +28,8 @@ supervisor role sit on top. Code: `cmd/wrkf/`, `internal/wrkfcli/`, `internal/wo
   evidence, or any check whose latest verdict isn't `pass`, blocks with `WRKF_TRANSITION_BLOCKED`. A wrong role
   is `WRKF_ROLE_DENIED`, a revision mismatch is `WRKF_STALE_REVISION`, and `--dry-run` leaves the revision alone.
   Since b6b6186 (T-16122) a block carries `data.instanceId`, `data.transition` and `data.blocksOn[]` (`kind`
-  `evidence`, `check` or `state`, with `ref` and `message`), and a stale fence carries `data.instanceId`, `actualRevision`
+  `evidence`, `check`, `state`, or since 8b5446b `active_run` when a `requiresNoActiveRun` transition meets an open
+  action run, with `ref` and `message`), and a stale fence carries `data.instanceId`, `actualRevision`
   and the exact `expectedRevision` (9007199254740993 comes back unrounded), over `rpc://` and on a local store alike. The
   fence is checked before the state, so `--expect-revision 9` on a closed instance is `WRKF_STALE_REVISION`.
   `task attach --supersede --predecessor-revision` and `instance cancel --expect-revision` refuse with the same data. A
@@ -50,7 +53,9 @@ supervisor role sit on top. Code: `cmd/wrkf/`, `internal/wrkfcli/`, `internal/wo
   transition written straight to the store file (`wrkf --db <file>`) reaches a remote watch only at its next wait
   expiry, about 25 s later. Driven 2026-11-09, T-12762.
 - **The rest.** `wrkf ledger append|list`, `wrkf obligation`, `wrkf effect`, `wrkf suspension`, `wrkf instance cancel`,
-  `wrkf run`, `wrkf supervisor`, `wrkf hook`, `wrkf check`, `wrkf action`.
+  `wrkf run`, `wrkf supervisor`, `wrkf hook`, `wrkf check`, `wrkf action` (`wrkf.action.start` refuses mismatched
+  `task` + `instanceId` with `-32602 WRKF_VALIDATION`, `field: "instanceId"`, 8b5446b; driven 2026-12-21, T-17074).
+  `scripts/check-wrkf-adoption.sh` prefers `~/.local/bin/wrkf` over repo `bin/wrkf` (c895f14).
 
 ## How to get to it
 
@@ -137,8 +142,12 @@ names the missing evidence. The transition is refused until that evidence exists
 two transitioned events. A `wrkf watch --follow` on the instance ends `met` within about 1 s of the last
 transition.
 
-Driven 2026-12-14 on wv `t-16549` (T-16549 upkeep) with installed 2cce4ac: `var/wrkq-artifacts/T-16549/08-workflows/drive.txt`,
-the T-15949 replay, where the only real differences are b6b6186's codes and data, then the fence, closed-instance, supersede, cancel and keyed-repeat drives. T-10357 and T-12313 still reproduce at 2cce4ac. `wrkf watch` parks on `wrkq.commit.wait`, so a daemon stop answers it through feature 1's drain. Live read: `wrkf workflow list --json` in `live/reads.txt`.
+Driven 2026-12-21 on wv `t-17074` (T-17074 upkeep) with installed c895f14:
+`var/wrkq-artifacts/T-17074/08-workflows/drive.txt`, the T-16549 replay plus W52 drift drives for 8b5446b (duplicate
+non-supersede attach `WRKF_VALIDATION`, `requiresNoActiveRun` `active_run` blocker on `wv_flow_guard@1`, and
+`wrkf.action.start` dual-selector mismatch `WRKF_VALIDATION`). T-10357, T-12313 and T-16551 still reproduce at
+c895f14. `wrkf watch` parks on `wrkq.commit.wait`, so a daemon stop answers it through feature 1's drain. Live reads:
+`wrkf workflow list --json` and `scripts/check-wrkf-adoption.sh` in `live/reads.txt`.
 
 T-12376 candidate metadata-closure drive, 2026-11-04Z:
 `var/wrkq-artifacts/T-12376/rehearsal-drive.txt` attaches the existing

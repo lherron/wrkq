@@ -37,7 +37,9 @@ the store's lifecycle: `init`, `migrate`, `doctor`, `db`, `state`, `attach`. Cod
   a launchd job (source-only).
 - **No initialize needed over HTTP** (c41b7fd). wrkqd skips the initialize gate: a bare `curl` POST of
   `wrkq.commit.wait` or `wrkq.task.list` to `/v1/rpc` answers. A local `wrkq --db F rpc --stdio` still refuses a business
-  frame before `rpc.initialize` (`-32602 WRKQ_VALIDATION "rpc.initialize must be called first"`). Driven 2026-11-30,
+  frame before `rpc.initialize` (`-32602 WRKQ_VALIDATION "rpc.initialize must be called first"`). Over HTTP `/v1/rpc`,
+  `rpc.shutdown` and `rpc.exit` are refused `-32602 WRKQ_VALIDATION` (`"<method> is only available over stdio"`,
+  `retryable: false`) without shutting down the shared server (2785a49; driven 2026-12-21, T-17074). Driven 2026-11-30,
   T-14888.
 - **Init.** `wrkqadm --db P init` creates and migrates a store, creates `attachments/` next to it, and seeds the
   principal-owned and plain `inbox` projects.
@@ -83,8 +85,8 @@ the store's lifecycle: `init`, `migrate`, `doctor`, `db`, `state`, `attach`. Cod
   An unreachable locator is refused with "nothing reached the daemon, so retrying is safe" and the
   `server health` command to run next.
 - **Migrate.** `wrkqadm migrate` refuses a serving store (`MIGRATION_DATABASE_SERVING`, naming the pid and the
-  offline procedure). `migrate --status` and `--dry-run` use read-only connections and work while the daemon
-  serves.
+  offline procedure). Its `lsof` and `launchctl` probes allow 30 s under host load (c895f14, source-only).
+  `migrate --status` and `--dry-run` use read-only connections and work while the daemon serves.
 - **Doctor.** `wrkqadm doctor [--json] [--fix]` checks the file, WAL, foreign keys, integrity, schema, root,
   orphans, duplicate slugs, sequence drift, the attachment dir and the counts. `--fix --json` emits only JSON
   and reports the post-repair checks (2026-10-26, T-11953 `01-store-daemon/drive.txt`).
@@ -224,8 +226,9 @@ instance with no refused request; `/v1/client/wrkq` serves the staged client and
 business call needs no initialize. On the canonical daemon, read only:
 health is ok and `rpc.initialize` names a revision.
 
-Driven 2026-12-14 on wv `t-16549` (T-16549 upkeep) with installed 2cce4ac: `var/wrkq-artifacts/T-16549/01-store-daemon/drive.txt`,
-`evidence/t-16549/` and `evidence/t-16549-hup/` (SIGHUP: same pid, parked wait answered in 27 ms, 60/60 health reads
-200), live reads in `live/reads.txt` (canonical serves 2cce4ac, hash `sha256:8bad5cda...`, 199 methods). Every feature's
-drive.txt starts with a replay of T-15949's drives (each entry after a `NOTE replay T-15949 ...` line), diffed in
-`replay/compare.txt`, triaged in `replay/triage.md`, then any drift drives after a `NOTE drift T-16549` line.
+Driven 2026-12-21 on wv `t-17074` (T-17074 upkeep) with installed c895f14: `var/wrkq-artifacts/T-17074/01-store-daemon/drive.txt`,
+`evidence/t-17074/` and `evidence/t-17074-hup/` (SIGHUP: same pid, 60/60 health reads 200; HTTP `rpc.shutdown`/`rpc.exit`
+refused `-32602 WRKQ_VALIDATION` while daemon stays healthy), live reads in `live/reads.txt` (canonical mini serves
+8475809, hash `sha256:e5418b42...`, 200 methods, same hash as installed c895f14). Every feature's drive.txt starts with
+a replay of T-16549's drives (each entry after a `NOTE replay T-16549 ...` line), diffed in `replay/compare.txt`, triaged
+in `replay/triage.md`, then W52 drift drives after `NOTE drift T-17074` / `NOTE drift-b T-17074` lines.

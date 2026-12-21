@@ -92,13 +92,17 @@ its cascade, named subtasks, relations, subject extensions (`wrkq ext`), workstr
   T-00012's history, and `log 4242` fails `failed to resolve resource: task not found: 4242` plus a hint (exit 1).
   Driven 2026-10-26, T-11873; `log` driven 2026-11-02, T-12309.
 - **Update.** `wrkq set <sel> --state ... --priority ... [--if-match <etag>]`. A stale etag fails with
-  `task etag precondition failed` (exit 1). A raw `wrkq.task.update` with an `idempotencyKey` (a30b776) replays:
+  `task etag precondition failed` (exit 1). Moving an `archived` task to another state (`--state open`) clears
+  `archived_at` (8b5446b; driven 2026-12-21, T-17074). A raw `wrkq.task.update` with an `idempotencyKey` (a30b776) replays:
   the same frame again returns the original DTO even after a later edit made its `expectEtag` stale, with no second
   `task.updated`, and the same key with a changed patch is `WRKQ_CONFLICT` "idempotency key reused with a different
   request". There is no `wrkq set` flag for it. Driven 2026-11-09, T-12762.
 - **List.** `wrkq ls <container> --type t`, `wrkq tree` (JSON lines when stdout is not a TTY), and
   `wrkq find --state open|all --type t [--campaign P]`. Without `--state`, completed, archived and deleted
   tasks are hidden, and so are `cancelled` (driven 2026-10-20, T-11374) and `idea` (source read, `find.go`).
+  Task-only `find` filters (`--assignee`, `--due-before`, `--due-after`, `--parent-task`, `--caused-by`, etc.)
+  suppress container rows and `--due-before` excludes tasks with empty `due_at`; raw `wrkq.task.list` filters by
+  `labels` (8b5446b; driven 2026-12-21, T-17074).
 - **Search.** `wrkq search '<words>' --state all --json` returns
   `{query, stale, status, results[].resource_id}`. Dense search uses the local embedding model, so a word can
   match a neighbouring task. The indexer wakes on every commit (876f20a): a task touched 3 s earlier is the top
@@ -111,10 +115,15 @@ its cascade, named subtasks, relations, subject extensions (`wrkq ext`), workstr
 - **Delete and restore.** `wrkq rm <task>` soft-deletes (state `archived`, `archived_at` set) and
   `wrkq restore <task>` returns it to `open` (a task that isn't archived or deleted is refused,
   `task is not deleted or archived (current state: completed)`). `wrkq rm <container> --yes` archives the
-  container and cancels its live tasks, like `archive`. `--purge` hard-deletes and cascades away the task's room and its
-  envelopes. Never purge a task that has a room. Without `--yes` on a non-TTY, `--purge` prints the warning,
-  reads EOF at `Type 'yes' to confirm:` and aborts (`Error: aborted`, exit 1), leaving the task as it was
-  (driven 2026-10-20, T-11374, on a roomless task).
+  container and cancels its live tasks, like `archive`. Since b950bcb (T-16826) `--purge` **refuses**
+  (`WRKQ_VALIDATION`) whenever the task or any cascade-purged resident subtask has a room, and `rmdir`/`rmdir --force`
+  (plus recursive preview) refuse (`WRKQ_VALIDATION`, `data: {container, rooms, envelopes}`) whenever any container,
+  task or named subtask in the subtree has a room. Purging a roomless parent task also deletes its resident subtasks'
+  attachment dirs. `wrkq rm <project> --purge --yes` still requires typed `yes` confirmation (matching `rmdir`).
+  Recursive `rmdir --force` also refuses (`WRKQ_VALIDATION`, `data: {task, causedBy}`) if a surviving task outside the
+  subtree names a doomed task as `caused_by`, while internal cause edges delete cleanly (8b5446b). Driven 2026-12-21,
+  T-17074. Without `--yes` on a non-TTY, `--purge` prints the warning, reads EOF at `Type 'yes' to confirm:` and aborts
+  (`Error: aborted`, exit 1), leaving the task as it was (driven 2026-10-20, T-11374, on a roomless task).
 - **Container archive.** `wrkq archive <container> --yes` cancels the live tasks below it, and `wrkq unarchive`
   restores exactly the task states that the archive changed. Without `--yes` on a non-TTY it prompts, reads EOF
   and aborts (`Error: aborted`, exit 1), changing nothing.
@@ -123,10 +132,13 @@ its cascade, named subtasks, relations, subject extensions (`wrkq ext`), workstr
 - **Relations.** `wrkq relation add <a> blocks|relates_to|duplicates <b>` and `wrkq relation ls <a>`. Any other
   kind is refused, naming the three.
 - **Edit round trip.** `wrkq cat <task> --output raw > f.md`, edit the file, then `wrkq apply <task> f.md`.
-  `apply` writes only the body. Front-matter edits (title, state) need `--with-metadata`, and without it `apply`
-  warns `Metadata ignored without --with-metadata`.
+  `apply` writes only the body and strips the read-only `<!-- wrkq-comments: do not edit below -->` footer emitted by
+  `cat --output raw` (2785a49; driven 2026-12-21, T-17074). Front-matter edits (title, state) need `--with-metadata`,
+  and without it `apply` warns `Metadata ignored without --with-metadata`.
 - **The other verbs.** `wrkq cp <task> <container>/` copies a task (a new `T-<n>`, so it shifts later ids;
-  its JSON row reports `dest_path: ""`). `wrkq diff <a> <b>` lists `fields_changed`. `wrkq stat <sel> --json`
+  its JSON row reports `dest_path: ""`) and reports failures in every output mode (exits 1, or 5 with
+  `--continue-on-error`; `--json` with 0 successes writes empty stdout and one JSON error on stderr; 8b5446b, 376637f;
+  driven 2026-12-21, T-17074). `wrkq diff <a> <b>` lists `fields_changed`. `wrkq stat <sel> --json`
   returns an array. `wrkq rename-container <c> <new-slug>` (prints JSON off a TTY). `wrkq rmdir <c> [--force]`
   hard-deletes, and `--force` cascades with no undo. Never use it on shared data. `wrkq ack <task>` acknowledges completed
   tasks (`--force` for others). `wrkq check` is a group (`wrkq check T-1` is an unknown command, exit 2).
@@ -204,12 +216,10 @@ export WRKQ_PRINCIPAL_REF=agent:<you>
 - Closing a task prints a hint about reconciling worktrees under `~/praesidium/under-construction/`. On a scratch
   it means nothing.
 - `wrkq tree` without a TTY prints JSON lines, and an empty project prints nothing at all.
-- **A one-character task slug fails with a raw store error.** `wrkq touch inbox/x -t x` returns `WRKQ_CONFLICT`
-  with `retryable:true` (since d1e7b9c surfaced the server's code; it read `WRKQ_ERROR` before) and the raw
-  `CHECK constraint failed: slug = lower(slug) AND slug GLOB '[a-z0-9][a-z0-9-]*' ...`, because that GLOB needs
-  two characters, and `mapStoreError` (`internal/wrkqapi/task_read.go#mapStoreError`) calls any constraint a conflict. Don't
-  retry it. Use slugs of two or more characters. Product task T-10355 (2026-10-05, T-10349; task half still
-  reproduces at 1f59e43, 2026-11-16, T-13642; the container half is a clean `WRKQ_VALIDATION` since e9c5054).
+- **A one-character slug is refused `WRKQ_VALIDATION`.** Both `wrkq mkdir x` (e9c5054) and `wrkq touch inbox/x -t x`
+  (8b5446b, `internal/wrkqapi/task_read.go:238-239`, completing T-10355) return `WRKQ_VALIDATION` with
+  `retryable: false`, `data.field: "slug"`, and `"must be at least 2 characters of a-z, 0-9 or -, starting with a-z or
+  0-9"` (driven 2026-12-21, T-17074 `02-tasks-containers/drive.txt`).
 
 - **A bare number names the newest task with that suffix, not the T-1xxxx one.** On canonical (2026-10-26),
   `wrkq cat 7` is T-11867, not T-10007, and `07` is T-11807. An agent's "7 means T-10007" shorthand has to pass
@@ -235,10 +245,13 @@ Shorts set, resolve, refuse and clear, `mv` renames a project, and a T- subject'
 subject's don't. A linked create and a link both land in `covers.tasks`, a replayed key returns the first result, and
 a stale Done cursor is refused.
 
-Driven 2026-12-14 on wv `t-16549` (T-16549 upkeep) with installed 2cce4ac: `var/wrkq-artifacts/T-16549/02-tasks-containers/drive.txt`,
-the T-15949 replay (shorts, project rename, ext quota, move-etag, bare-path, coverage-write and workstream-read drives
-included), then the exact ext reads. T-10355 (task half), T-12318 and T-12319 still reproduce at 2cce4ac. `search` may answer with
-index `status: indexing` right after a write; the ids are unaffected.
+Driven 2026-12-21 on wv `t-17074` and `t-17074-ext` (T-17074 upkeep) with installed c895f14:
+`var/wrkq-artifacts/T-17074/02-tasks-containers/drive.txt`, the T-16549 replay, the `t-17074-ext` exact ext reads, and
+W52 drift drives (room-preserving purge & subtask attachment cleanup, `rm <project> --purge --yes` prompt, external vs
+internal `caused_by` on `rmdir --force`, `archived_at` clear on `set --state open`, `apply` comment-footer stripping,
+`cp` failure modes, `find` task-only filters and `wrkq.task.list` `labels`). T-10355 is fixed by 8b5446b and completed;
+T-12318 and T-12319 still reproduce at c895f14. `search` may answer with index `status: indexing` right after a write;
+the ids are unaffected.
 
 T-12376 candidate drive, 2026-11-04Z: `var/wrkq-artifacts/T-12376/rehearsal-drive.txt`
 uses the built CLI against a migrated canonical-snapshot copy. It proves ACP/HCS/

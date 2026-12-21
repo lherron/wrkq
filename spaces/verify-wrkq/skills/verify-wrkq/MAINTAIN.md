@@ -125,6 +125,13 @@ Two more (2026-12-14, T-16549):
 - The hash-refusal and auto-update drives need a client with **another** protocol hash, and staging may no longer hold one.
   `replay/build-old.sh` rebuilds 44ccf3b from `git archive` into `$SCRATCH`, and `gen.py` points the drive there.
 
+One more (2026-12-21, T-17074):
+
+- When a different agent runs a replay (for example `neon` replaying `clod`'s pass), replayed `wrkq handoff create --scope <prior-agent>@...`
+  drives hit `self_scope_violation` under the running seat's `ASP_AGENT_ID`, omitting those `H-` rows and shifting later
+  `event_log` and `H-` ids. Rewrite self-scoped handoff drives to the running agent (or drive the self-scoped handoff
+  lifecycle separately as the runtime agent) before concluding handoffs regressed.
+
 Run Doctor first, and again after any surprise. Drive each feature's "Driving it" section on the scratch, **plus
 every drift or new behavior that step 2 flagged**, with `wv rec` into `NN-<feature>/drive.txt`. Do the canonical
 read-only reads (SKILL.md "Launch") into `live/`. Check each result against "Proven when". Run

@@ -11,10 +11,21 @@ session handoffs that a seat creates for its successor and the successor acknowl
 - **Comments.** `wrkq comment add <task> -m ...` and `wrkq comment ls <task> --json` give
   `C-<n>` ids attributed to the caller. `comment add --json` is inert: the output mode follows only whether
   stdout is a TTY (on a TTY it prints `Comment created: C-<n>` even with `--json`). A container target
-  (`comment add inbox -m ...`) falls back to the container and the JSON carries `container_id`, not `task_id`.
+  (`comment add inbox -m ...`) falls back to the container and the JSON carries `container_id`, not `task_id`;
+  `wrkq.comment.show` and `wrkq comment rm` work on container comments too (8b5446b).
   `wrkq comment rm C-<n> --yes` soft-deletes (hidden from `ls`, shown with `ls --include-deleted` with
-  `deleted_at`); `--purge` hard-deletes. Comment `--meta` stays open (000073 closes task meta only). Driven
-  2026-11-09, T-12762.
+  `deleted_at`); `--purge` hard-deletes, and purged comment IDs are never reused (8475809). Comment `--meta` stays open
+  (000073 closes task meta only). Driven 2026-11-09, T-12762; container show/purge and ID non-reuse driven 2026-12-21,
+  T-17074.
+- **Comment editing (`wrkq.comment.update`, 8475809, T-16850; RPC and `@wrkq/client` only, no CLI verb).** Edits a task
+  or container comment's `body` and/or `meta` with required `ifMatch > 0`. Non-authors are refused `WRKQ_FORBIDDEN`
+  (`-32031`, `"only the comment author may edit it"`), blank bodies `WRKQ_VALIDATION` (`field: "body"`), stale fences
+  `WRKQ_CONFLICT` (`data: {currentEtag, expectedEtag}`), and soft-deleted comments `WRKQ_NOT_FOUND`. Omitting `body` or
+  `meta` preserves the existing value; `meta: {}` clears `meta`. Bumps `etag`, sets `updatedAt`, logs `comment.updated`
+  (with `previous_body`/`previous_meta`/`body`/`meta`, surfaced on `wrkp log` and container timelines as `type:
+  "comment"`), and dispatches `comment_updated` to task webhooks (feature 9). Caller-scoped `idempotencyKey` replays
+  return the original edited DTO even after a later edit moved `etag`, and a different payload under the same key is
+  `WRKQ_CONFLICT`. Driven 2026-12-21, T-17074 (both raw RPC and `@wrkq/client` `client.wrkq.comment.update`).
 - **Comment receipts.** A raw `wrkq.comment.add` with an `idempotencyKey` commits the comment and its receipt together
   (586453c): the same frame returns the same `C-<n>`, another body under the key is `WRKQ_CONFLICT`. To ask whether a key
   was used, send only `{body, idempotencyKey}`: `WRKQ_CONFLICT` means yes, `WRKQ_VALIDATION` with `data.fields:
@@ -23,11 +34,19 @@ session handoffs that a seat creates for its successor and the successor acknowl
 - **Attachments.** `wrkq attach put <task> <file>`, `wrkq attach put <task> - --name x` (stdin),
   `wrkq attach ls <task> --json`, `wrkq attach get ATT-<n>` (to stdout by default) and
   `wrkq attach rm ATT-<n> --yes`. The daemon stores files under its own attachment dir at
-  `tasks/<task uuid>/<name>`. A second put of the same filename on a task is refused, a stdin put without
+  `tasks/<task uuid>/<name>`. A plain filename is required: empty, `.`, `..`, `/`, `\` and `\x00` are refused
+  `WRKQ_VALIDATION` (`field: "filename"`, b950bcb). Files publish via `os.Link`, so concurrent uploads and macOS
+  case-only collisions (`keep.txt` vs `KEEP.txt`) refuse `WRKQ_CONFLICT` without overwriting stored bytes (b950bcb).
+  A second put of the same filename on a task is refused, a stdin put without
   `--name` is refused, and a missing source path is refused client-side (`cannot read attachment source`).
+  On `wrkq.attachment.addBytes`, repeating an `idempotencyKey` verifies the full byte stream (re-chunked identical bytes
+  replay using the `uploadId` from `seq: 0`, returning `committed: true` and the original `ATT-<n>` on `final: true`;
+  changed bytes refuse `WRKQ_CONFLICT` with `retryable: false`, `"upload key already used with different bytes"`;
+  8b5446b, 376637f). Driven 2026-12-21, T-17074.
 - **Handoffs.** `wrkq handoff create --scope <agent>@<project> -t ... --body-file -`,
   `wrkq handoff list --scope ... --json` (`{handoffs[], next_cursor, truncated}`), `wrkq handoff get H-<n>`,
-  `wrkq handoff search`, and `wrkq handoff acknowledge H-<n> --if-match <etag> --note ...`. Acknowledging is the
+  `wrkq handoff search`, and `wrkq handoff acknowledge H-<n> --if-match <etag> --note ...` (`wrkq handoff --help`
+  documents exit codes 1..6 since 08b1cbd). Acknowledging is the
   only way a handoff retires. An acknowledged handoff leaves the default pending list and stays readable with
   `get`. `handoff list` filters by `--status pending|acknowledged|all` (there is no `--state`).
 - **Successor handoffs.** `wrkq handoff create --to <agent>@<project> --as agent:<you> ...` (d43d2f9) files the
@@ -118,5 +137,8 @@ successor's scope with you as author, shows `From`, and the successor acknowledg
 idempotency key replays the handoff, a soft-deleted comment shows only with `--include-deleted`, and a raw frame for
 another agent is refused on the scope header. A keyed comment replays to one row.
 
-Driven 2026-12-14 on wv `t-16549` (T-16549 upkeep) with installed 2cce4ac: `var/wrkq-artifacts/T-16549/03-comments-attachments-handoffs/drive.txt`,
-the T-15949 replay, all identical, the comment receipt, presence probe and delete-fence drives included.
+Driven 2026-12-21 on wv `t-17074` (T-17074 upkeep) with installed c895f14:
+`var/wrkq-artifacts/T-17074/03-comments-attachments-handoffs/drive.txt`, the T-16549 replay (with the self-scoped
+handoff lifecycle driven as runtime agent `neon@wv-t-17074`) plus W52 drift drives (`wrkq.comment.update` full contract,
+container comment show/purge and ID non-reuse, attachment filename validation and case-collision protection, multi-chunk
+`addBytes` byte-verified replay and non-retryable changed-bytes conflict, and `handoff --help` exit codes).
