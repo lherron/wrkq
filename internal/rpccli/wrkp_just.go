@@ -35,9 +35,14 @@ import (
 //
 //	# wrkp: run.settled
 //
-// Every other invocation -- no marker, a listing or other non-run subcommand,
+// or, where a tracked marker is unwelcome (a public repo), its checkout does:
+//
+//	git config --local wrkp.runSettled true
+//
+// Every other invocation -- no opt-in, a listing or other non-run subcommand,
 // a recipe nested inside an observed run -- is replaced by the real `just`
-// with exec, so the wrapper costs one process start and nothing else.
+// with exec, so the wrapper costs one process start, plus one git config read
+// when a recipe run finds no marker.
 //
 // OBSERVABILITY NEVER CHANGES THE RUN. The exit status is just's, stdio is
 // inherited, and a failed post is one `wrkp just:` line on stderr.
@@ -51,6 +56,7 @@ const (
 	wrkpJustSource    = "wrkp-just"
 	wrkpJustBinEnv    = "WRKP_JUST_BIN"
 	wrkpJustDepthEnv  = "WRKP_JUST_DEPTH"
+	wrkpJustConfigKey = "wrkp.runSettled"
 	wrkpJustTimeout   = 5 * time.Second
 )
 
@@ -170,9 +176,22 @@ func findWrkpJustfile(inv wrkpJustInvocation) (string, error) {
 	}
 }
 
+// wrkpJustOptedIn reads the justfile's marker, then the checkout's own git
+// config, which every linked worktree of the checkout shares. Git runs only
+// when the marker is absent.
 func wrkpJustOptedIn(justfile string) bool {
 	content, err := os.ReadFile(justfile)
-	return err == nil && wrkpJustMarker.Match(content)
+	if err != nil {
+		return false
+	}
+	if wrkpJustMarker.Match(content) {
+		return true
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), wrkpJustTimeout)
+	defer cancel()
+	value, err := runWrkpGitCommand(ctx, filepath.Dir(justfile),
+		"config", "--local", "--type=bool", "--get", wrkpJustConfigKey)
+	return err == nil && value == "true"
 }
 
 func resolveWrkpRealJust() (string, error) {
@@ -185,7 +204,7 @@ func resolveWrkpRealJust() (string, error) {
 func newWrkpJustCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "just [-- just-args...]",
-		Short: "Run just, posting run.settled when the justfile opts in",
+		Short: "Run just, posting run.settled when the justfile or its checkout opts in",
 		// Every argument belongs to just, flags included.
 		DisableFlagParsing: true,
 		RunE: func(cmd *cobra.Command, args []string) error {

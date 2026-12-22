@@ -62,7 +62,8 @@ MAINTAIN.md. Code: `cmd/wrkp/`, `internal/rpccli/wrkp*.go` (`wrkp.go`, `wrkp_log
 - **just producer.** The shim at `~/.local/bin/just` (installed by `just install`) hands every invocation to
   `wrkp just` (always `$HOME/.local/bin/wrkp`, d2f7508, so a `WV_BIN` build is never exercised through it). On max3
   it leads PATH through `~/.local/shims/just`, a symlink to it, with `WRKP_JUST_BIN=/opt/homebrew/bin/just` naming the
-  real just (`~/.zprofile`, 2026-11-05). A justfile that contains the line `# wrkp: run.settled` gets one
+  real just (`~/.zprofile`, 2026-11-05). A justfile that contains the line `# wrkp: run.settled`, or whose
+  checkout has `git config --local wrkp.runSettled true` (linked worktrees share it), gets one
   `run.settled` fact per top-level recipe run (`recipe`, `status`, `duration_ms`, `source: wrkp-just`, ...,
   then `load1` and `ncpu`, the machine load sampled once before just starts, omitted together when unreadable;
   f05b312, T-10466).

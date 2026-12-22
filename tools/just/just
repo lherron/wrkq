@@ -6,6 +6,7 @@
 #
 #     # wrkp: run.settled
 #
+# or its checkout does with `git config --local wrkp.runSettled true`,
 # and otherwise execs the real just untouched. The shim must never break just:
 # without wrkp it execs the real binary directly.
 #

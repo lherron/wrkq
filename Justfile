@@ -266,7 +266,7 @@ install *flags:
   # stop the install: the ad-hoc binary still runs.
   bash scripts/codesign-local.sh ~/.local/bin/wrkqd com.praesidium.wrkqd || true
   # The just shim hands every `just` to `wrkp just`, which posts run.settled
-  # for justfiles carrying `# wrkp: run.settled` and otherwise execs the real
+  # for justfiles that opt in (`wrkp info`) and otherwise execs the real
   # just (T-08917). ~/.local/bin must precede the real just on PATH.
   rm -f ~/.local/bin/just
   cp tools/just/just ~/.local/bin/just

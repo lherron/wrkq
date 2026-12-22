@@ -156,6 +156,14 @@ hands each invocation to `wrkp just`. A justfile opts in with one line:
 # wrkp: run.settled
 ```
 
+A repo that should not carry the marker, such as a public one, opts in through
+the checkout's own git config instead. Linked worktrees share the setting; a
+fresh clone needs it set again:
+
+```sh
+git config --local wrkp.runSettled true
+```
+
 Then each top-level recipe run posts `run.settled` to the project whose
 registered root holds the justfile (a linked worktree resolves to its owning
 main checkout, as for the Git hooks), threaded under the caller's task when the
@@ -166,6 +174,6 @@ a signal), `duration_ms`, `signal` (when signalled), `argv`, `justfile`,
 CPUs), both sampled once just before just starts and omitted together when the
 load cannot be read. Listings and other non-run modes (`--list`, `--summary`,
 `--dry-run`, ...), recipes that just runs from inside an observed run, and
-justfiles without the marker are passed straight to the real `just` with exec.
+justfiles with neither opt-in are passed straight to the real `just` with exec.
 The exit status is always just's; a failed post is one `wrkp just:` line on
 stderr.
