@@ -342,18 +342,16 @@ const timelineEntriesQuery = `
 	       e.event_type, COALESCE(e.payload, ''),
 	       COALESCE(t.uuid, comment_task.uuid, ''),
 	       COALESCE(t.id, comment_task.id, ''),
-	       COALESCE(tp.path, comment_tp.path, json_extract(e.payload, '$.slug'), ''),
+	       COALESCE(TASK_PATH(t), TASK_PATH(comment_task), json_extract(e.payload, '$.slug'), ''),
 	       COALESCE(cm.id, ''), cm.kind, COALESCE(cm.body, ''), cm.meta
 	  FROM event_log e
 	  LEFT JOIN tasks t
 	    ON e.resource_type = 'task' AND t.uuid = e.resource_uuid
-	  LEFT JOIN v_task_paths tp ON tp.uuid = t.uuid
 	  LEFT JOIN comments cm
 	    ON e.event_type IN ('comment.created','comment.updated') AND cm.uuid = e.resource_uuid
 	  LEFT JOIN tasks comment_task
 	    ON e.event_type IN ('comment.created','comment.updated')
 	   AND comment_task.uuid = json_extract(e.payload, '$.task_id')
-	  LEFT JOIN v_task_paths comment_tp ON comment_tp.uuid = comment_task.uuid
 	 WHERE e.id > ? AND e.id <= ?
 	   AND (
 	     (
@@ -388,7 +386,7 @@ func loadTimelineEntriesTx(
 	limit int,
 ) ([]WrkqTimelineEntry, bool, error) {
 	rows, err := tx.QueryContext(
-		ctx, timelineEntriesQuery,
+		ctx, timelineTaskPaths(timelineEntriesQuery),
 		afterEventID, snapshotEventID,
 		containerUUID, containerUUID, containerUUID, limit+1,
 	)

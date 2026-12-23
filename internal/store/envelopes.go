@@ -199,7 +199,13 @@ func envelopeListQuery(params EnvelopeListParams) (string, []interface{}, error)
 		}
 		order = "ORDER BY " + envelopeSeqSQL
 	}
-	query := "SELECT " + envelopeColumns + " FROM " + table + " WHERE " + strings.Join(clauses, " AND ") + " " + order
+	where := strings.Join(clauses, " AND ")
+	if params.NewestFirst && params.Limit > 0 && params.AfterMessageSeq == nil {
+		// No index holds a room in ledger order, so SQLite sorts. Sort row ids
+		// alone, then read the rows of one page, not every body in the room.
+		where = fmt.Sprintf("rowid IN (SELECT rowid FROM envelopes WHERE %s %s LIMIT %d)", where, order, params.Limit)
+	}
+	query := "SELECT " + envelopeColumns + " FROM " + table + " WHERE " + where + " " + order
 	if params.Limit > 0 {
 		query += fmt.Sprintf(" LIMIT %d", params.Limit)
 	}

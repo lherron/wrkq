@@ -10,6 +10,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/lherron/wrkq/internal/domain"
 )
 
 // The v2 reader's two sources: the raw scans of event_log and project_events
@@ -80,7 +82,7 @@ func loadTimelineRawEvents(ctx context.Context, tx timelineQueryer, low, high in
 		       e.event_type, COALESCE(e.payload, ''),
 		       COALESCE(t.uuid, comment_task.uuid, env_task.uuid, ''),
 		       COALESCE(t.id, comment_task.id, env_task.id, ''),
-		       COALESCE(tp.path, comment_tp.path, env_tp.path, json_extract(e.payload, '$.slug'), ''),
+		       COALESCE(TASK_PATH(t), TASK_PATH(comment_task), TASK_PATH(env_task), json_extract(e.payload, '$.slug'), ''),
 		       COALESCE(cm.id, ''), cm.kind, COALESCE(cm.body, ''), cm.meta,
 		       env.id, COALESCE(env.group_id, env.id), rm.id, rm.kind,
 		       COALESCE(env.from_scope_ref, env.from_principal_ref),
@@ -93,20 +95,17 @@ func loadTimelineRawEvents(ctx context.Context, tx timelineQueryer, low, high in
 		           AND sibling.to_project_uuid IS NOT NULL)
 		  FROM event_log e
 		  LEFT JOIN tasks t ON e.resource_type = 'task' AND t.uuid = e.resource_uuid
-		  LEFT JOIN v_task_paths tp ON tp.uuid = t.uuid
 		  LEFT JOIN comments cm ON e.event_type IN ('comment.created','comment.updated') AND cm.uuid = e.resource_uuid
 		  LEFT JOIN tasks comment_task ON e.event_type IN ('comment.created','comment.updated') AND comment_task.uuid = json_extract(e.payload, '$.task_id')
-		  LEFT JOIN v_task_paths comment_tp ON comment_tp.uuid = comment_task.uuid
 		  LEFT JOIN envelopes env ON e.event_type = 'envelope.created' AND env.uuid = e.resource_uuid
 		                         AND env.id = COALESCE(env.group_id, env.id)
 		  LEFT JOIN rooms rm ON rm.uuid = env.room_uuid
 		  LEFT JOIN tasks room_task ON room_task.uuid = rm.task_uuid
 		  LEFT JOIN tasks env_task ON env_task.uuid = COALESCE(env.task_uuid, rm.task_uuid)
-		  LEFT JOIN v_task_paths env_tp ON env_tp.uuid = env_task.uuid
 		 WHERE e.id > ? AND e.id <= ?
 		 ORDER BY e.id %s LIMIT ?`, desc)
 	if len(selectedTasks) == 0 && len(types) > 0 {
-		query = strings.Replace(query, "FROM event_log e", "FROM event_log e INDEXED BY event_log_type_time_idx", 1)
+		query = strings.Replace(query, "FROM event_log e", "FROM event_log e "+timelineTypeScanHint("event_log_type_time_idx", low, high), 1)
 	}
 
 	// Resource identities let SQLite seek event_log_resource_idx for each task,
@@ -202,7 +201,7 @@ func loadTimelineRawProjectEvents(ctx context.Context, tx timelineQueryer, low, 
 	predicate, extra := timelineProjectPredicate(filters, since, before)
 	query := timelineOrdered(timelineProjectEventsRawQuery, desc)
 	if len(selectedTasks) == 0 && len(filters) > 0 {
-		query = strings.Replace(query, "FROM project_events pe", "FROM project_events pe INDEXED BY project_events_type_time_idx", 1)
+		query = strings.Replace(query, "FROM project_events pe", "FROM project_events pe "+timelineTypeScanHint("project_events_type_time_idx", low, high), 1)
 	}
 
 	if len(selectedTasks) > 0 {
@@ -269,16 +268,51 @@ const timelineProjectEventsRawQuery = `
 		SELECT pe.id, pe.uuid, pe.type, pe.attributes, pe.principal_ref, pe.scope_ref,
 		       pe.summary, pe.occurred_at, pe.created_at,
 		       pe.container_uuid, pe.campaign_uuid, pe.task_uuid,
-		       COALESCE(t.id, ''), COALESCE(tp.path, '')
+		       COALESCE(t.id, ''), COALESCE(TASK_PATH(t), '')
 		  FROM project_events pe
 		  LEFT JOIN tasks t ON t.uuid = pe.task_uuid
-		  LEFT JOIN v_task_paths tp ON tp.uuid = t.uuid
 		 WHERE pe.id > ? AND pe.id <= ?
 		 ORDER BY pe.id %s LIMIT ?`
+
+// timelineIDScanWindow is the widest id window a type-filtered read walks by id.
+const timelineIDScanWindow = 10_000
+
+// timelineTypeScanHint picks how a type-filtered source is scanned. The type
+// index finds rare types across a long history, but it cannot seek to an id:
+// every read walks all rows of those types ever written. A reader resuming near
+// the head, polling many times a minute, must walk only its own id window.
+func timelineTypeScanHint(typeIndex string, low, high int64) string {
+	if high-low <= timelineIDScanWindow {
+		return "NOT INDEXED"
+	}
+	return "INDEXED BY " + typeIndex
+}
+
+// timelineTaskPaths expands TASK_PATH(alias) to that tasks row's path, walked up
+// from its own container. Joining v_task_paths instead makes SQLite build the
+// path of every task in the ledger, on every read.
+func timelineTaskPaths(query string) string {
+	for _, task := range []string{"t", "comment_task", "env_task"} {
+		query = strings.ReplaceAll(query, "TASK_PATH("+task+")", strings.ReplaceAll(`(
+			WITH RECURSIVE up(parent_uuid, path) AS (
+			  SELECT c.parent_uuid, c.slug || '/' ||
+			         CASE WHEN TASK.subtask_owner_uuid IS NULL THEN ''
+			              ELSE (SELECT owner.slug FROM tasks owner WHERE owner.uuid = TASK.subtask_owner_uuid) || '/' END ||
+			         TASK.slug
+			    FROM containers c WHERE c.uuid = TASK.project_uuid
+			  UNION ALL
+			  SELECT c.parent_uuid, c.slug || '/' || up.path
+			    FROM up JOIN containers c ON c.uuid = up.parent_uuid
+			   WHERE up.parent_uuid <> '`+domain.RootContainerUUID+`'
+			) SELECT path FROM up WHERE parent_uuid = '`+domain.RootContainerUUID+`')`, "TASK", task))
+	}
+	return query
+}
 
 // timelineOrdered stamps the scan direction into a source query. The token is
 // from a closed set, never caller text.
 func timelineOrdered(query string, desc bool) string {
+	query = timelineTaskPaths(query)
 	if desc {
 		return fmt.Sprintf(query, "DESC")
 	}
