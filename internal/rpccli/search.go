@@ -118,7 +118,7 @@ func newSearchCmd() *cobra.Command {
 	cmd.Flags().StringArrayVar(&labels, "label", nil, "Filter by exact task label (repeatable; all must match)")
 	cmd.Flags().StringVar(&assignee, "assignee", "", "Filter by assignee principal ref or bare agent slug")
 	cmd.Flags().IntVar(&limit, "limit", 20, "Maximum number of task results")
-	cmd.Flags().IntVar(&candidateLimit, "candidate-limit", 300, "Candidate chunks to retrieve before aggregation")
+	cmd.Flags().IntVar(&candidateLimit, "candidate-limit", 3000, "Candidate chunks to retrieve before aggregation")
 	cmd.Flags().StringVar(&sort, "sort", "relevance", "Sort by relevance, updated_at, or created_at")
 	cmd.Flags().BoolVar(&reverse, "reverse", false, "Reverse sort order")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Output as JSON")

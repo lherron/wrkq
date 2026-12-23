@@ -3463,7 +3463,7 @@
             "name": "candidate-limit",
             "usage": "Candidate chunks to retrieve before aggregation",
             "type": "int",
-            "default": "300",
+            "default": "3000",
             "hidden": false
           },
           {

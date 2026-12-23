@@ -120,7 +120,7 @@ func load(previewEnv *func(string) string) (*Config, *DBEnvConflictError, error)
 			DenseDimension:   4096,
 			QueryInstruction: "Instruct: Given a wrkq task search query, retrieve relevant software project tasks, specifications, comments, and implementation notes\nQuery: ",
 			IndexBatchSize:   8,
-			CandidateLimit:   300,
+			CandidateLimit:   3000,
 		},
 	}
 

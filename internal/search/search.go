@@ -87,7 +87,9 @@ func (s *Service) Search(ctx context.Context, opts Options) (*Response, error) {
 		opts.Limit = 20
 	}
 	if opts.CandidateLimit <= 0 {
-		opts.CandidateLimit = 300
+		// Filters apply after retrieval, across every project, so a small pool
+		// leaves a project-scoped search nearly empty.
+		opts.CandidateLimit = 3000
 	}
 	if opts.Sort == "" {
 		opts.Sort = "relevance"
