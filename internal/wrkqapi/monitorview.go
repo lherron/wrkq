@@ -407,7 +407,7 @@ func parseMonitorCondition(raw string) (monitorCondition, error) {
 // path's "one or more watched resources no longer exist".
 func (a *API) evaluateEnvelopeCondition(ctx context.Context, c monitorCondition, envelopeUUIDs []string) (bool, []string, error) {
 	query := "SELECT id, state FROM envelopes WHERE uuid IN (" +
-		monitorQuestionMarks(len(envelopeUUIDs)) + ") ORDER BY id"
+		monitorQuestionMarks(len(envelopeUUIDs)) + ") ORDER BY CAST(SUBSTR(id, 4) AS INTEGER)"
 	rows, err := a.db.QueryContext(ctx, query, monitorStringsToInterfaces(envelopeUUIDs)...)
 	if err != nil {
 		return false, nil, fmt.Errorf("query envelope state: %w", err)
@@ -618,7 +618,7 @@ func (a *API) roomUUIDForContainerSelector(selector string) (string, error) {
 
 func (a *API) resolveEnvelopeSelector(selector string) ([]string, []string, error) {
 	rows, err := a.db.Query(`SELECT uuid, id FROM envelopes
-		 WHERE id = ? OR uuid = ? OR group_id = ? ORDER BY id`, selector, selector, selector)
+		 WHERE id = ? OR uuid = ? OR group_id = ? ORDER BY CAST(SUBSTR(id, 4) AS INTEGER)`, selector, selector, selector)
 	if err != nil {
 		return nil, nil, NewInternalError(err)
 	}
