@@ -123,7 +123,7 @@ func (rs *RoomStore) ExpireDueEnvelopes(attr attribution.Attribution) (int, erro
 	err := rs.store.withTx(func(tx *sql.Tx, ew *events.Writer) error {
 		rows, err := tx.Query(`SELECT ` + envelopeColumns + `, ` + envelopeExpiryKindSQL + ` FROM envelopes e
 			WHERE ` + envelopeExpiryDueSQL + ` AND (` + envelopeExpiryKindSQL + `) IS NOT NULL
-			ORDER BY e.id`)
+			ORDER BY CAST(SUBSTR(e.id, 4) AS INTEGER)`)
 		if err != nil {
 			return fmt.Errorf("failed to find expired envelopes: %w", err)
 		}
@@ -184,7 +184,7 @@ func (rs *RoomStore) WithdrawEnvelopesWithAttribution(attr attribution.Attributi
 		}
 		candidates := []*domain.Envelope{target}
 		if group && target.GroupID != nil {
-			siblings, qerr := queryEnvelopesWith(context.Background(), tx, "SELECT "+envelopeColumns+" FROM envelopes WHERE group_id = ? ORDER BY id", *target.GroupID)
+			siblings, qerr := queryEnvelopesWith(context.Background(), tx, "SELECT "+envelopeColumns+" FROM envelopes WHERE group_id = ? ORDER BY "+envelopeSeqSQL, *target.GroupID)
 			if qerr != nil {
 				return qerr
 			}
@@ -255,7 +255,7 @@ func (rs *RoomStore) RependDueDeferrals(attr attribution.Attribution) (int, erro
 		rows, err := tx.Query(`SELECT uuid, retry_promise_uuid FROM envelopes
 			 WHERE state = 'deferred' AND retry_at IS NOT NULL
 			   AND retry_at <= strftime('%Y-%m-%dT%H:%M:%SZ','now')
-			 ORDER BY id`)
+			 ORDER BY ` + envelopeSeqSQL)
 		if err != nil {
 			return fmt.Errorf("failed to find due deferrals: %w", err)
 		}

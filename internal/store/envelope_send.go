@@ -352,7 +352,7 @@ func (rs *RoomStore) AckSenderObligationsWithAttribution(attr attribution.Attrib
 	clauses, args = appendEnvelopeParty(clauses, args, "to", replierScopeRef, replierPrincipalRef)
 
 	candidates, err := rs.queryEnvelopes(context.Background(), "SELECT "+envelopeColumns+" FROM envelopes WHERE "+
-		strings.Join(clauses, " AND ")+" ORDER BY id", args...)
+		strings.Join(clauses, " AND ")+" ORDER BY "+envelopeSeqSQL, args...)
 	if err != nil {
 		return nil, err
 	}

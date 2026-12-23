@@ -13,6 +13,7 @@ import (
 	"unicode"
 
 	"github.com/lherron/wrkq/internal/clifunnel"
+	"github.com/lherron/wrkq/internal/id"
 	"github.com/spf13/cobra"
 )
 
@@ -329,21 +330,22 @@ func wrkcGroupReplies(view roomLogViewWire, result roomSayResultWire) []envelope
 	sent := map[string]bool{}
 	counterparties := map[string]bool{}
 	var sender envelopePartyWire
-	last := ""
+	last := 0
 	for _, envelope := range result.Envelopes {
 		sent[envelope.ID] = true
 		sender = envelope.From
 		if envelope.To != nil {
 			counterparties[envelopePartyKey(*envelope.To)] = true
 		}
-		if envelope.ID > last {
-			last = envelope.ID
+		if _, seq, err := id.Parse(envelope.ID); err == nil && seq > last {
+			last = seq
 		}
 	}
 
 	replies := []envelopeWire{}
 	for _, envelope := range view.Items {
-		if sent[envelope.ID] || envelope.ID <= last {
+		_, seq, err := id.Parse(envelope.ID)
+		if err != nil || sent[envelope.ID] || seq <= last {
 			continue
 		}
 		if !counterparties[envelopePartyKey(envelope.From)] {

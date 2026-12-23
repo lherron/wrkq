@@ -7,17 +7,22 @@ import (
 	"strings"
 )
 
+// sequencePattern matches exactly what the %05d formatters below print: five
+// zero-padded digits, then more without padding from 100000 on. Order these IDs
+// by their number, never as text: "EN-100000" sorts before "EN-99999".
+const sequencePattern = `(?:\d{5}|[1-9]\d{5,})`
+
 var (
-	actorIDPattern      = regexp.MustCompile(`^A-\d{5}$`)
-	containerIDPattern  = regexp.MustCompile(`^P-\d{5}$`)
+	actorIDPattern      = regexp.MustCompile(`^A-` + sequencePattern + `$`)
+	containerIDPattern  = regexp.MustCompile(`^P-` + sequencePattern + `$`)
 	workstreamIDPattern = regexp.MustCompile(`^` + WorkstreamPattern + `$`)
 	taskIDPattern       = regexp.MustCompile(`^` + OrdinaryTaskPattern + `$`)
-	commentIDPattern    = regexp.MustCompile(`^C-\d{5}$`)
-	handoffIDPattern    = regexp.MustCompile(`^H-\d{5}$`)
-	attachmentIDPattern = regexp.MustCompile(`^ATT-\d{5}$`)
-	promiseIDPattern    = regexp.MustCompile(`^PR-\d{5}$`)
-	roomIDPattern       = regexp.MustCompile(`^R-\d{5}$`)
-	envelopeIDPattern   = regexp.MustCompile(`^EN-\d{5}$`)
+	commentIDPattern    = regexp.MustCompile(`^C-` + sequencePattern + `$`)
+	handoffIDPattern    = regexp.MustCompile(`^H-` + sequencePattern + `$`)
+	attachmentIDPattern = regexp.MustCompile(`^ATT-` + sequencePattern + `$`)
+	promiseIDPattern    = regexp.MustCompile(`^PR-` + sequencePattern + `$`)
+	roomIDPattern       = regexp.MustCompile(`^R-` + sequencePattern + `$`)
+	envelopeIDPattern   = regexp.MustCompile(`^EN-` + sequencePattern + `$`)
 	uuidPattern         = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 	bareSeqPattern      = regexp.MustCompile(`^\d{1,5}$`)
 )

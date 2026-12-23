@@ -38,6 +38,11 @@ func (rs *RoomStore) GetEnvelope(selector string) (*domain.Envelope, error) {
 	return getEnvelope(rs.store.db, selector, "uuid = ? OR id = ?", selector, selector)
 }
 
+// envelopeSeqSQL is an envelope's ledger number, indexed by
+// envelopes_message_seq_idx. Order by it, never by id: as text, EN-100000
+// sorts before EN-99999.
+const envelopeSeqSQL = "CAST(SUBSTR(id, 4) AS INTEGER)"
+
 // EnvelopeListParams selects envelopes for `wrkc log`, `wrkc inbox`, and the
 // HRC-facing wake set.
 type EnvelopeListParams struct {
@@ -108,7 +113,7 @@ func envelopeListQuery(params EnvelopeListParams) (string, []interface{}, error)
 		}
 	}
 	if params.AfterMessageSeq != nil {
-		clauses = append(clauses, "CAST(SUBSTR(id, 4) AS INTEGER) > ?")
+		clauses = append(clauses, envelopeSeqSQL+" > ?")
 		args = append(args, *params.AfterMessageSeq)
 	}
 	if params.RoomUUID != "" {
@@ -181,9 +186,9 @@ func envelopeListQuery(params EnvelopeListParams) (string, []interface{}, error)
 		args = append(args, params.CreatedSince)
 	}
 
-	order := "ORDER BY id"
+	order := "ORDER BY " + envelopeSeqSQL
 	if params.NewestFirst {
-		order = "ORDER BY id DESC"
+		order = "ORDER BY " + envelopeSeqSQL + " DESC"
 	}
 	table := "envelopes"
 	if params.AfterMessageSeq != nil {
@@ -192,7 +197,7 @@ func envelopeListQuery(params EnvelopeListParams) (string, []interface{}, error)
 		if params.IDs == nil {
 			table += " INDEXED BY envelopes_message_seq_idx"
 		}
-		order = "ORDER BY CAST(SUBSTR(id, 4) AS INTEGER)"
+		order = "ORDER BY " + envelopeSeqSQL
 	}
 	query := "SELECT " + envelopeColumns + " FROM " + table + " WHERE " + strings.Join(clauses, " AND ") + " " + order
 	if params.Limit > 0 {
@@ -277,7 +282,7 @@ func (rs *RoomStore) StandingObligationFromSender(roomUUID, senderScopeRef, send
 	clauses, args = appendEnvelopeParty(clauses, args, "from", senderScopeRef, senderPrincipalRef)
 	clauses, args = appendEnvelopeParty(clauses, args, "to", addresseeScopeRef, addresseePrincipalRef)
 	rows, err := rs.queryEnvelopes(context.Background(), "SELECT "+envelopeColumns+" FROM envelopes WHERE "+
-		strings.Join(clauses, " AND ")+" ORDER BY id LIMIT 1", args...)
+		strings.Join(clauses, " AND ")+" ORDER BY "+envelopeSeqSQL+" LIMIT 1", args...)
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}
