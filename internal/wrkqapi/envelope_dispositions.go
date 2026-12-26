@@ -4,6 +4,7 @@ package wrkqapi
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	"github.com/lherron/wrkq/internal/attribution"
@@ -138,11 +139,17 @@ func (a *API) EnvelopeDefer(ctx context.Context, p EnvelopeDeferParams) (*WrkqEn
 	return a.envelopeView(ctx, updated)
 }
 
-const envelopeAckReasonConsumedByWait = "consumed_by_wait"
+// The caller-scoped ack reasons. Each is accepted only from the exact addressee.
+const (
+	envelopeAckReasonConsumedByWait     = "consumed_by_wait"
+	envelopeAckReasonClearedByRecipient = "cleared_by_recipient"
+)
 
-// EnvelopeAck defaults to the OPERATOR-only ack intended for humans such as
-// agent:lance clearing mail. consumed_by_wait is the sole caller-scoped path:
-// it is accepted only for the exact addressee's pending/presented reply.
+// EnvelopeAck defaults to the OPERATOR ack intended for humans such as
+// agent:lance clearing mail. Two reasons are caller-scoped instead:
+// consumed_by_wait takes the addressee's pending/presented reply, and
+// cleared_by_recipient takes the addressee's own FYIs. The call is one
+// transaction: a refused envelope leaves every other one unwritten.
 func (a *API) EnvelopeAck(ctx context.Context, p EnvelopeAckParams) (*WrkqRoomLogView, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -155,46 +162,70 @@ func (a *API) EnvelopeAck(ctx context.Context, p EnvelopeAckParams) (*WrkqRoomLo
 		return nil, NewValidationError("ack requires at least one envelope", map[string]any{"field": "envelopes"})
 	}
 	reason := strings.TrimSpace(p.Reason)
-	if reason != "" && reason != envelopeAckReasonConsumedByWait {
+	disposition := store.EnvelopeDisposition{State: domain.EnvelopeStateAcked, Reason: reason}
+	switch reason {
+	case "":
+		disposition.Reason = "operator"
+		if note := strings.TrimSpace(p.Note); note != "" {
+			disposition.Reason = "operator: " + note
+		}
+	case envelopeAckReasonConsumedByWait, envelopeAckReasonClearedByRecipient:
+		if attr.ScopeRef, err = normalizeRoomScopeRef(p.ScopeRef); err != nil {
+			return nil, err
+		}
+	default:
 		return nil, NewValidationError("unsupported caller-scoped ack reason", map[string]any{
 			"field": "reason", "reason": p.Reason,
 		})
 	}
+	selectors := make([]string, len(p.Envelopes))
+	for i, selector := range p.Envelopes {
+		selectors[i] = strings.TrimSpace(selector)
+	}
+
+	acked, err := a.store.Rooms.DisposeEnvelopesWithAttribution(attr, selectors, func(envelope *domain.Envelope) (*store.EnvelopeDisposition, error) {
+		if reason == "" {
+			return &disposition, nil
+		}
+		if err := requireExactEnvelopeAddressee(envelope, attr, "ack as "+reason); err != nil {
+			return nil, err
+		}
+		wanted := domain.EnvelopeObligationReplyRequired
+		live := envelope.State == domain.EnvelopeStatePending || envelope.State == domain.EnvelopeStatePresented
+		if reason == envelopeAckReasonClearedByRecipient {
+			wanted, live = domain.EnvelopeObligationFYI, true
+		}
+		if envelope.Obligation != wanted || !live {
+			return nil, NewWrongStateError(map[string]any{
+				"envelope": envelope.ID, "obligation": string(envelope.Obligation),
+				"state": string(envelope.State), "verb": reason,
+			})
+		}
+		// Delivery, the sender or a deadline can end an FYI between the caller's
+		// listing and this call. That is not a refusal: report it as it stands.
+		if domain.IsEnvelopeTerminal(envelope.State) {
+			return nil, nil
+		}
+		return &disposition, nil
+	})
+	if err != nil {
+		var refused *DomainError
+		if errors.As(err, &refused) {
+			return nil, refused
+		}
+		return nil, mapRoomStoreError(err, "")
+	}
+
 	view := &WrkqRoomLogView{Items: []WrkqEnvelope{}}
-	for _, selector := range p.Envelopes {
-		envelope, gerr := a.store.Rooms.GetEnvelope(strings.TrimSpace(selector))
-		if gerr != nil {
-			return nil, mapRoomStoreError(gerr, selector)
-		}
-		disposition := store.EnvelopeDisposition{State: domain.EnvelopeStateAcked, Reason: "operator"}
-		if reason == envelopeAckReasonConsumedByWait {
-			claimedScope, aerr := a.requireExactEnvelopeAddressee(envelope, attr, p.ScopeRef, "ack as consumed_by_wait")
-			if aerr != nil {
-				return nil, aerr
-			}
-			if envelope.Obligation != domain.EnvelopeObligationReplyRequired ||
-				(envelope.State != domain.EnvelopeStatePending && envelope.State != domain.EnvelopeStatePresented) {
-				return nil, NewWrongStateError(map[string]any{
-					"envelope": envelope.ID, "state": string(envelope.State), "verb": envelopeAckReasonConsumedByWait,
-				})
-			}
-			attr.ScopeRef = claimedScope
-			disposition.Reason = envelopeAckReasonConsumedByWait
-		} else if strings.TrimSpace(p.Note) != "" {
-			disposition.Reason = "operator: " + strings.TrimSpace(p.Note)
-		}
-		updated, derr := a.store.Rooms.DisposeEnvelopeWithAttribution(attr, envelope.UUID, disposition, 0)
-		if derr != nil {
-			return nil, mapRoomStoreError(derr, selector)
-		}
-		state, serr := a.loadRoomState(ctx, updated.RoomUUID)
+	for _, envelope := range acked {
+		state, serr := a.loadRoomState(ctx, envelope.RoomUUID)
 		if serr != nil {
 			return nil, serr
 		}
 		if view.Room.UUID == "" {
 			view.Room = roomDTO(state)
 		}
-		dto, eerr := a.envelopeDTO(ctx, updated, state)
+		dto, eerr := a.envelopeDTO(ctx, envelope, state)
 		if eerr != nil {
 			return nil, eerr
 		}
@@ -321,32 +352,26 @@ func (a *API) requireEnvelopeAddressee(envelope *domain.Envelope, attr attributi
 }
 
 // requireExactEnvelopeAddressee is deliberately stricter than the legacy
-// defer hygiene check: consumed_by_wait is a caller authority, so BOTH the
-// durable principal and durable scope must equal the caller. A scoped envelope
-// cannot fall back to same-principal authority when scopeRef is missing.
-func (a *API) requireExactEnvelopeAddressee(envelope *domain.Envelope, attr attribution.Attribution, scopeRef, verb string) (string, error) {
-	claimedScope, err := normalizeRoomScopeRef(scopeRef)
-	if err != nil {
-		return "", err
+// defer hygiene check: a caller-scoped ack needs BOTH the durable principal and
+// the durable scope to equal the caller's. A scoped envelope cannot fall back to
+// same-principal authority when the caller names no scope.
+func requireExactEnvelopeAddressee(envelope *domain.Envelope, attr attribution.Attribution, verb string) error {
+	targetPrincipal, targetScope := "", ""
+	if envelope.ToPrincipalRef != nil {
+		targetPrincipal = *envelope.ToPrincipalRef
 	}
-	targetScope := ""
 	if envelope.ToScopeRef != nil {
 		targetScope = *envelope.ToScopeRef
 	}
-	if envelope.ToPrincipalRef != nil && *envelope.ToPrincipalRef == attr.PrincipalRef && targetScope == claimedScope {
-		return claimedScope, nil
+	if targetPrincipal != "" && targetPrincipal == attr.PrincipalRef && targetScope == attr.ScopeRef {
+		return nil
 	}
-	return "", NewForbiddenError("only the exact addressee may "+verb+" this envelope", map[string]any{
-		"envelope": envelope.ID,
-		"addresseePrincipalRef": func() string {
-			if envelope.ToPrincipalRef == nil {
-				return ""
-			}
-			return *envelope.ToPrincipalRef
-		}(),
-		"addresseeScopeRef":   targetScope,
-		"claimedPrincipalRef": attr.PrincipalRef,
-		"claimedScopeRef":     claimedScope,
+	return NewForbiddenError("only the exact addressee may "+verb+" this envelope", map[string]any{
+		"envelope":              envelope.ID,
+		"addresseePrincipalRef": targetPrincipal,
+		"addresseeScopeRef":     targetScope,
+		"claimedPrincipalRef":   attr.PrincipalRef,
+		"claimedScopeRef":       attr.ScopeRef,
 	})
 }
 

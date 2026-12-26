@@ -120,7 +120,7 @@ type WrkqEnvelope struct {
 	DeferReason  *string `json:"deferReason,omitempty"`
 	// Reason is the disposition reason carried by the terminal envelope event.
 	// It is populated for acknowledgements so consumers can distinguish reply,
-	// operator, fyi_presented, and consumed_by_wait.
+	// operator, fyi_presented, consumed_by_wait, and cleared_by_recipient.
 	Reason                *string `json:"reason,omitempty"`
 	TerminalActor         *string `json:"terminalActor,omitempty"`
 	MaterializationIntent *string `json:"materializationIntent,omitempty"`
@@ -392,9 +392,11 @@ type EnvelopeDeferParams struct {
 	ScopeRef     string `json:"scopeRef,omitempty"`
 }
 
-// EnvelopeAckParams defaults to the operator ack used to clear mail. The one
-// caller-scoped reason, consumed_by_wait, is reserved for wrkc say --wait and
-// may acknowledge only the exact caller's pending/presented reply obligation.
+// EnvelopeAckParams defaults to the operator ack used to clear mail. Two reasons
+// are caller-scoped and accept only envelopes addressed to the exact caller:
+// consumed_by_wait, reserved for wrkc say --wait, takes a pending/presented reply
+// obligation; cleared_by_recipient takes FYIs, and returns one that has already
+// ended unchanged. A refused envelope leaves the whole call unwritten.
 type EnvelopeAckParams struct {
 	Envelopes    []string `json:"envelopes"`
 	Note         string   `json:"note,omitempty"`

@@ -391,6 +391,40 @@ func (rs *RoomStore) DisposeEnvelopeWithAttribution(attr attribution.Attribution
 	return updated, err
 }
 
+// DisposeEnvelopesWithAttribution applies one disposition per selected envelope
+// in a single transaction, so a refusal anywhere writes nothing. choose rules on
+// the row as read inside that transaction; a nil disposition returns the
+// envelope unchanged.
+func (rs *RoomStore) DisposeEnvelopesWithAttribution(attr attribution.Attribution, selectors []string, choose func(*domain.Envelope) (*EnvelopeDisposition, error)) ([]*domain.Envelope, error) {
+	if err := requireAttribution(attr); err != nil {
+		return nil, err
+	}
+	envelopes := make([]*domain.Envelope, 0, len(selectors))
+	err := rs.store.withTx(func(tx *sql.Tx, ew *events.Writer) error {
+		for _, selector := range selectors {
+			envelope, err := getEnvelopeSelectorTx(tx, selector)
+			if err != nil {
+				return err
+			}
+			disposition, err := choose(envelope)
+			if err != nil {
+				return err
+			}
+			if disposition != nil {
+				if envelope, err = disposeEnvelopeTx(tx, ew, attr, envelope, *disposition, 0); err != nil {
+					return err
+				}
+			}
+			envelopes = append(envelopes, envelope)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return envelopes, nil
+}
+
 func disposeEnvelopeTx(tx *sql.Tx, ew *events.Writer, attr attribution.Attribution, current *domain.Envelope, disposition EnvelopeDisposition, ifMatch int64) (*domain.Envelope, error) {
 	eventType := map[domain.EnvelopeState]string{
 		domain.EnvelopeStateAcked: "envelope.acked", domain.EnvelopeStateDeferred: "envelope.deferred",

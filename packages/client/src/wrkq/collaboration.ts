@@ -431,13 +431,16 @@ export interface WrkqEnvelopeDeferParams {
 }
 
 /**
- * Defaults to the operator ack. `consumed_by_wait` is caller-scoped and only
- * accepts the exact addressee's pending/presented reply-required envelope.
+ * Defaults to the operator ack. The two reasons are caller-scoped and accept
+ * only the exact addressee's envelopes: `consumed_by_wait` a pending/presented
+ * reply-required one, `cleared_by_recipient` an fyi. An fyi that has already
+ * ended is returned unchanged, so read each item's `state` and `reason`.
+ * One refused envelope leaves the whole call unwritten.
  */
 export interface WrkqEnvelopeAckParams {
   envelopes: string[];
   note?: string;
-  reason?: "consumed_by_wait";
+  reason?: "consumed_by_wait" | "cleared_by_recipient";
   principalRef?: string;
   scopeRef?: string;
 }

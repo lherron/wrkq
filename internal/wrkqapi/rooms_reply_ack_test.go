@@ -456,6 +456,81 @@ func TestConsumedByWaitAckRequiresExactAddresseeAndLiveReply(t *testing.T) {
 	}
 }
 
+// A recipient clears only its own FYIs, and a refused id leaves the whole call
+// unwritten. An FYI that ended first is returned as it stands, so a bulk clear
+// survives losing a race with delivery or the sender.
+func TestClearedByRecipientAcksOwnFYIsAtomically(t *testing.T) {
+	f := newRoomFixture(t)
+	ctx := context.Background()
+	alice := "alice@proj:" + f.loneTaskID
+	otherAlice := "alice@proj:primary"
+	bob := "bob@proj:" + f.loneTaskID
+	send := func(to string, fyi bool) string {
+		t.Helper()
+		return f.say(t, RoomSayParams{
+			Ref: f.loneTaskID, Body: "status", To: []string{to}, FYI: fyi,
+			PrincipalRef: "agent:bob", ScopeRef: bob,
+		}).Envelopes[0].ID
+	}
+	clear := func(ids ...string) (*WrkqRoomLogView, error) {
+		return f.api.EnvelopeAck(ctx, EnvelopeAckParams{
+			Envelopes: ids, Reason: envelopeAckReasonClearedByRecipient, PrincipalRef: "agent:alice", ScopeRef: alice,
+		})
+	}
+	state := func(id string) string {
+		t.Helper()
+		shown, err := f.api.EnvelopeShow(ctx, EnvelopeShowParams{Envelope: id, PrincipalRef: "agent:alice"})
+		if err != nil {
+			t.Fatalf("show %s: %v", id, err)
+		}
+		return shown.State
+	}
+
+	first, second := send(alice, true), send(alice, true)
+	ask, elsewhere := send(alice, false), send(otherAlice, true)
+	for _, refused := range []struct{ id, code string }{
+		{ask, CodeWrongState}, {elsewhere, CodeForbidden}, {"EN-99999", CodeNotFound},
+	} {
+		_, err := clear(first, refused.id, second)
+		_ = assertDomainCode(t, refused.code, err)
+		if state(first) != "pending" || state(second) != "pending" {
+			t.Fatalf("refusing %s still cleared a sibling", refused.id)
+		}
+	}
+	if state(ask) != "pending" || state(elsewhere) != "pending" {
+		t.Fatal("a refused envelope changed state")
+	}
+
+	presented, withdrawn := send(alice, true), send(alice, true)
+	if _, err := f.api.EnvelopePresent(ctx, EnvelopePresentParams{
+		Envelope: presented, PrincipalRef: "agent:hrc", ScopeRef: alice,
+	}); err != nil {
+		t.Fatalf("present: %v", err)
+	}
+	if _, err := f.api.EnvelopeWithdraw(ctx, EnvelopeWithdrawParams{
+		Envelope: withdrawn, PrincipalRef: "agent:bob", ScopeRef: bob,
+	}); err != nil {
+		t.Fatalf("withdraw: %v", err)
+	}
+	view, err := clear(first, presented, withdrawn, second)
+	if err != nil {
+		t.Fatalf("clear: %v", err)
+	}
+	for i, want := range []struct{ id, state, reason string }{
+		{first, "acked", "cleared_by_recipient"}, {presented, "acked", "fyi_presented"},
+		{withdrawn, "withdrawn", ""}, {second, "acked", "cleared_by_recipient"},
+	} {
+		got := view.Items[i]
+		reason := ""
+		if got.Reason != nil {
+			reason = *got.Reason
+		}
+		if got.ID != want.id || got.State != want.state || reason != want.reason {
+			t.Fatalf("item %d = %s %s %q, want %+v", i, got.ID, got.State, reason, want)
+		}
+	}
+}
+
 // TestSayIdempotencyKeyRefusesARetriedSay proves the guard the key buys: a
 // retried say with the same key collides and rolls back rather than
 // double-writing the group.
