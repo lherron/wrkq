@@ -313,9 +313,9 @@ Handoff limits:
 
 - Follow the offline procedure above for releases with pending migrations.
 - A new image that fails during startup creates a crash window until recovery.
-  A login-time code pin can kill the first handoff after reboot. In that case
-  expect roughly three to five seconds of refusals while the fallback reloads
-  the job. Later handoffs run under the reloaded job.
+  The login-time code pin (`managed LWCR` in `launchctl print`) does not kill
+  the first handoff after a reboot: on mini on 2026-12-27 it kept its pid, and
+  one of 4,763 health probes failed during the install.
 - A request that runs past the five-second shutdown cap or is written to a
   keep-alive connection as it closes can fail. Connections beyond the listen
   backlog can also fail.
