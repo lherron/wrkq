@@ -342,7 +342,9 @@ default.
 The canonical daemon runs on mini as the launchd job
 `com.praesidium.wrkq-server`: `wrkqd --addr 0.0.0.0:7171 --db
 /Users/lherron/.praesidium-data/wrkq/wrkq.db --node-tokens-file
-~/.config/wrkq/node-tokens`. Its stdout, `var/logs/wrkq/wrkqd.log`, is the
+~/.config/wrkq/node-tokens`. The plist sets `ProcessType` to `Interactive`; without
+it, launchd limits the daemon's CPU and I/O, and it runs at a lower priority than
+HRC and the kernel. Its stdout, `var/logs/wrkq/wrkqd.log`, is the
 request log. JSON `http.request` entries include the JSON-RPC method as `op`
 when available. Successful polls listed in `sampledPollOps` log at most once
 a minute for each combination of client, caller, remote host, and method,
