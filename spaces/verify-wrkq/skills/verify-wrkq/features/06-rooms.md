@@ -154,6 +154,14 @@ printf 'WV withdraw probe\n' | ~/.local/bin/wrkc say T-00004 --to cody@wv-<name>
 
 ## Gotchas
 
+- To clear your own FYIs, call `wrkq.envelope.ack` with `envelopes`, `principalRef`, `scopeRef` and
+  `reason: "cleared_by_recipient"` (`internal/wrkqapi/envelope_dispositions.go#EnvelopeAck`). A different
+  addressee or scope returns `WRKQ_FORBIDDEN`. A reply-required item returns `WRKQ_WRONG_STATE`. Both
+  leave the whole batch untouched. Repeating a clear returns the acked FYI with its etag unchanged.
+  `wrkc log --limit N` returns the newest N in ascending numeric order. A `say --wait` sent as `EN-99999`
+  consumes the reply `EN-100000` (`internal/rpccli/wrkc_say.go#wrkcGroupReplies`).
+  Driven 2026-12-28, T-17843.
+
 - **Lane suffixes (a4481f1, T-12975).** `--scope-ref agent:<id>:project:<p>:task:<t>/lane:main` is admitted and the
   envelope's `from.scopeRef` drops the lane (handle form). A handle with a lane (`clod@<p>:primary/lane:main`) and an
   empty lane (`.../lane:`) are refused `WRKQ_VALIDATION "invalid sessionRef: ..."` (`data.field: scopeRef`). `--to`
@@ -200,3 +208,6 @@ Driven 2026-12-21 on wv `t-17074` (T-17074 upkeep) with installed c895f14: `var/
 (the T-16549 replay plus W52 drift drives for 2785a49 duplicate `--idempotency-key` `WRKQ_CONFLICT`, `--record` notice
 on taskless room, atomic defer/re-defer in `04-claims-promises/drive.txt`, and 61c5710 `wrkq.envelope.memberPage`).
 T-10358 and T-14443 still reproduce at c895f14. Live inbox read: `live/reads.txt`.
+
+Verified 2026-12-28 on installed `73e108d`. See `var/wrkq-artifacts/T-17843/`
+under `06-rooms/drive.txt` and `redrive/06-rooms/drive.txt`.

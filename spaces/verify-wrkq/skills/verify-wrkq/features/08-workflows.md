@@ -90,6 +90,10 @@ T-10349 `08-workflows/drive.txt`).
 
 ## Gotchas
 
+- Attaching a discontinued version returns `WRKF_VALIDATION`. Use `wrkf task attach <task> --workflow <id>@<version> --attach-discontinued`
+  to attach that version explicitly, then reinstate the scratch template (`internal/wrkfcli/task.go#taskCmd`).
+  Driven 2026-12-28, T-17843.
+
 - **Named subtasks cannot attach workflows.** The server refuses them with
   `WRKF_VALIDATION: named subtasks cannot attach workflows; attach the workflow
   to the owner`. Use an ordinary task. Observed in T-12376's rehearsal drive,
@@ -153,3 +157,6 @@ T-12376 candidate metadata-closure drive, 2026-11-04Z:
 `var/wrkq-artifacts/T-12376/rehearsal-drive.txt` attaches the existing
 `fitkit-fb2-tail-probe@1`, carries its workflow metadata through the public task
 update, then closes it at revision 1. No hooks or new template install are claimed.
+
+Verified 2026-12-28 on installed `73e108d`. See `var/wrkq-artifacts/T-17843/`
+under `08-workflows/drive.txt` and `redrive/08-workflows/drive.txt`.

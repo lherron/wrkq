@@ -115,6 +115,12 @@ Live, read only: `wrkp types wrkq` and `wrkp log wrkq --type verify.upkeep --lim
 
 ## Gotchas
 
+- In a registered scratch checkout, run the same recipe with and without `git config --local wrkp.runSettled true`.
+  Without the marker, false and true yield zero and one fact respectively. The marker still posts with false
+  (`internal/rpccli/wrkp_just.go#wrkpJustOptedIn`). Filtered `wrkp log --after` reads retain the nested
+  `taskPath` for creation, comment, message and linked project events.
+  Driven 2026-12-28, T-17843.
+
 - **Producers need a registered root.** Without `--root`, `wrkp git` and `wrkp just` resolve no project
   (`wrkp git --project <slug>` skips the root lookup, driven 2026-10-20). They
   skip with a one-line stderr notice and exit 0, so nothing fails visibly. A linked worktree resolves to the
@@ -160,3 +166,6 @@ twice) still reproduces at c895f14. Live reads: `live/reads.txt` (`wrkp types wr
 T-15471 drove the project-root detail round-trip on a disposable daemon, including stale fence refusal,
 literal tilde and absolute roots, clearing, and ordinary-container detail. See
 `var/wrkq-artifacts/T-15471/07-project-facts/drive.txt`.
+
+Verified 2026-12-28 on installed `73e108d`. See `var/wrkq-artifacts/T-17843/`
+under `07-project-facts/drive.txt` and `redrive/07-project-facts/drive.txt`.

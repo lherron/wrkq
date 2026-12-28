@@ -89,6 +89,11 @@ kill %2   # stop the sink before wv down
 
 ## Gotchas
 
+- `wrkq monitor wait EN-99999 --until acked --timeout 1s --json` expands a group and lists
+  unmet IDs in numeric order, including `EN-99999` before `EN-100000`. Clearing one FYI leaves only the other
+  unmet. Clearing both yields `met` (`internal/wrkqapi/monitorview.go#evaluateEnvelopeCondition`).
+  Driven 2026-12-28, T-17843.
+
 - `monitor wait` exits 1 on a timeout and also prints `Error: monitor wait ended: timeout` on stderr. That is
   the documented unmet-condition exit, not a crash.
 - A scratch store starts with no webhooks. A **copy** of the canonical store carries the canonical
@@ -114,3 +119,6 @@ Driven 2026-12-21 on wv `t-17074` (T-17074 upkeep) with installed c895f14:
 drift drives (`comment_updated` sink delivery and `monitor watch --raw` `comment.updated`, root `P-00000` `webhook add`
 preserving `events: ["task"]`, and `container set --help`). Live read of the global sinks (ACP and taskboard on the
 tailnet address): `live/reads.txt`.
+
+Verified 2026-12-28 on installed `73e108d`. See `var/wrkq-artifacts/T-17843/`
+under `09-monitor-webhooks/drive.txt` and `redrive/09-monitor-webhooks/drive.txt`.

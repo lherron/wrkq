@@ -18,7 +18,7 @@ create-as-campaign `internal/rpccli/containers.go` and `internal/store/container
   2026-11-09, T-12762.
 - **Activate and close.** `wrkq campaign activate <container>` and
   `wrkq campaign close <container> --state completed|cancelled`. The close result lists `missingOutcomes`: the
-  members without an outcome.
+  completed members without an outcome.
 - **Edit.** `wrkq campaign edit` changes the brief and specification. Every edit is kept as a full-body
   `container.updated` event.
 - **Membership.** Tasks in the container are resident. `wrkq set <task> --campaign P-<n>` enrolls a task from
@@ -54,6 +54,10 @@ Run `eval "$(wv env <name>)"`, then create a container in the scratch project to
 ```
 
 ## Gotchas
+
+- Closing a campaign containing one cancelled and one completed task with blank outcomes lists
+  only the completed task in `missingOutcomes`.
+  Driven 2026-12-28, T-17843.
 
 - **Campaign verbs take a project short** (cb84f74): `mkdir /<short>/camp --campaign=draft`, `campaign activate
   /<short>/camp`, `set <task> --campaign /<short>/camp` and `timeline /<short>/camp` all land on the canonical
@@ -110,3 +114,6 @@ Driven 2026-12-21 on wv `t-17074` (T-17074 upkeep) with installed c895f14:
 `var/wrkq-artifacts/T-17074/05-campaigns/drive.txt`, the T-16549 replay (confirming T-10355 fixed by 8b5446b) plus the
 b950bcb campaign-room and resident-task-room hard-delete guard drives (filing T-17075 for non-recursive `rmdir --json`
 dropping `WRKQ_VALIDATION`/`data`).
+
+Verified 2026-12-28 on installed `73e108d`. See `var/wrkq-artifacts/T-17843/`
+under `05-campaigns/drive.txt` and `redrive/05-campaigns/drive.txt`.

@@ -92,6 +92,11 @@ H=$(printf 'Next: cody acks.\n' | ~/.local/bin/wrkq handoff create --to cody@wv-
 
 ## Gotchas
 
+- Use the running agent in place of `clod` in the self-scoped examples. A different runtime agent can
+  create its own handoff even when a copied negative example expects `self_scope_violation`. Pick a distinct
+  successor. Keep the full digits in `C-100000`, `ATT-100000` and `H-100000` (`internal/id/id.go#sequencePattern`).
+  Driven 2026-12-28, T-17843.
+
 - **Over `rpc://` the CLI reads the file and streams it** (source read, since 6245bea: `attach.go`), so
   `attach put <task> <path>` should work from any node against any daemon. A scratch's client always takes the streamed
   `wrkq.attachment.addBytes` path (wv exports only `rpc://`); its duplicate refusal names the task (`attachment with
@@ -142,3 +147,6 @@ Driven 2026-12-21 on wv `t-17074` (T-17074 upkeep) with installed c895f14:
 handoff lifecycle driven as runtime agent `neon@wv-t-17074`) plus W52 drift drives (`wrkq.comment.update` full contract,
 container comment show/purge and ID non-reuse, attachment filename validation and case-collision protection, multi-chunk
 `addBytes` byte-verified replay and non-retryable changed-bytes conflict, and `handoff --help` exit codes).
+
+Verified 2026-12-28 on installed `73e108d`. See `var/wrkq-artifacts/T-17843/`
+under `03-comments-attachments-handoffs/drive.txt` and `redrive/03-comments-attachments-handoffs/drive.txt`.

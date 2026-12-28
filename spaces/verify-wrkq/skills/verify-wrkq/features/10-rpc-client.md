@@ -78,7 +78,7 @@ stdio server and exposes `client.wrkq.*` and `client.wrkf.*`. Every CLI also rid
   locator `self-update requires an rpc:// database locator`. Separately, with `client_self_update_endpoint: <host:port>`
   in `~/.config/wrkq/config.yaml` matching the locator, every `wrkq` verb (not `rpc`, `version`, `help`, `info`,
   `server`, ...) swaps and re-execs **only on a protocol-hash mismatch**; a same-hash daemon at another revision leaves it
-  alone. `wrkq version --json` carries `protocol_schema_hash`. wrkf, wrkc, wrkp and `@wrkq/client` still hard-fail on a
+  alone. `wrkq version --json` carries `protocol_schema_hash`. The Go clients wrkf, wrkc and wrkp still hard-fail on a
   mismatch (the Go error now names `install-thestill`). Driven 2026-11-30, T-14888 with `HOME=$WV_STATE/home` and a
   copy of the staged 914bc34 client (swap, `.bak`, already-at, both refusals, no swap on the same-hash auto path, 0
   route GETs). Driven 2026-12-07, T-15949: an opted-in 44ccf3b copy (another hash) ran `projects -1`, swapped itself to
@@ -124,6 +124,11 @@ cd "$WV_STATE/client" && bun --env-file=/dev/null run client-drive.ts
 ```
 
 ## Gotchas
+
+- The published `@wrkq/client` version `0.1.0-dev.20261227082627` accepts `cleared_by_recipient`
+  on `client.wrkq.envelope.ack` (feature 6, `packages/client/src/wrkq/collaboration.ts#WrkqEnvelopeAckParams`).
+  The older `0.1.0-dev.20261111054154` still completes the CAS drive through the installed Go bridge.
+  Driven 2026-12-28, T-17843.
 
 - **T-12376 changes the protocol identity.** Replacing the conditional migrated-key
   refusal with `WRKQ_META_KEY_RESERVED` changes the error-code catalog fingerprint.
@@ -174,3 +179,6 @@ and `fixtures/client-comment-update.ts`: the T-16549 replay (same-hash `self-upd
 refusal and auto-update from staged 2cce4ac, `alphawin` read-only check at c895f14) plus `client.wrkq.comment.update`.
 Live: `live/reads.txt` (canonical mini serves 8475809, hash `sha256:e5418b42...`, 200 methods, same hash as installed
 c895f14).
+
+Verified 2026-12-28 on installed `73e108d`. See `var/wrkq-artifacts/T-17843/`
+under `10-rpc-client/drive.txt` and `redrive/10-rpc-client/drive.txt`.

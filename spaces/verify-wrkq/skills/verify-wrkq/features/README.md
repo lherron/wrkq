@@ -10,10 +10,10 @@ and Proven when. The last lines of each file name the drive that last proved it 
 | 3 | Comments, attachments and handoffs (comment add/ls/edit `wrkq.comment.update`, attach put/ls/get, handoff create/list/acknowledge, successor `--to`) | [03-comments-attachments-handoffs.md](03-comments-attachments-handoffs.md) | scratch |
 | 4 | Claims and promises (node-authenticated claim, takeover, release; promise add/ready/renew/resolve) | [04-claims-promises.md](04-claims-promises.md) | scratch |
 | 5 | Campaigns (convert, `mkdir --campaign`, activate, close, enrollment, members, portfolio) | [05-campaigns.md](05-campaigns.md) | scratch |
-| 6 | Rooms, wrkc (say, body source and routing, obligations, notes, reply-is-ack, inbox, defer, withdraw, log, members) | [06-rooms.md](06-rooms.md) | scratch; own inbox read-only on canonical |
+| 6 | Rooms, wrkc (say, body source and routing, obligations, notes, reply-is-ack, inbox, recipient FYI clearing, defer, withdraw, bounded log, members) | [06-rooms.md](06-rooms.md) | scratch; own inbox read-only on canonical |
 | 7 | Project facts, wrkp (post and idempotency, show, log, cursor and follow, types, git producers, the `just` shim and `run.settled`, project roots) | [07-project-facts.md](07-project-facts.md) | scratch; types read-only on canonical |
 | 8 | Workflows, wrkf (templates, attach, next, evidence, blocked and checked transitions, inspect, timeline, watch) | [08-workflows.md](08-workflows.md) | scratch; template list read-only on canonical |
-| 9 | Monitor and webhooks (`monitor wait/watch`, container and global webhooks) | [09-monitor-webhooks.md](09-monitor-webhooks.md) | scratch with a local sink; global list read-only |
+| 9 | Monitor and webhooks (`monitor wait/watch`, envelope groups, container and global webhooks) | [09-monitor-webhooks.md](09-monitor-webhooks.md) | scratch with a local sink; global list read-only |
 | 10 | RPC and `@wrkq/client` (stdio JSON-RPC, errors, idempotency, CAS, the bootstrap views, the published client, `wrkq self-update`) | [10-rpc-client.md](10-rpc-client.md) | scratch; initialize read-only on canonical |
 
 ## Keeping the map honest

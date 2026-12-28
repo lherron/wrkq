@@ -81,6 +81,10 @@ WRKQD_TOKEN_FILE=$WV_STATE/token-wv2 ~/.local/bin/wrkq release T-00002 --as agen
 
 ## Gotchas
 
+- Promise selectors keep all digits past 99999. A fenced `promise resolve PR-100000 --if-match 1`
+  returns the same ID in state `resolved` (`internal/id/id.go#sequencePattern`).
+  Driven 2026-12-28, T-17843.
+
 - **Claims need a node identity.** A daemon started with plain `-token` (or none) refuses every claim:
   `WRKQ_NODE_IDENTITY_REQUIRED: node identity is required for task claims`. `wv up` starts with
   `-node-tokens-file` for this reason (2026-10-05, T-10298).
@@ -116,3 +120,6 @@ Driven 2026-12-21 on wv `t-17074` (T-17074 upkeep) with installed c895f14:
 `var/wrkq-artifacts/T-17074/04-claims-promises/drive.txt`, the T-16549 replay plus the 2785a49 transactional defer
 retry-promise atomicity, in-place re-defer (`promise.updated`) and indefinite re-defer (`promise.resolved`) drive.
 T-12319 still reproduces. T-11374's five zsh driver-error claims (see Gotchas) are not replayed.
+
+Verified 2026-12-28 on installed `73e108d`. See `var/wrkq-artifacts/T-17843/`
+under `04-claims-promises/drive.txt` and `redrive/04-claims-promises/drive.txt`.

@@ -171,6 +171,9 @@ daemon in a verification drive. `kill -HUP $(cat $WV_STATE/pid)` drives the hand
 
 ## Gotchas
 
+- Use `wrkq agent-context --json` to inspect the resolved seat and database. `wrkq agent-info` prints the embedded guide. All five CLIs offer `completion bash`.
+  Driven 2026-12-28, T-17843.
+
 - **The wrong-token health probe needs a one-line token.** `WRKQD_TOKEN_FILE=$WV_STATE/node-tokens` sends the
   whole two-line file and fails client-side (`invalid header field value for "Authorization"`, exit 1) before the
   daemon sees it. Use `WRKQD_TOKEN=wv-bogus WRKQD_TOKEN_FILE=` (2026-10-20, T-11374 `01-store-daemon/drive.txt`).
@@ -232,3 +235,6 @@ refused `-32602 WRKQ_VALIDATION` while daemon stays healthy), live reads in `liv
 8475809, hash `sha256:e5418b42...`, 200 methods, same hash as installed c895f14). Every feature's drive.txt starts with
 a replay of T-16549's drives (each entry after a `NOTE replay T-16549 ...` line), diffed in `replay/compare.txt`, triaged
 in `replay/triage.md`, then W52 drift drives after `NOTE drift T-17074` / `NOTE drift-b T-17074` lines.
+
+Verified 2026-12-28 on installed `73e108d`. See `var/wrkq-artifacts/T-17843/`
+under `01-store-daemon/drive.txt` and `redrive/01-store-daemon/drive.txt`.

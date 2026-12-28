@@ -186,6 +186,12 @@ export WRKQ_PRINCIPAL_REF=agent:<you>
 
 ## Gotchas
 
+- Search retrieves up to 3,000 candidate chunks by default before applying path, state and label filters.
+  `--limit` defaults to 20 results. A low `--candidate-limit` can leave a scoped query empty even on a fresh index
+  when a stronger match sits outside the scope (`internal/rpccli/search.go#newSearchCmd`, `internal/search/search.go#Search`).
+  `wrkq stat P-100000` accepts the full container ID.
+  Driven 2026-12-28, T-17843.
+
 - **`set --short --json` off a TTY prints only the bulk-set summary** (`{errors, failed, succeeded, total}`), not the
   stored short; read it back from `wrkq projects --json`. `mkdir --json` echoes the input path (`wvb/camp2`) while
   every read answers the canonical one (2026-11-30, T-14888 `02-tasks-containers/drive.txt`).
@@ -257,3 +263,6 @@ T-12376 candidate drive, 2026-11-04Z: `var/wrkq-artifacts/T-12376/rehearsal-driv
 uses the built CLI against a migrated canonical-snapshot copy. It proves ACP/HCS/
 unknown-key refusals and allowed workflow metadata carry. Canonical installed
 rollout evidence is recorded separately in that task's VALIDATION.md.
+
+Verified 2026-12-28 on installed `73e108d`. See `var/wrkq-artifacts/T-17843/`
+under `02-tasks-containers/drive.txt` and `redrive/02-tasks-containers/drive.txt`.
