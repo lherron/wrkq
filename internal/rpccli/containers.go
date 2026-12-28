@@ -446,9 +446,9 @@ func rmdirEmptyPath(ctx context.Context, cmd *cobra.Command, tr Transport, actor
 	if _, derr := tr.Call(ctx, "wrkq.container.delete", params); derr != nil {
 		message := rpcMessage(derr)
 		if strings.Contains(message, "container is not empty") {
-			message += "; use 'wrkq archive <path|id>' to preserve it, or 'wrkq rmdir --force' to permanently cascade-delete descendants and tasks"
+			return "", rewordRefusal(derr, "%s; use 'wrkq archive <path|id>' to preserve it, or 'wrkq rmdir --force' to permanently cascade-delete descendants and tasks", message)
 		}
-		return "", errors.New(message)
+		return "", rpcRefusal(derr)
 	}
 	return containerID, nil
 }

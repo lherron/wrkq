@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/lherron/wrkq/internal/clifunnel"
 	"github.com/lherron/wrkq/internal/db"
 	"github.com/lherron/wrkq/internal/domain"
 	"github.com/lherron/wrkq/internal/store"
@@ -311,6 +312,76 @@ func TestRmdirNonEmptyErrorNamesArchiveAndDestructiveForce(t *testing.T) {
 	}
 	assertContainerExists(t, f.db, f.project.UUID)
 	assertContainerExists(t, f.db, f.child.UUID)
+}
+
+func TestRmdirEmptyPreservesRPCRefusalCodeAndData(t *testing.T) {
+	f := newContainerLifecycleFixture(t, "rmdir-refusal", true)
+	mustContainerLifecycleCLI(t, f.dbPath, "mkdir", "/rmdir-refusal/camp-room", "--campaign=active")
+	wrkcCmd := NewWrkcRootCmd()
+	wrkcCmd.SetArgs([]string{"--db", f.dbPath, "--principal-ref", "agent:neon", "say", "/rmdir-refusal/camp-room", "--to", "neon@rmdir-refusal:primary", "-m", "hello"})
+	var sayOut, sayErr bytes.Buffer
+	wrkcCmd.SetOut(&sayOut)
+	wrkcCmd.SetErr(&sayErr)
+	if err := wrkcCmd.Execute(); err != nil {
+		t.Fatalf("seed room envelope: %v\nstdout: %s\nstderr: %s", err, sayOut.String(), sayErr.String())
+	}
+
+	t.Run("container with room preserves code and data", func(t *testing.T) {
+		_, _, err := runContainerLifecycleCLI(t, f.dbPath, "", "--project", "rmdir-refusal", "rmdir", "rmdir-refusal/camp-room")
+		if err == nil {
+			t.Fatal("rmdir of container with room unexpectedly succeeded")
+		}
+		var buf bytes.Buffer
+		clifunnel.Report(&buf, err, clifunnel.ErrorJSON, "WRKQ")
+		var env struct {
+			Error struct {
+				Code    string         `json:"code"`
+				Message string         `json:"message"`
+				Data    map[string]any `json:"data"`
+			} `json:"error"`
+		}
+		if uerr := json.Unmarshal(buf.Bytes(), &env); uerr != nil {
+			t.Fatalf("decode error JSON %q: %v", buf.String(), uerr)
+		}
+		if env.Error.Code != "WRKQ_VALIDATION" {
+			t.Fatalf("error.code = %q, want WRKQ_VALIDATION (json=%s)", env.Error.Code, buf.String())
+		}
+		if env.Error.Data == nil {
+			t.Fatalf("error.data is nil, want structured room/envelope counts (json=%s)", buf.String())
+		}
+		if got := env.Error.Data["rooms"]; got != float64(1) {
+			t.Errorf("error.data.rooms = %v, want 1", got)
+		}
+		if got := env.Error.Data["envelopes"]; got != float64(1) {
+			t.Errorf("error.data.envelopes = %v, want 1", got)
+		}
+	})
+
+	t.Run("non-empty container preserves code and keeps hint", func(t *testing.T) {
+		_, _, err := runContainerLifecycleCLI(t, f.dbPath, "", "--project", "rmdir-refusal", "rmdir", "rmdir-refusal/rmdir-refusal-inbox")
+		if err == nil {
+			t.Fatal("rmdir of non-empty container unexpectedly succeeded")
+		}
+		var buf bytes.Buffer
+		clifunnel.Report(&buf, err, clifunnel.ErrorJSON, "WRKQ")
+		var env struct {
+			Error struct {
+				Code    string `json:"code"`
+				Message string `json:"message"`
+			} `json:"error"`
+		}
+		if uerr := json.Unmarshal(buf.Bytes(), &env); uerr != nil {
+			t.Fatalf("decode error JSON %q: %v", buf.String(), uerr)
+		}
+		if env.Error.Code == "WRKQ_ERROR" || env.Error.Code == "" {
+			t.Fatalf("error.code = %q, want typed server code (json=%s)", env.Error.Code, buf.String())
+		}
+		for _, want := range []string{"container is not empty", "wrkq archive", "wrkq rmdir --force"} {
+			if !strings.Contains(env.Error.Message, want) {
+				t.Errorf("error.message missing %q: %q", want, env.Error.Message)
+			}
+		}
+	})
 }
 
 func TestRmdirProjectAlwaysRequiresTypedYes(t *testing.T) {
