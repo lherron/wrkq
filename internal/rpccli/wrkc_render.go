@@ -552,6 +552,7 @@ type sentEnvelopeRow struct {
 	Obligation    string  `json:"obligation"`
 	State         string  `json:"state"`
 	FailureReason *string `json:"failureReason"`
+	FailureDetail *string `json:"failureDetail,omitempty"`
 	TaskID        *string `json:"taskId"`
 	CreatedAt     string  `json:"createdAt"`
 }
@@ -575,7 +576,8 @@ func sentEnvelopeRows(envelopes []envelopeWire, section string) []sentEnvelopeRo
 	for _, envelope := range envelopes {
 		row := sentEnvelopeRow{
 			Section: section, ID: envelope.ID, Room: envelope.RoomKey, Obligation: envelope.Obligation,
-			State: envelope.State, FailureReason: envelope.FailureReason, TaskID: envelope.TaskID, CreatedAt: envelope.CreatedAt,
+			State: envelope.State, FailureReason: envelope.FailureReason, FailureDetail: envelope.FailureDetail,
+			TaskID: envelope.TaskID, CreatedAt: envelope.CreatedAt,
 		}
 		if envelope.To != nil {
 			to := envelopePartyLabel(*envelope.To)
