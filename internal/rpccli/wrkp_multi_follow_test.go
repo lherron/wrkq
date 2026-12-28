@@ -36,6 +36,7 @@ type wrkpCall struct {
 }
 
 type wrkpMultiFixture struct {
+	dbPath   string
 	endpoint string
 	mu       sync.Mutex
 	calls    []wrkpCall
@@ -63,7 +64,7 @@ func newWrkpMultiFixture(t *testing.T) *wrkpMultiFixture {
 	}
 	server := workrpc.NewServer(nil)
 	workrpc.RegisterAPI(server, api, opts)
-	f := &wrkpMultiFixture{}
+	f := &wrkpMultiFixture{dbPath: dbPath}
 	httpServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var req workrpc.Request
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -387,5 +388,46 @@ func TestWrkpSingleProjectOutputUnchanged(t *testing.T) {
 	bounded := f.mustWrkp(t, "log", a, "--ndjson", "--type", "test.multi", "--after", cursor)
 	if strings.TrimSpace(bounded) != lines[0] {
 		t.Fatalf("follow and bounded read disagree on the entry line:\n%s\n%s", bounded, lines[0])
+	}
+}
+
+func TestWrkpMultiFollowRefusesSameProjectByDifferentSpellings(t *testing.T) {
+	f := newWrkpMultiFixture(t)
+	database, err := db.Open(f.dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.Exec(`UPDATE containers SET short = 'mpb' WHERE slug = ?`, multiProjB); err != nil {
+		_ = database.Close()
+		t.Fatalf("set short: %v", err)
+	}
+	_ = database.Close()
+
+	cur := strings.TrimSpace(f.mustWrkp(t, "cursor", multiProjB))
+	f.post(t, multiProjB, "only-once")
+
+	for _, tc := range []struct {
+		name string
+		a, b string
+	}{
+		{"short and slug", "mpb", multiProjB},
+		{"leading slash and slug", "/" + multiProjB, multiProjB},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			stdout, _, err := f.wrkp(t, "log", "--follow", tc.a, tc.b, "--ndjson", "--type", "test.multi", "--timeout", "1s",
+				"--after", tc.a+"="+cur, "--after", tc.b+"="+cur)
+			var usage *clifunnel.UsageError
+			if !errors.As(err, &usage) {
+				t.Fatalf("want UsageError (exit 2) for duplicate resolved project, got err=%v stdout=%q", err, stdout)
+			}
+			for _, want := range []string{"named twice", tc.a, tc.b} {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("usage error missing %q: %v", want, err)
+				}
+			}
+			if stdout != "" {
+				t.Fatalf("refused follow must write no entries: %q", stdout)
+			}
+		})
 	}
 }

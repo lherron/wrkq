@@ -297,6 +297,7 @@ func (r *wrkpFollowRun) run() error {
 		return wrkpRPCError(err)
 	}
 	pending := r.streams
+	checkedDuplicates := false
 	for {
 		if ctx.Err() != nil {
 			return nil
@@ -312,6 +313,23 @@ func (r *wrkpFollowRun) run() error {
 					return nil
 				}
 				return err
+			}
+		}
+		if r.multi && !checkedDuplicates {
+			checkedDuplicates = true
+			seenUUID := make(map[string]string, len(pending))
+			for i, s := range pending {
+				uuid := views[i].Container.UUID
+				if uuid == "" {
+					continue
+				}
+				if prev, dup := seenUUID[uuid]; dup {
+					return &clifunnel.UsageError{
+						Err: fmt.Errorf("project %s is named twice (%s and %s)", views[i].Container.Path, prev, s.arg),
+						Cmd: cmd,
+					}
+				}
+				seenUUID[uuid] = s.arg
 			}
 		}
 		for i, s := range pending {
