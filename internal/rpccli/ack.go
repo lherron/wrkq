@@ -131,15 +131,12 @@ func jsonOutput(cmd *cobra.Command) bool {
 	return !isStdoutTTY(cmd.OutOrStdout())
 }
 
-// isStdoutTTY mirrors internal/cli.isStdoutTTY so output-mode selection matches.
+// isStdoutTTY reports whether w is an interactive terminal, asking the terminal
+// driver rather than os.ModeCharDevice so /dev/null is not treated as a TTY.
 func isStdoutTTY(w io.Writer) bool {
 	f, ok := w.(*os.File)
 	if !ok {
 		return false
 	}
-	info, err := f.Stat()
-	if err != nil {
-		return false
-	}
-	return (info.Mode() & os.ModeCharDevice) != 0
+	return isTerminalFile(f)
 }

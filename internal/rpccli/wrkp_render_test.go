@@ -50,20 +50,24 @@ func TestResolveWrkpModeDefaultsInteractiveToHumanPorcelain(t *testing.T) {
 	}
 }
 
-// modeWriter stands in for stdout. isStdoutTTY asks whether the writer is an
-// *os.File on a character device, so /dev/null is a real terminal as far as the
-// gate is concerned, and a buffer is a pipe.
+// modeWriter stands in for stdout: a buffer for a pipe, or a file marked as a
+// terminal through isTerminalFile for interactive cases.
 func modeWriter(t *testing.T, piped bool) io.Writer {
 	t.Helper()
 	if piped {
 		return &bytes.Buffer{}
 	}
-	device, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
+	f, err := os.CreateTemp(t.TempDir(), "tty")
 	if err != nil {
-		t.Fatalf("open %s: %v", os.DevNull, err)
+		t.Fatalf("create fake tty file: %v", err)
 	}
-	t.Cleanup(func() { _ = device.Close() })
-	return device
+	orig := isTerminalFile
+	isTerminalFile = func(candidate *os.File) bool { return candidate == f }
+	t.Cleanup(func() {
+		isTerminalFile = orig
+		_ = f.Close()
+	})
+	return f
 }
 
 func TestStyledTimelineEntriesGivesEachKindItsWeight(t *testing.T) {

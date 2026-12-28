@@ -104,6 +104,20 @@ func readStdinValue(label string, stdin io.Reader, claims *stdinClaims) ([]byte,
 	return data, nil
 }
 
+// isTerminalFile is replaceable in tests so interactive stdout/stdin gates can
+// be exercised without relying on /dev/null pretending to be a terminal.
+var isTerminalFile = isFileTTY
+
+// isFileTTY reports whether f is an interactive terminal by asking the
+// terminal driver rather than testing os.ModeCharDevice (which matches
+// /dev/null).
+func isFileTTY(f *os.File) bool {
+	if f == nil {
+		return false
+	}
+	return term.IsTerminal(int(f.Fd()))
+}
+
 // isReaderTTY reports whether r is an interactive terminal. It asks the
 // terminal driver rather than testing for a character device: /dev/null (and a
 // closed stdin, which the Go runtime reopens as /dev/null) is a character device
@@ -114,7 +128,7 @@ func isReaderTTY(r io.Reader) bool {
 	if !ok {
 		return false
 	}
-	return term.IsTerminal(int(f.Fd()))
+	return isTerminalFile(f)
 }
 
 // parseLabelValue owns CLI acquisition for every task/campaign --labels write
