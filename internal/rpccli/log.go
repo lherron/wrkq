@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"sort"
 	"strings"
 	"time"
 
@@ -204,8 +205,8 @@ func renderLogEventsDetailed(w io.Writer, events []logEvent, showPatch bool) err
 			fmt.Fprintln(w, "  Changes:")
 			var payload map[string]interface{}
 			if err := json.Unmarshal([]byte(*e.Payload), &payload); err == nil {
-				for key, value := range payload {
-					fmt.Fprintf(w, "    %s: %v\n", key, value)
+				for _, key := range sortedLogPayloadKeys(payload) {
+					fmt.Fprintf(w, "    %s: %v\n", key, payload[key])
 				}
 			} else {
 				fmt.Fprintf(w, "    %s\n", *e.Payload)
@@ -213,6 +214,26 @@ func renderLogEventsDetailed(w io.Writer, events []logEvent, showPatch bool) err
 		}
 	}
 	return nil
+}
+
+func sortedLogPayloadKeys(payload map[string]interface{}) []string {
+	keys := make([]string, 0, len(payload))
+	priorityKeys := []string{"state", "title", "priority"}
+	seen := make(map[string]bool, len(priorityKeys))
+	for _, key := range priorityKeys {
+		if _, ok := payload[key]; ok {
+			keys = append(keys, key)
+			seen[key] = true
+		}
+	}
+	rest := make([]string, 0, len(payload)-len(keys))
+	for key := range payload {
+		if !seen[key] {
+			rest = append(rest, key)
+		}
+	}
+	sort.Strings(rest)
+	return append(keys, rest...)
 }
 
 func formatLogEventSummary(e logEvent) string {
@@ -223,16 +244,18 @@ func formatLogEventSummary(e logEvent) string {
 	if err := json.Unmarshal([]byte(*e.Payload), &payload); err != nil {
 		return "(invalid payload)"
 	}
-	var parts []string
-	for key, value := range payload {
-		parts = append(parts, fmt.Sprintf("%s=%v", key, value))
-	}
-	if len(parts) == 0 {
+	keys := sortedLogPayloadKeys(payload)
+	if len(keys) == 0 {
 		return "(no changes)"
 	}
+	parts := make([]string, 0, len(keys))
+	for _, key := range keys {
+		parts = append(parts, fmt.Sprintf("%s=%v", key, payload[key]))
+	}
 	summary := strings.Join(parts, ", ")
-	if len(summary) > 60 {
-		return summary[:57] + "..."
+	runes := []rune(summary)
+	if len(runes) > 60 {
+		return string(runes[:57]) + "..."
 	}
 	return summary
 }
