@@ -4,10 +4,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/lherron/wrkq/internal/attribution"
 	"github.com/lherron/wrkq/internal/config"
 	"github.com/lherron/wrkq/internal/db"
+	"github.com/lherron/wrkq/internal/scope"
 	"github.com/spf13/cobra"
 )
 
@@ -155,47 +157,13 @@ func runConfigDoctor(cmd *cobra.Command, args []string) error {
 		Valid:  true,
 	}
 
-	// Check acting principal.
-	actorSource := "default_principal_ref setting"
-	actorValue := cfg.GetPrincipalRef()
-	if asFlag := cmd.Flag("as"); asFlag != nil && asFlag.Changed {
-		actorSource = "command-line flag --as"
-		actorValue = asFlag.Value.String()
+	// Check acting principal using the same resolver as the rest of the CLI:
+	// --principal-ref, --as, WRKQ_PRINCIPAL_REF, runtime seat scope, config default_principal_ref.
+	actorConfig, actorWarning := inspectActingPrincipal(cmd, cfg)
+	if actorWarning != "" {
+		report.Warnings = append(report.Warnings, actorWarning)
 	}
-	if principalFlag := cmd.Flag("principal-ref"); principalFlag != nil && principalFlag.Changed {
-		actorSource = "command-line flag --principal-ref"
-		actorValue = principalFlag.Value.String()
-	}
-	if principal := os.Getenv("WRKQ_PRINCIPAL_REF"); principal != "" {
-		actorValue = principal
-		actorSource = "environment variable WRKQ_PRINCIPAL_REF"
-	}
-	if actorValue == "" {
-		actorValue = "(not set)"
-	}
-
-	actorValid := false
-	actorNote := ""
-
-	if actorValue != "(not set)" {
-		principalRef, err := attribution.NormalizeCanonical(actorValue)
-		if err == nil {
-			actorValid = true
-			actorNote = fmt.Sprintf("Normalizes to principal %s", principalRef)
-		} else {
-			actorNote = fmt.Sprintf("Invalid principal value: %v", err)
-			report.Warnings = append(report.Warnings, fmt.Sprintf("Principal value %q is invalid", actorValue))
-		}
-	} else if actorValue == "(not set)" {
-		report.Warnings = append(report.Warnings, "No principal configured - set WRKQ_PRINCIPAL_REF, --principal-ref, --as, or a valid ASP scope")
-	}
-
-	report.Config["actor"] = configValue{
-		Value:  actorValue,
-		Source: actorSource,
-		Valid:  actorValid,
-		Note:   actorNote,
-	}
+	report.Config["actor"] = actorConfig
 
 	// Output report
 	if configDoctorJSON {
@@ -260,4 +228,72 @@ func runConfigDoctor(cmd *cobra.Command, args []string) error {
 	}
 
 	return nil
+}
+
+func inspectActingPrincipal(cmd *cobra.Command, cfg *config.Config) (configValue, string) {
+	var resolvedScope *scope.ResolvedScope
+	if resolved, _, err := scope.Resolve(""); err == nil {
+		resolvedScope = &resolved
+	}
+
+	rawValue, actorSource := actingPrincipalSource(cmd, cfg, resolvedScope)
+	attr, err := attribution.Resolve(attribution.ResolveOptions{
+		Config:        cfg,
+		Command:       cmd,
+		ResolvedScope: resolvedScope,
+	})
+	if err == nil {
+		note := fmt.Sprintf("Normalizes to principal %s", attr.PrincipalRef)
+		if rawValue != "" && rawValue != attr.PrincipalRef {
+			note = fmt.Sprintf("Normalizes to principal %s (from %s)", attr.PrincipalRef, rawValue)
+		}
+		return configValue{
+			Value:  attr.PrincipalRef,
+			Source: actorSource,
+			Valid:  true,
+			Note:   note,
+		}, ""
+	}
+	if attribution.IsNoPrincipalConfigured(err) {
+		return configValue{
+			Value:  "(not set)",
+			Source: actorSource,
+			Valid:  false,
+		}, "No principal configured - set WRKQ_PRINCIPAL_REF, --principal-ref, --as, or a valid ASP scope"
+	}
+	val := rawValue
+	if val == "" {
+		val = "(not set)"
+	}
+	return configValue{
+		Value:  val,
+		Source: actorSource,
+		Valid:  false,
+		Note:   fmt.Sprintf("Invalid principal value: %v", err),
+	}, fmt.Sprintf("Principal value %q is invalid", val)
+}
+
+func actingPrincipalSource(cmd *cobra.Command, cfg *config.Config, resolvedScope *scope.ResolvedScope) (rawValue, source string) {
+	if f := cmd.Flag("principal-ref"); f != nil {
+		if v := strings.TrimSpace(f.Value.String()); v != "" {
+			return v, "command-line flag --principal-ref"
+		}
+	}
+	if f := cmd.Flag("as"); f != nil {
+		if v := strings.TrimSpace(f.Value.String()); v != "" {
+			return v, "command-line flag --as"
+		}
+	}
+	if v := strings.TrimSpace(os.Getenv(attribution.PrincipalEnv)); v != "" {
+		return v, "environment variable " + attribution.PrincipalEnv
+	}
+	if resolvedScope != nil && strings.TrimSpace(resolvedScope.AgentID) != "" {
+		return resolvedScope.FullRef(), fmt.Sprintf("runtime scope (%s)", resolvedScope.Source)
+	}
+	if cfg != nil {
+		if v := strings.TrimSpace(cfg.DefaultPrincipalRef); v != "" {
+			return v, "default_principal_ref setting"
+		}
+	}
+	return "", "default_principal_ref setting"
 }
