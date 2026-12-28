@@ -8,6 +8,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"golang.org/x/term"
 )
 
 // Operation represents a bulk operation configuration
@@ -65,9 +67,10 @@ func (op *Operation) executeSequential(items []string, fn ItemFunc) *Result {
 	result := &Result{
 		TotalItems: len(items),
 	}
+	stderrTTY := isTerminalFile(os.Stderr)
 
 	for i, item := range items {
-		if op.ShowProgress && isatty(os.Stdout) {
+		if op.ShowProgress && stderrTTY {
 			fmt.Fprintf(os.Stderr, "\rProcessing %d/%d...", i+1, len(items))
 		}
 
@@ -81,25 +84,25 @@ func (op *Operation) executeSequential(items []string, fn ItemFunc) *Result {
 
 			if !op.ContinueOnError {
 				// Clear progress line if shown
-				if op.ShowProgress && isatty(os.Stdout) {
+				if op.ShowProgress && stderrTTY {
 					fmt.Fprintf(os.Stderr, "\r\033[K")
 				}
 				return result
 			}
 
-			if op.ShowProgress && !isatty(os.Stdout) {
+			if op.ShowProgress && !stderrTTY {
 				fmt.Fprintf(os.Stderr, "%s: error: %v\n", item, err)
 			}
 		} else {
 			result.Succeeded++
-			if op.ShowProgress && !isatty(os.Stdout) {
+			if op.ShowProgress && !stderrTTY {
 				fmt.Fprintf(os.Stderr, "%s: success\n", item)
 			}
 		}
 	}
 
 	// Clear progress line
-	if op.ShowProgress && isatty(os.Stdout) {
+	if op.ShowProgress && stderrTTY {
 		fmt.Fprintf(os.Stderr, "\r\033[K")
 	}
 
@@ -111,6 +114,7 @@ func (op *Operation) executeParallel(items []string, fn ItemFunc, workers int) *
 	result := &Result{
 		TotalItems: len(items),
 	}
+	stderrTTY := isTerminalFile(os.Stderr)
 
 	// Create work queue
 	workQueue := make(chan string, len(items))
@@ -131,7 +135,7 @@ func (op *Operation) executeParallel(items []string, fn ItemFunc, workers int) *
 	// Progress reporter
 	var progressDone chan struct{}
 	var progressStop chan struct{}
-	if op.ShowProgress && isatty(os.Stdout) {
+	if op.ShowProgress && stderrTTY {
 		progressDone = make(chan struct{})
 		progressStop = make(chan struct{})
 		go func() {
@@ -186,12 +190,12 @@ func (op *Operation) executeParallel(items []string, fn ItemFunc, workers int) *
 						atomic.StoreInt32(&stopSignal, 1)
 					}
 
-					if op.ShowProgress && !isatty(os.Stdout) {
+					if op.ShowProgress && !stderrTTY {
 						fmt.Fprintf(os.Stderr, "%s: error: %v\n", item, err)
 					}
 				} else {
 					atomic.AddInt32(&succeeded, 1)
-					if op.ShowProgress && !isatty(os.Stdout) {
+					if op.ShowProgress && !stderrTTY {
 						fmt.Fprintf(os.Stderr, "%s: success\n", item)
 					}
 				}
@@ -266,11 +270,14 @@ func progressBar(percent, width int) string {
 	return bar
 }
 
-// isatty checks if the file descriptor is a terminal
+// isTerminalFile is replaceable in tests so interactive progress rendering can
+// be exercised while capturing stderr in non-interactive CI.
+var isTerminalFile = isatty
+
+// isatty checks if the file descriptor is an interactive terminal.
 func isatty(f *os.File) bool {
-	stat, err := f.Stat()
-	if err != nil {
+	if f == nil {
 		return false
 	}
-	return (stat.Mode() & os.ModeCharDevice) != 0
+	return term.IsTerminal(int(f.Fd()))
 }
