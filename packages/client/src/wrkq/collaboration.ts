@@ -147,6 +147,8 @@ export interface WrkqEnvelope {
    */
   replyTo: string;
   obligation: WrkqEnvelopeObligation;
+  /** True when the envelope stays owed until named in `--discharges`; omitted otherwise. */
+  reportRequired?: boolean;
   body: string;
   /** Set when the say routed via a task, even into a campaign room. */
   taskId?: string;
@@ -197,6 +199,8 @@ export interface WrkqRoomSayParams {
   fyi?: boolean;
   /** Record addressed mail that is never presented. Requires `to`; refuses `fyi`, `hold`, `ttl`. */
   note?: boolean;
+  /** Mark a reply_required envelope as a report-required brief. Refused on `fyi`, `note`, or unaddressed says. */
+  reportRequired?: boolean;
   /** Server-relative TTL; expires only if never presented. */
   ttl?: string;
   /** Store hold delivery intent for HRC. */

@@ -97,7 +97,8 @@ import (
 // T-15471 adds the optional stored project root to WrkqContainerCatView.
 // T-15624 adds update time and claim scope to active workstream summary rows.
 // T-16850 adds comment.update and its request DTO.
-const pinnedProtocolSchemaHash = "sha256:e5418b422198ca723fe104b0cfd2385e1e18ad8cc51ec4ae43786abb26abc24f"
+// T-18087 adds optional reportRequired to RoomSayParams and WrkqEnvelope.
+const pinnedProtocolSchemaHash = "sha256:221dbc1ee218c6639f59d2c5b7d864bf001561bc6ecb1497a707534d86cce2af"
 
 func TestProtocolSchemaHashPinned(t *testing.T) {
 	if got := ProtocolSchemaHash(); got != pinnedProtocolSchemaHash {

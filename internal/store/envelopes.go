@@ -21,7 +21,7 @@ func (e *EnvelopeNotFoundError) Error() string {
 
 const envelopeColumns = `
 	uuid, id, room_uuid, group_id, from_principal_ref, from_scope_ref,
-	from_project_uuid, to_scope_ref, to_principal_ref, to_project_uuid, obligation, body, task_uuid, state,
+	from_project_uuid, to_scope_ref, to_principal_ref, to_project_uuid, obligation, report_required, body, task_uuid, state,
 	expires_at, delivery, failure_reason, retry_at, defer_reason, terminal_actor, terminal_at,
 	materialization_intent, respond_to_principal_ref, retry_promise_uuid,
 	idempotency_key, meta, etag, created_at, updated_at,
@@ -274,14 +274,17 @@ func (rs *RoomStore) PresentedObligationsForReplier(roomUUID, replierScopeRef, r
 		) DESC, e.id DESC`, args...)
 }
 
-// StandingObligationFromSender returns the oldest non-terminal reply_required
-// envelope one addressee still holds from one sender in a room. Pair-room say
-// notices use this read before creating the next envelope so the envelope being
-// written can never diagnose itself as a stack.
+// StandingObligationFromSender returns the oldest non-terminal unmarked
+// reply_required envelope one addressee still holds from one sender in a room.
+// Pair-room say notices use this read before creating the next envelope so the
+// envelope being written can never diagnose itself as a stack, and marked
+// envelopes (report_required = 1) are excluded because a plain reply does not
+// ack them.
 func (rs *RoomStore) StandingObligationFromSender(roomUUID, senderScopeRef, senderPrincipalRef, addresseeScopeRef, addresseePrincipalRef string) (*domain.Envelope, error) {
 	clauses := []string{
 		"room_uuid = ?",
 		"obligation = 'reply_required'",
+		"report_required = 0",
 		"state NOT IN ('acked', 'failed', 'expired', 'withdrawn')",
 	}
 	args := []interface{}{roomUUID}
@@ -327,6 +330,9 @@ func envelopeEventPayload(envelope *domain.Envelope) map[string]interface{} {
 	if envelope.MaterializationIntent != nil {
 		payload["materialization_intent"] = *envelope.MaterializationIntent
 	}
+	if envelope.ReportRequired {
+		payload["report_required"] = true
+	}
 	return payload
 }
 
@@ -368,7 +374,7 @@ func envelopeScanDestinations(envelope *domain.Envelope) []interface{} {
 	return []interface{}{
 		&envelope.UUID, &envelope.ID, &envelope.RoomUUID, &envelope.GroupID,
 		&envelope.FromPrincipalRef, &envelope.FromScopeRef, &envelope.FromProjectUUID, &envelope.ToScopeRef,
-		&envelope.ToPrincipalRef, &envelope.ToProjectUUID, &envelope.Obligation, &envelope.Body,
+		&envelope.ToPrincipalRef, &envelope.ToProjectUUID, &envelope.Obligation, &envelope.ReportRequired, &envelope.Body,
 		&envelope.TaskUUID, &envelope.State, &envelope.ExpiresAt, &envelope.Delivery, &envelope.FailureReason,
 		&envelope.RetryAt, &envelope.DeferReason, &envelope.TerminalActor,
 		&envelope.TerminalAt, &envelope.MaterializationIntent,

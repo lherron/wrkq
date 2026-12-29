@@ -53,6 +53,17 @@ func (a *API) RoomSay(ctx context.Context, p RoomSayParams) (*WrkqRoomSayResult,
 			}
 		}
 	}
+	if p.ReportRequired {
+		if !addressed {
+			return nil, NewValidationError("reportRequired requires --to", map[string]any{"field": "to"})
+		}
+		if p.FYI {
+			return nil, NewValidationError("reportRequired cannot be combined with --fyi", map[string]any{"field": "reportRequired"})
+		}
+		if p.Note {
+			return nil, NewValidationError("reportRequired cannot be combined with --note", map[string]any{"field": "reportRequired"})
+		}
+	}
 	if strings.TrimSpace(p.TTL) != "" && !addressed {
 		return nil, NewValidationError("--ttl requires --to", map[string]any{"field": "to"})
 	}
@@ -92,7 +103,7 @@ func (a *API) RoomSay(ctx context.Context, p RoomSayParams) (*WrkqRoomSayResult,
 	if err != nil {
 		return nil, err
 	}
-	pairNotices := a.pairRoomSayNotices(room, body, addressees, senderScope, attr.PrincipalRef, p.FYI || p.Note)
+	pairNotices := a.pairRoomSayNotices(room, body, addressees, senderScope, attr.PrincipalRef, p.FYI || p.Note || p.ReportRequired)
 	notices = append(notices, pairNotices...)
 	obligation := domain.EnvelopeObligationNone
 	switch {
@@ -151,6 +162,7 @@ func (a *API) RoomSay(ctx context.Context, p RoomSayParams) (*WrkqRoomSayResult,
 		SenderScoped:          senderScoped,
 		Addressees:            addressees,
 		Obligation:            obligation,
+		ReportRequired:        p.ReportRequired,
 		Body:                  body,
 		TaskUUID:              routed.taskTagUUID,
 		RespondToPrincipalRef: respondTo,
@@ -166,10 +178,20 @@ func (a *API) RoomSay(ctx context.Context, p RoomSayParams) (*WrkqRoomSayResult,
 	var created []domain.Envelope
 	acked := []string{}
 	if p.DischargeEnvelopeIDs != nil {
-		var scopedAcked []domain.Envelope
-		created, scopedAcked, err = a.store.Rooms.CreateEnvelopesAndDischargeWithAttribution(attr, createParams)
-		for i := range scopedAcked {
-			acked = append(acked, scopedAcked[i].ID)
+		var discharged *store.EnvelopeCreateAndDischargeResult
+		discharged, err = a.store.Rooms.CreateEnvelopesAndDischargeWithAttribution(attr, createParams)
+		if err == nil {
+			created = discharged.Created
+			for i := range discharged.Acked {
+				acked = append(acked, discharged.Acked[i].ID)
+			}
+			if len(discharged.AlreadyEnded) > 0 {
+				parts := make([]string, 0, len(discharged.AlreadyEnded))
+				for _, ended := range discharged.AlreadyEnded {
+					parts = append(parts, ended.ID+" ("+string(ended.State)+")")
+				}
+				notices = append(notices, "already ended, left unchanged: "+strings.Join(parts, ", "))
+			}
 		}
 	} else {
 		created, err = a.store.Rooms.CreateEnvelopesWithAttribution(attr, createParams)

@@ -160,6 +160,7 @@ type Envelope struct {
 	ToPrincipalRef        *string                `json:"to_principal_ref,omitempty" db:"to_principal_ref"`
 	ToProjectUUID         *string                `json:"to_project_uuid,omitempty" db:"to_project_uuid"`
 	Obligation            EnvelopeObligation     `json:"obligation" db:"obligation"`
+	ReportRequired        bool                   `json:"report_required,omitempty" db:"report_required"`
 	Body                  string                 `json:"body" db:"body"`
 	TaskUUID              *string                `json:"task_uuid,omitempty" db:"task_uuid"`
 	State                 EnvelopeState          `json:"state" db:"state"`

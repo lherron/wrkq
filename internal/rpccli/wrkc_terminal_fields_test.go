@@ -94,3 +94,41 @@ func TestWrkcInboxSentFailedCarriesFailureDetail(t *testing.T) {
 		t.Fatalf("ndjson sentFailed[0].failureDetail = %v, want %q (line=%s)", got, detail, lines[0])
 	}
 }
+
+func TestWrkcShowDisplaysReportRequired(t *testing.T) {
+	var marked envelopeWire
+	if err := json.Unmarshal([]byte(`{"id":"EN-00031","roomKey":"T-18087","roomKind":"task","from":{"principalRef":"agent:mable","scopeRef":"mable@wrkq:primary"},"replyTo":"mable@wrkq:primary","to":{"principalRef":"agent:neon","scopeRef":"neon@wrkq:T-18087"},"obligation":"reply_required","reportRequired":true,"state":"presented","delivery":"queue","body":"brief","etag":2}`), &marked); err != nil {
+		t.Fatal(err)
+	}
+	if !marked.ReportRequired {
+		t.Fatal("envelopeWire lost reportRequired")
+	}
+	var markedOut bytes.Buffer
+	cmd := &cobra.Command{}
+	cmd.SetOut(&markedOut)
+	if err := renderWrkcEnvelopeDetail(cmd, marked); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(markedOut.String(), "report_required: true") {
+		t.Fatalf("wrkc show detail missing report_required: %q", markedOut.String())
+	}
+
+	unmarked := marked
+	unmarked.ReportRequired = false
+	var unmarkedOut bytes.Buffer
+	cmd2 := &cobra.Command{}
+	cmd2.SetOut(&unmarkedOut)
+	if err := renderWrkcEnvelopeDetail(cmd2, unmarked); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(unmarkedOut.String(), "report_required") {
+		t.Fatalf("wrkc show detail unexpectedly printed report_required for unmarked envelope: %q", unmarkedOut.String())
+	}
+	raw, err := json.Marshal(unmarked)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "reportRequired") {
+		t.Fatalf("unmarked envelopeWire serialized reportRequired: %s", raw)
+	}
+}

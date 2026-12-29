@@ -45,6 +45,7 @@ type EnvelopeCreateParams struct {
 	SenderScoped          bool
 	Addressees            []EnvelopeAddressee
 	Obligation            domain.EnvelopeObligation
+	ReportRequired        bool
 	Body                  string
 	TaskUUID              *string
 	RespondToPrincipalRef *string
@@ -79,6 +80,9 @@ func (rs *RoomStore) CreateEnvelopesWithAttribution(attr attribution.Attribution
 	if params.Obligation != domain.EnvelopeObligationNone && len(params.Addressees) == 0 {
 		return nil, fmt.Errorf("obligation %s requires at least one addressee", params.Obligation)
 	}
+	if params.ReportRequired && params.Obligation != domain.EnvelopeObligationReplyRequired {
+		return nil, fmt.Errorf("report_required requires obligation reply_required")
+	}
 	if params.Delivery == "" {
 		params.Delivery = domain.EnvelopeDeliveryQueue
 	}
@@ -103,19 +107,36 @@ func (rs *RoomStore) CreateEnvelopesWithAttribution(attr attribution.Attribution
 	return created, nil
 }
 
+// EnvelopeCreateAndDischargeResult carries the envelopes written by a say with
+// explicit --discharges, every envelope it cleared (explicit plus unmarked
+// presented obligations swept when a marked brief is named), and any named
+// envelopes that had already reached a terminal state and were left unchanged.
+type EnvelopeCreateAndDischargeResult struct {
+	Created      []domain.Envelope
+	Acked        []domain.Envelope
+	AlreadyEnded []domain.Envelope
+}
+
 // CreateEnvelopesAndDischargeWithAttribution validates the complete explicit
-// discharge set, creates the reply, and acks exactly that set in one
-// transaction. A rejected id leaves both reply and obligations untouched.
-func (rs *RoomStore) CreateEnvelopesAndDischargeWithAttribution(attr attribution.Attribution, params EnvelopeCreateParams) ([]domain.Envelope, []domain.Envelope, error) {
+// discharge set, creates the reply, and acks every open named envelope in one
+// transaction. Naming a marked (report_required) envelope — even one that has
+// already ended — also clears every unmarked presented reply_required envelope
+// from that same sender to this recipient in the room. Named envelopes that
+// have already ended stay unchanged and are returned in AlreadyEnded. A
+// rejected id leaves both reply and obligations untouched.
+func (rs *RoomStore) CreateEnvelopesAndDischargeWithAttribution(attr attribution.Attribution, params EnvelopeCreateParams) (*EnvelopeCreateAndDischargeResult, error) {
 	if params.DischargeEnvelopeIDs == nil {
-		return nil, nil, fmt.Errorf("explicit discharge set is required")
+		return nil, fmt.Errorf("explicit discharge set is required")
 	}
 	if err := requireAttribution(attr); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	var created, acked []domain.Envelope
+	if params.ReportRequired && params.Obligation != domain.EnvelopeObligationReplyRequired {
+		return nil, fmt.Errorf("report_required requires obligation reply_required")
+	}
+	var created, acked, alreadyEnded []domain.Envelope
 	err := rs.store.withTx(func(tx *sql.Tx, ew *events.Writer) error {
-		candidates, err := rs.validateScopedDischargesTx(tx, params)
+		open, ended, err := rs.validateScopedDischargesTx(tx, params)
 		if err != nil {
 			return err
 		}
@@ -123,24 +144,90 @@ func (rs *RoomStore) CreateEnvelopesAndDischargeWithAttribution(attr attribution
 		if err != nil {
 			return err
 		}
-		for i := range candidates {
-			replyID, err := dischargingEnvelopeID(created, candidates[i])
+		dischargedUUIDs := map[string]bool{}
+		for i := range open {
+			replyID, err := dischargingEnvelopeID(created, open[i])
 			if err != nil {
 				return err
 			}
-			updated, derr := disposeEnvelopeTx(tx, ew, attr, candidates[i], EnvelopeDisposition{State: domain.EnvelopeStateAcked, Reason: "reply_scoped", DischargedBy: replyID}, 0)
+			updated, derr := disposeEnvelopeTx(tx, ew, attr, open[i], EnvelopeDisposition{State: domain.EnvelopeStateAcked, Reason: "reply_scoped", DischargedBy: replyID}, 0)
 			if derr != nil {
 				return derr
 			}
+			dischargedUUIDs[open[i].UUID] = true
 			acked = append(acked, *updated)
+		}
+		for i := range ended {
+			alreadyEnded = append(alreadyEnded, *ended[i])
+		}
+
+		// Naming a marked brief (open or already ended) also clears every
+		// unmarked reply_required envelope from that same sender to this
+		// recipient in the room whose state is presented. Pending and deferred
+		// ones stay open.
+		replierScope := ""
+		if params.FromScopeRef != nil {
+			replierScope = *params.FromScopeRef
+		}
+		sweptCounterparties := map[string]bool{}
+		for _, named := range append(append([]*domain.Envelope{}, open...), ended...) {
+			if !named.ReportRequired {
+				continue
+			}
+			counterpartyScope := ""
+			if named.FromScopeRef != nil {
+				counterpartyScope = *named.FromScopeRef
+			}
+			counterpartyKey := counterpartyScope
+			if counterpartyKey == "" {
+				counterpartyKey = "\x00" + named.FromPrincipalRef
+			}
+			if sweptCounterparties[counterpartyKey] {
+				continue
+			}
+			sweptCounterparties[counterpartyKey] = true
+
+			clauses := []string{
+				"room_uuid = ?",
+				"obligation = 'reply_required'",
+				"state = 'presented'",
+				"report_required = 0",
+			}
+			args := []interface{}{params.RoomUUID}
+			clauses, args = appendEnvelopeParty(clauses, args, "from", counterpartyScope, named.FromPrincipalRef)
+			clauses, args = appendEnvelopeParty(clauses, args, "to", replierScope, params.FromPrincipalRef)
+			extras, qerr := queryEnvelopesWith(context.Background(), tx, "SELECT "+envelopeColumns+" FROM envelopes WHERE "+
+				strings.Join(clauses, " AND ")+" ORDER BY "+envelopeSeqSQL, args...)
+			if qerr != nil {
+				return qerr
+			}
+			for i := range extras {
+				if dischargedUUIDs[extras[i].UUID] {
+					continue
+				}
+				replyID, err := dischargingEnvelopeID(created, &extras[i])
+				if err != nil {
+					return err
+				}
+				updated, derr := disposeEnvelopeTx(tx, ew, attr, &extras[i], EnvelopeDisposition{State: domain.EnvelopeStateAcked, Reason: "reply_scoped", DischargedBy: replyID}, 0)
+				if derr != nil {
+					return derr
+				}
+				dischargedUUIDs[extras[i].UUID] = true
+				acked = append(acked, *updated)
+			}
 		}
 		return nil
 	})
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	rs.dispatchCreated(created, attr)
-	return created, acked, nil
+	return &EnvelopeCreateAndDischargeResult{
+		Created:      created,
+		Acked:        acked,
+		AlreadyEnded: alreadyEnded,
+	}, nil
 }
 
 func (rs *RoomStore) createEnvelopesTx(tx *sql.Tx, ew *events.Writer, attr attribution.Attribution, params EnvelopeCreateParams) ([]domain.Envelope, error) {
@@ -197,16 +284,20 @@ func (rs *RoomStore) createEnvelopesTx(tx *sql.Tx, ew *events.Writer, attr attri
 			idempotencyKey = *params.IdempotencyKey
 		}
 
+		reportRequired := 0
+		if params.ReportRequired {
+			reportRequired = 1
+		}
 		res, err := tx.Exec(`INSERT INTO envelopes (
 				id, room_uuid, from_principal_ref, from_scope_ref, from_project_uuid, to_scope_ref,
-				to_principal_ref, to_project_uuid, obligation, body, task_uuid, state,
+				to_principal_ref, to_project_uuid, obligation, report_required, body, task_uuid, state,
 				expires_at, delivery, materialization_intent, respond_to_principal_ref, idempotency_key,
 				meta, terminal_actor, terminal_at,
 				created_by_principal_ref, created_by_scope_ref,
 				updated_by_principal_ref, updated_by_scope_ref
-			) VALUES ('', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			) VALUES ('', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			params.RoomUUID, params.FromPrincipalRef, params.FromScopeRef, params.FromProjectUUID, toScope,
-			toPrincipal, addressee.ProjectUUID, params.Obligation, params.Body, params.TaskUUID, state,
+			toPrincipal, addressee.ProjectUUID, params.Obligation, reportRequired, params.Body, params.TaskUUID, state,
 			params.ExpiresAt, params.Delivery, intent, params.RespondToPrincipalRef, idempotencyKey, params.Meta,
 			terminalActor, terminalAt,
 			attr.PrincipalRef, scopeSQL(attr), attr.PrincipalRef, scopeSQL(attr))
@@ -274,9 +365,9 @@ func (rs *RoomStore) dispatchCreated(created []domain.Envelope, attr attribution
 	}
 }
 
-func (rs *RoomStore) validateScopedDischargesTx(tx *sql.Tx, params EnvelopeCreateParams) ([]*domain.Envelope, error) {
+func (rs *RoomStore) validateScopedDischargesTx(tx *sql.Tx, params EnvelopeCreateParams) ([]*domain.Envelope, []*domain.Envelope, error) {
 	if len(params.DischargeEnvelopeIDs) == 0 {
-		return nil, &EnvelopeDischargeInvalidError{Reason: "explicit set must not be empty"}
+		return nil, nil, &EnvelopeDischargeInvalidError{Reason: "explicit set must not be empty"}
 	}
 	allowedCounterparties := map[string]bool{}
 	for _, addressee := range params.Addressees {
@@ -287,45 +378,50 @@ func (rs *RoomStore) validateScopedDischargesTx(tx *sql.Tx, params EnvelopeCreat
 		allowedCounterparties[key] = true
 	}
 	seen := map[string]bool{}
-	result := make([]*domain.Envelope, 0, len(params.DischargeEnvelopeIDs))
+	seenUUID := map[string]bool{}
+	open := make([]*domain.Envelope, 0, len(params.DischargeEnvelopeIDs))
+	ended := []*domain.Envelope{}
 	for _, raw := range params.DischargeEnvelopeIDs {
 		selector := strings.TrimSpace(raw)
 		if selector == "" || seen[selector] {
-			return nil, &EnvelopeDischargeInvalidError{Envelope: selector, Reason: "empty or duplicate envelope id"}
+			return nil, nil, &EnvelopeDischargeInvalidError{Envelope: selector, Reason: "empty or duplicate envelope id"}
 		}
 		seen[selector] = true
 		envelope, err := getEnvelopeSelectorTx(tx, selector)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
+		if seenUUID[envelope.UUID] {
+			return nil, nil, &EnvelopeDischargeInvalidError{Envelope: envelope.ID, Reason: "empty or duplicate envelope id"}
+		}
+		seenUUID[envelope.UUID] = true
 		if envelope.RoomUUID != params.RoomUUID {
-			return nil, &EnvelopeDischargeInvalidError{Envelope: envelope.ID, Reason: "foreign room"}
+			return nil, nil, &EnvelopeDischargeInvalidError{Envelope: envelope.ID, Reason: "foreign room"}
 		}
-		// A deferred envelope is admitted: naming it is the addressee's own
-		// explicit reply, the one way they can finish a paused obligation
-		// without waiting for a retry that may never be armed.
-		if envelope.Obligation != domain.EnvelopeObligationReplyRequired ||
-			(envelope.State != domain.EnvelopeStatePending && envelope.State != domain.EnvelopeStatePresented &&
-				envelope.State != domain.EnvelopeStateDeferred) {
-			return nil, &EnvelopeDischargeInvalidError{Envelope: envelope.ID, Reason: "must be pending, presented, or deferred reply_required"}
+		if envelope.Obligation != domain.EnvelopeObligationReplyRequired {
+			return nil, nil, &EnvelopeDischargeInvalidError{Envelope: envelope.ID, Reason: "must be reply_required"}
 		}
 		if params.FromScopeRef != nil {
 			if envelope.ToScopeRef == nil || *envelope.ToScopeRef != *params.FromScopeRef {
-				return nil, &EnvelopeDischargeInvalidError{Envelope: envelope.ID, Reason: "addressed to another scope"}
+				return nil, nil, &EnvelopeDischargeInvalidError{Envelope: envelope.ID, Reason: "addressed to another scope"}
 			}
 		} else if envelope.ToScopeRef != nil || envelope.ToPrincipalRef == nil || *envelope.ToPrincipalRef != params.FromPrincipalRef {
-			return nil, &EnvelopeDischargeInvalidError{Envelope: envelope.ID, Reason: "addressed to another principal"}
+			return nil, nil, &EnvelopeDischargeInvalidError{Envelope: envelope.ID, Reason: "addressed to another principal"}
 		}
 		counterparty := envelope.FromPrincipalRef
 		if envelope.FromScopeRef != nil {
 			counterparty = *envelope.FromScopeRef
 		}
 		if !allowedCounterparties[counterparty] {
-			return nil, &EnvelopeDischargeInvalidError{Envelope: envelope.ID, Reason: "sender is not a reply addressee"}
+			return nil, nil, &EnvelopeDischargeInvalidError{Envelope: envelope.ID, Reason: "sender is not a reply addressee"}
 		}
-		result = append(result, envelope)
+		if domain.IsEnvelopeTerminal(envelope.State) {
+			ended = append(ended, envelope)
+		} else {
+			open = append(open, envelope)
+		}
 	}
-	return result, nil
+	return open, ended, nil
 }
 
 // AckSenderObligationsWithAttribution is the reply-is-ack rule: saying into a
@@ -346,6 +442,7 @@ func (rs *RoomStore) AckSenderObligationsWithAttribution(attr attribution.Attrib
 		"room_uuid = ?",
 		"obligation = 'reply_required'",
 		"state IN ('pending', 'presented')",
+		"report_required = 0",
 	}
 	args := []interface{}{roomUUID}
 	clauses, args = appendEnvelopeParty(clauses, args, "from", counterpartyScopeRef, counterpartyPrincipalRef)

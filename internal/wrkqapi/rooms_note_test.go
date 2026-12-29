@@ -146,11 +146,13 @@ func TestNoteReplyDischargesTheSendersObligations(t *testing.T) {
 		t.Fatalf("note --discharges acked %v", scoped.Acked)
 	}
 	f.assertEnvelopeStates(t, map[string]string{ask.Envelopes[0].ID: "acked", scoped.Envelopes[0].ID: "acked"})
-	_, err := f.api.RoomSay(ctx, RoomSayParams{
+	again := f.say(t, RoomSayParams{
 		Ref: f.loneTaskID, Body: "again", To: []string{clodSeat}, Note: true,
 		DischargeEnvelopeIDs: []string{ask.Envelopes[0].ID}, PrincipalRef: "agent:cody", ScopeRef: codySeat,
 	})
-	_ = assertDomainCode(t, CodeValidation, err)
+	if len(again.Envelopes) != 1 || len(again.Acked) != 0 || len(again.Notices) != 1 {
+		t.Fatalf("note --discharges on already-acked envelope = envelopes %d acked %v notices %q", len(again.Envelopes), again.Acked, again.Notices)
+	}
 }
 
 func TestInboxCountsRecentNotesAndListsThemNewestFirst(t *testing.T) {
