@@ -103,6 +103,10 @@ func (a *API) RoomSay(ctx context.Context, p RoomSayParams) (*WrkqRoomSayResult,
 	if err != nil {
 		return nil, err
 	}
+	// First, because the older single `notice` field carries only the first entry.
+	if notice := a.pullRecipientNotice(addressees); notice != "" && !p.Note {
+		notices = append([]string{notice}, notices...)
+	}
 	pairNotices := a.pairRoomSayNotices(room, body, addressees, senderScope, attr.PrincipalRef, p.FYI || p.Note || p.ReportRequired)
 	notices = append(notices, pairNotices...)
 	obligation := domain.EnvelopeObligationNone
@@ -298,6 +302,30 @@ func (a *API) scopeProjectUUID(ctx context.Context, scopeHandle string) (*string
 		return nil, NewInternalError(err)
 	}
 	return &uuid, nil
+}
+
+// pullRecipientNotice tells the sender that its mail waits until the recipient
+// polls. It names only the pull recipients of a fan-out, and is empty for none.
+func (a *API) pullRecipientNotice(addressees []store.EnvelopeAddressee) string {
+	names := []string{}
+	for _, addressee := range addressees {
+		if !a.store.Rooms.IsPullRecipient(addressee.PrincipalRef) {
+			continue
+		}
+		name := addressee.ScopeRef
+		if name == "" {
+			name = addressee.PrincipalRef
+		}
+		names = append(names, name)
+	}
+	if len(names) == 0 {
+		return ""
+	}
+	habit := " picks up its mail when it next checks."
+	if len(names) > 1 {
+		habit = " pick up their mail when they next check."
+	}
+	return strings.Join(names, ", ") + habit + " Delivery time isn't guaranteed, so don't count on a reply by any particular time. Nothing has failed, and there is no need to resend."
 }
 
 // pairRoomSayNotices delivers doctrine at the point where a pair room can

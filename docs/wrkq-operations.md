@@ -335,6 +335,13 @@ of liveness, reports `auth: unauthorized` in JSON, and still checks the
 installed binary. An unexpected HTTP status, a connection failure, or a
 stale running image fails the command.
 
+`pull_recipients` in the daemon host's `~/.config/wrkq/config.yaml` lists the
+principals that read their mail only by polling, for example
+`pull_recipients: [agent:dot]`. wrkqd reads it at startup, so restart after an
+edit and check the `pull recipients:` line in `wrkqd.err.log`. Removing a
+principal makes its never-presented mail older than 24 hours fail at the next
+check.
+
 `wrkq server status` and `wrkq server health` probe the address the launchd job
 actually binds (its `--addr` argument or `WRKQD_ADDR`), not the `127.0.0.1:7171`
 default.

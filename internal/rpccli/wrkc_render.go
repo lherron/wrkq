@@ -379,6 +379,9 @@ func renderWrkcEnvelopeDetail(cmd *cobra.Command, envelope envelopeWire) error {
 	if envelope.ReportRequired {
 		lines = append(lines, "report_required: true")
 	}
+	if envelope.Pull {
+		lines = append(lines, "pull: true (waits until the recipient checks its mail)")
+	}
 	if envelope.ExpiresAt != nil {
 		lines = append(lines, "expires_at: "+style.FormatLocalTimestamp(*envelope.ExpiresAt))
 	}

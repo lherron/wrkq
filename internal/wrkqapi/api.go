@@ -46,6 +46,12 @@ func WithSearch(cfg SearchConfig) Option {
 	return func(a *API) { a.searchCfg = cfg }
 }
 
+// WithPullRecipients names the principals whose mail waits until they poll for
+// it (config.yaml pull_recipients).
+func WithPullRecipients(principals []string) Option {
+	return func(a *API) { a.store.Rooms.SetPullRecipients(principals) }
+}
+
 // attributionFor resolves write attribution with the request scope fallback. The parameter name
 // remains actor while older RPC DTOs are retired. Accepted non-empty values are
 // agent:<id> or full agent ScopeRefs, both persisted as the durable agent:<id>

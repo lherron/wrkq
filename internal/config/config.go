@@ -19,15 +19,18 @@ func MissingDatabasePathError() error {
 
 // Config represents the application configuration
 type Config struct {
-	ClientSelfUpdateEndpoint string       `yaml:"client_self_update_endpoint"`
-	DBLocator                string       `yaml:"db_locator"`
-	DBPath                   string       `yaml:"db_path"`
-	RemoteEndpoint           string       `yaml:"remote_endpoint"`
-	AttachDir                string       `yaml:"attach_dir"`
-	AttachmentsMaxMB         int          `yaml:"attachments_max_mb"`
-	DefaultPrincipalRef      string       `yaml:"default_principal_ref"`
-	ProjectRoot              string       `yaml:"project_root"`
-	Search                   SearchConfig `yaml:"search"`
+	ClientSelfUpdateEndpoint string `yaml:"client_self_update_endpoint"`
+	DBLocator                string `yaml:"db_locator"`
+	DBPath                   string `yaml:"db_path"`
+	RemoteEndpoint           string `yaml:"remote_endpoint"`
+	AttachDir                string `yaml:"attach_dir"`
+	AttachmentsMaxMB         int    `yaml:"attachments_max_mb"`
+	DefaultPrincipalRef      string `yaml:"default_principal_ref"`
+	ProjectRoot              string `yaml:"project_root"`
+	// PullRecipients lists the principals (agent:<id>) that read their mail only
+	// by polling. wrkqd reads it at startup; clients ignore it.
+	PullRecipients []string     `yaml:"pull_recipients"`
+	Search         SearchConfig `yaml:"search"`
 }
 
 // SearchConfig controls the derived local search sidecar.

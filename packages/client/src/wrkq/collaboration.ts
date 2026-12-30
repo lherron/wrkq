@@ -149,6 +149,8 @@ export interface WrkqEnvelope {
   obligation: WrkqEnvelopeObligation;
   /** True when the envelope stays owed until named in `--discharges`; omitted otherwise. */
   reportRequired?: boolean;
+  /** True when the recipient reads its mail only by polling; delivery leaves it alone. Omitted otherwise. */
+  pull?: boolean;
   body: string;
   /** Set when the say routed via a task, even into a campaign room. */
   taskId?: string;

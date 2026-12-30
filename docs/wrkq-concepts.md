@@ -50,6 +50,13 @@ records `failed` with reason `undeliverable`. An explicit deadline can end
 the envelope earlier as `expired` with reason `ttl`. A committed presentation
 receipt exempts the envelope from both deadlines.
 
+Mail to a pull recipient waits until that recipient polls for it. The
+server's `pull_recipients` list names these principals, and their envelopes
+are returned with `pull: true`. The 24-hour horizon does not apply to them.
+Such mail ends when it is answered, cleared or withdrawn, or at an explicit
+deadline, which may be later than 24 hours. The sender gets a notice at send
+time that delivery time isn't guaranteed.
+
 The sender's failure inbox follows active work. It drops failures attached
 to terminal tasks and hides unattached failures after 24 hours (or when their
 room goes stale). This window comes from the observed resend history, where

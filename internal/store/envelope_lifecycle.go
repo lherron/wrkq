@@ -3,8 +3,10 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -59,15 +61,35 @@ const envelopeExpiryDueSQL = `e.state IN ('pending','deferred') AND e.to_princip
 // expires_at strictly earlier than the implicit undelivered horizon
 // (created_at + 24h) materializes expired/ttl; otherwise the horizon
 // materializes failed/undeliverable, so a later explicit deadline never extends
-// it and an equal one yields to it. An unparseable created_at has no horizon.
+// it and an equal one yields to it. An unparseable created_at has no horizon,
+// and neither does mail to a pull recipient, which waits until that recipient
+// polls: only its explicit deadline applies. Bind @pull with pullArg.
 const envelopeExpiryKindSQL = `CASE
 	WHEN e.expires_at IS NOT NULL AND e.expires_at <= strftime('%Y-%m-%dT%H:%M:%SZ','now')
-	  AND (strftime('%Y-%m-%dT%H:%M:%SZ', e.created_at, '+24 hours') IS NULL
+	  AND (` + envelopePullSQL + `
+	    OR strftime('%Y-%m-%dT%H:%M:%SZ', e.created_at, '+24 hours') IS NULL
 	    OR e.expires_at < strftime('%Y-%m-%dT%H:%M:%SZ', e.created_at, '+24 hours'))
 	  THEN 'expired'
-	WHEN strftime('%Y-%m-%dT%H:%M:%SZ', e.created_at, '+24 hours') <= strftime('%Y-%m-%dT%H:%M:%SZ','now')
+	WHEN NOT ` + envelopePullSQL + `
+	  AND strftime('%Y-%m-%dT%H:%M:%SZ', e.created_at, '+24 hours') <= strftime('%Y-%m-%dT%H:%M:%SZ','now')
 	  THEN 'undeliverable'
 	END`
+
+const envelopePullSQL = `(e.to_principal_ref IN (SELECT value FROM json_each(@pull)))`
+
+// SetPullRecipients names the principals that read their mail only by polling.
+// Call it before the store serves requests.
+func (rs *RoomStore) SetPullRecipients(principals []string) { rs.pullRecipients = principals }
+
+// IsPullRecipient reports whether mail to this principal waits for a poll.
+func (rs *RoomStore) IsPullRecipient(principalRef string) bool {
+	return slices.Contains(rs.pullRecipients, principalRef)
+}
+
+func (rs *RoomStore) pullArg() (sql.NamedArg, error) {
+	encoded, err := json.Marshal(append([]string{}, rs.pullRecipients...))
+	return sql.Named("pull", string(encoded)), err
+}
 
 // EnvelopeTTLExpiredDetail is the envelope.failed detail that marks a failure
 // written by the implicit undelivered horizon rather than by a reader.
@@ -75,10 +97,14 @@ const EnvelopeTTLExpiredDetail = "envelope_ttl_expired"
 
 // envelopeExpiryDueTx re-reads, inside the caller's transaction, whether one
 // envelope is due and which terminal it takes ("" when not due).
-func envelopeExpiryDueTx(tx *sql.Tx, envelopeUUID string) (string, error) {
+func (rs *RoomStore) envelopeExpiryDueTx(tx *sql.Tx, envelopeUUID string) (string, error) {
+	pull, err := rs.pullArg()
+	if err != nil {
+		return "", err
+	}
 	var kind sql.NullString
-	err := tx.QueryRow(`SELECT `+envelopeExpiryKindSQL+` FROM envelopes e
-		WHERE e.uuid = ? AND `+envelopeExpiryDueSQL, envelopeUUID).Scan(&kind)
+	err = tx.QueryRow(`SELECT `+envelopeExpiryKindSQL+` FROM envelopes e
+		WHERE e.uuid = @uuid AND `+envelopeExpiryDueSQL, pull, sql.Named("uuid", envelopeUUID)).Scan(&kind)
 	if err == sql.ErrNoRows {
 		return "", nil
 	}
@@ -111,19 +137,23 @@ func (rs *RoomStore) ExpireDueEnvelopes(attr attribution.Attribution) (int, erro
 	if err := requireAttribution(attr); err != nil {
 		return 0, err
 	}
+	pull, err := rs.pullArg()
+	if err != nil {
+		return 0, err
+	}
 	var anyDue int
-	if err := rs.store.db.QueryRow(`SELECT EXISTS (SELECT 1 FROM envelopes e WHERE ` +
-		envelopeExpiryDueSQL + ` AND (` + envelopeExpiryKindSQL + `) IS NOT NULL)`).Scan(&anyDue); err != nil {
+	if err := rs.store.db.QueryRow(`SELECT EXISTS (SELECT 1 FROM envelopes e WHERE `+
+		envelopeExpiryDueSQL+` AND (`+envelopeExpiryKindSQL+`) IS NOT NULL)`, pull).Scan(&anyDue); err != nil {
 		return 0, fmt.Errorf("failed to probe expired envelopes: %w", err)
 	}
 	if anyDue == 0 {
 		return 0, nil
 	}
 	expired := 0
-	err := rs.store.withTx(func(tx *sql.Tx, ew *events.Writer) error {
-		rows, err := tx.Query(`SELECT ` + envelopeColumns + `, ` + envelopeExpiryKindSQL + ` FROM envelopes e
-			WHERE ` + envelopeExpiryDueSQL + ` AND (` + envelopeExpiryKindSQL + `) IS NOT NULL
-			ORDER BY CAST(SUBSTR(e.id, 4) AS INTEGER)`)
+	err = rs.store.withTx(func(tx *sql.Tx, ew *events.Writer) error {
+		rows, err := tx.Query(`SELECT `+envelopeColumns+`, `+envelopeExpiryKindSQL+` FROM envelopes e
+			WHERE `+envelopeExpiryDueSQL+` AND (`+envelopeExpiryKindSQL+`) IS NOT NULL
+			ORDER BY CAST(SUBSTR(e.id, 4) AS INTEGER)`, pull)
 		if err != nil {
 			return fmt.Errorf("failed to find expired envelopes: %w", err)
 		}
@@ -555,7 +585,7 @@ func (rs *RoomStore) RecordPresentationWithAttribution(attr attribution.Attribut
 		}
 		// Expiry that is due now commits first and refuses this receipt; a
 		// receipt that committed earlier already exempts the envelope here.
-		kind, err := envelopeExpiryDueTx(tx, current.UUID)
+		kind, err := rs.envelopeExpiryDueTx(tx, current.UUID)
 		if err != nil {
 			return err
 		}

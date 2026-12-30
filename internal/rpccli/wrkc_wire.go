@@ -68,6 +68,7 @@ type envelopeWire struct {
 	ReplyTo               string                     `json:"replyTo"`
 	Obligation            string                     `json:"obligation"`
 	ReportRequired        bool                       `json:"reportRequired,omitempty"`
+	Pull                  bool                       `json:"pull,omitempty"`
 	Body                  string                     `json:"body"`
 	TaskID                *string                    `json:"taskId,omitempty"`
 	State                 string                     `json:"state"`

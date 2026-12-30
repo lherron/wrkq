@@ -30,6 +30,7 @@ type RegistryOptions struct {
 	DefaultRole             string
 	AttachDir               string
 	AttachmentsMaxMB        int
+	PullRecipients          []string
 
 	// Search carries the SERVER-owned search/index host configuration (T-05114).
 	// The server owns the derived <db>.search.sqlite sidecar + dense embedder
@@ -102,7 +103,7 @@ func registerWrkqMethods(s *Server, api *wrkfapi.API, opts RegistryOptions) {
 	if opts.UseWrkqDefault {
 		wrkqDefaultPrincipalRef = opts.WrkqDefaultPrincipalRef
 	}
-	wq := wrkqapi.New(opts.Database, api, wrkqDefaultPrincipalRef, opts.AttachDir, opts.AttachmentsMaxMB, wrkqapi.WithSearch(opts.Search))
+	wq := wrkqapi.New(opts.Database, api, wrkqDefaultPrincipalRef, opts.AttachDir, opts.AttachmentsMaxMB, wrkqapi.WithSearch(opts.Search), wrkqapi.WithPullRecipients(opts.PullRecipients))
 
 	s.Register("wrkq.task.create", apiHandler(func(ctx context.Context, p wrkqapi.TaskCreateParams) (any, error) {
 		return wq.TaskCreate(ctx, p)

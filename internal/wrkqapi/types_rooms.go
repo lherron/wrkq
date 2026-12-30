@@ -101,15 +101,18 @@ type WrkqEnvelope struct {
 	// reply line prints it verbatim. A bare name must never be printed in its
 	// place: bare names resolve per room, and reply-is-ack keys on scopes, so a
 	// bare reply line can address a seat that never asked (T-07638).
-	ReplyTo        string  `json:"replyTo"`
-	Obligation     string  `json:"obligation"`
-	ReportRequired bool    `json:"reportRequired,omitempty"`
-	Body           string  `json:"body"`
-	TaskID         *string `json:"taskId,omitempty"`
-	State          string  `json:"state"`
-	Terminal       bool    `json:"terminal"`
-	ExpiresAt      *string `json:"expiresAt,omitempty"`
-	Delivery       string  `json:"delivery"`
+	ReplyTo        string `json:"replyTo"`
+	Obligation     string `json:"obligation"`
+	ReportRequired bool   `json:"reportRequired,omitempty"`
+	// Pull marks mail to a recipient that reads only by polling (wrkqd's
+	// pull_recipients). It is derived on read: delivery must leave it alone.
+	Pull      bool    `json:"pull,omitempty"`
+	Body      string  `json:"body"`
+	TaskID    *string `json:"taskId,omitempty"`
+	State     string  `json:"state"`
+	Terminal  bool    `json:"terminal"`
+	ExpiresAt *string `json:"expiresAt,omitempty"`
+	Delivery  string  `json:"delivery"`
 	// FailureReason is undeliverable, runtime_terminated, ignored, unconfirmed or legacy.
 	FailureReason *string `json:"failureReason,omitempty"`
 	// FailureDetail is the bounded detail stored on envelope.failed.

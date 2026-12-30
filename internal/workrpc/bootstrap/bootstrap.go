@@ -74,6 +74,7 @@ func serverWithCatalog(database *db.DB, cfg *config.Config, cat *workflow.HookCa
 		DefaultRole:         os.Getenv("WRKF_ROLE"),
 		AttachDir:           AttachDir(cfg.AttachDir),
 		AttachmentsMaxMB:    cfg.AttachmentsMaxMB,
+		PullRecipients:      cfg.PullRecipients,
 		Search:              SearchConfig(cfg, database.Path()),
 	}
 	return api, opts, nil

@@ -89,6 +89,7 @@ func (a *API) envelopeDTO(ctx context.Context, envelope *domain.Envelope, room *
 		ReplyTo:        envelopeReplyTo(envelope),
 		Obligation:     string(envelope.Obligation),
 		ReportRequired: envelope.ReportRequired,
+		Pull:           envelope.ToPrincipalRef != nil && a.store.Rooms.IsPullRecipient(*envelope.ToPrincipalRef),
 		Body:           envelope.Body,
 		State:          string(envelope.State), Terminal: domain.IsEnvelopeTerminal(envelope.State), ExpiresAt: envelope.ExpiresAt, Delivery: string(envelope.Delivery),
 		RetryAt:     envelope.RetryAt,

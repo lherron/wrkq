@@ -99,6 +99,10 @@ func ServeDaemon(opts DaemonOptions) (*os.File, error) {
 	}
 	rpcOpts.ServerVersion = Version
 	rpcOpts.ServerRevision = GitCommit
+	// config.yaml errors are ignored on load, so state the list in effect.
+	if len(cfg.PullRecipients) > 0 {
+		fmt.Fprintf(os.Stderr, "wrkqd: pull recipients: %s\n", strings.Join(cfg.PullRecipients, ", "))
+	}
 	// Handlers run concurrently and without per-request stdout isolation
 	// (T-09997); a stray handler print goes to stderr, as it always did. The
 	// request log kept the real stdout (requestLogOut).

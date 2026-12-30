@@ -17,7 +17,8 @@ import (
 // it stores is an opaque string — so the whole surface works with every HRC
 // daemon down.
 type RoomStore struct {
-	store *Store
+	store          *Store
+	pullRecipients []string
 }
 
 // RoomNotFoundError identifies a missing room without coupling callers to
