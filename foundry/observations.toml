@@ -1,0 +1,793 @@
+# Authored-via-analysis neutral observations for wrkq.
+# task.update accepts any state-to-state change; task-lifecycle shows the usual paths.
+version = 1
+
+[[entities]]
+id = "service:wrkqd"
+kind = "service"
+name = "wrkqd"
+value = "HTTP JSON-RPC"
+path = "internal/wrkqd/http_api.go"
+symbol = "handleWorkRPC"
+
+[[entities.edges]]
+relation = "owns"
+target_id = "store:wrkq-db"
+target_label = "wrkq-db"
+
+[[entities.edges]]
+relation = "notifies"
+target_id = "project:agent-control-plane"
+target_label = "agent-control-plane"
+
+[[entities]]
+id = "store:wrkq-db"
+kind = "store"
+name = "wrkq.db"
+value = "SQLite WAL"
+path = "internal/db/db.go"
+symbol = "Open"
+
+[[entities.edges]]
+relation = "owned-by"
+target_id = "service:wrkqd"
+target_label = "wrkqd"
+
+[[entities]]
+id = "cli:wrkq"
+kind = "cli"
+name = "wrkq"
+value = "CLI"
+path = "cmd/wrkq/main.go"
+
+[[entities.edges]]
+relation = "calls"
+target_id = "service:wrkqd"
+target_label = "wrkqd"
+
+[[entities]]
+id = "package:@wrkq/client"
+kind = "package"
+name = "@wrkq/client"
+value = "TypeScript client"
+path = "packages/client/src/client.ts"
+symbol = "createClient"
+
+[[entities.edges]]
+relation = "calls"
+target_id = "service:wrkqd"
+target_label = "wrkqd"
+
+[[entities]]
+id = "project:praesidium-kernel"
+kind = "project"
+name = "praesidium-kernel"
+value = "mail delivery"
+path = "internal/workrpc/commit_wait.go"
+
+[[entities.edges]]
+relation = "calls"
+target_id = "service:wrkqd"
+target_label = "wrkqd"
+
+[[entities.edges]]
+relation = "ingests"
+target_id = "service:wrkqd"
+target_label = "wrkqd"
+
+[[entities.edges]]
+relation = "steers"
+target_id = "project:hrc-runtime"
+target_label = "hrc-runtime"
+
+[[entities]]
+id = "project:hrc-runtime"
+kind = "project"
+name = "hrc-runtime"
+value = "session host"
+path = "internal/wrkqapi/types_rooms.go"
+symbol = "WrkqEnvelopePresentation"
+
+[[entities.edges]]
+relation = "calls"
+target_id = "cli:wrkq"
+target_label = "wrkq"
+
+[[entities]]
+id = "project:agent-control-plane"
+kind = "project"
+name = "agent-control-plane"
+value = "webhook ingest"
+path = "scripts/sync-downstream.ts"
+symbol = "downstreamConsumers"
+
+[[entities.edges]]
+relation = "calls"
+target_id = "service:wrkqd"
+target_label = "wrkqd"
+
+[[entities]]
+id = "project:taskboard"
+kind = "project"
+name = "taskboard"
+value = "task UI"
+path = "scripts/sync-downstream.ts"
+symbol = "downstreamConsumers"
+
+[[entities.edges]]
+relation = "calls"
+target_id = "service:wrkqd"
+target_label = "wrkqd"
+
+[[entities]]
+id = "project:foundry"
+kind = "project"
+name = "foundry"
+value = "task ingest"
+path = "foundry/probes/claim-replay/probe.toml"
+
+[[entities.edges]]
+relation = "calls"
+target_id = "cli:wrkq"
+target_label = "wrkq"
+
+# --- Behaviour: task-lifecycle ---
+
+[[states]]
+machine = "task-lifecycle"
+name = "idea"
+path = "internal/domain/state.go"
+symbol = "StateIdea"
+
+[[states]]
+machine = "task-lifecycle"
+name = "draft"
+path = "internal/domain/state.go"
+symbol = "StateDraft"
+
+[[states]]
+machine = "task-lifecycle"
+name = "open"
+path = "internal/domain/state.go"
+symbol = "StateOpen"
+
+[[states]]
+machine = "task-lifecycle"
+name = "in_progress"
+path = "internal/domain/state.go"
+symbol = "StateInProgress"
+
+[[states]]
+machine = "task-lifecycle"
+name = "blocked"
+path = "internal/domain/state.go"
+symbol = "StateBlocked"
+
+[[states]]
+machine = "task-lifecycle"
+name = "completed"
+path = "internal/domain/state.go"
+symbol = "StateCompleted"
+
+[[states]]
+machine = "task-lifecycle"
+name = "cancelled"
+path = "internal/domain/state.go"
+symbol = "StateCancelled"
+
+[[states]]
+machine = "task-lifecycle"
+name = "archived"
+path = "internal/domain/state.go"
+symbol = "StateArchived"
+
+[[states]]
+machine = "task-lifecycle"
+name = "deleted"
+path = "internal/domain/state.go"
+symbol = "StateDeleted"
+
+[[transitions]]
+machine = "task-lifecycle"
+trigger = "task.update"
+from = "idea"
+to = "draft"
+path = "internal/wrkqapi/task_update.go"
+symbol = "TaskUpdate"
+
+[[transitions]]
+machine = "task-lifecycle"
+trigger = "task.update"
+from = "draft"
+to = "open"
+path = "internal/wrkqapi/task_update.go"
+symbol = "TaskUpdate"
+
+[[transitions]]
+machine = "task-lifecycle"
+trigger = "task.claim"
+from = "open"
+to = "in_progress"
+guard = "unclaimed || take_over"
+effect = "mint token"
+path = "internal/wrkqapi/claims.go"
+symbol = "TaskClaim"
+
+[[transitions]]
+machine = "task-lifecycle"
+trigger = "task.claim"
+from = "blocked"
+to = "in_progress"
+guard = "unclaimed || take_over"
+effect = "mint token"
+path = "internal/wrkqapi/claims.go"
+symbol = "TaskClaim"
+
+[[transitions]]
+machine = "task-lifecycle"
+trigger = "task.update"
+from = "open"
+to = "in_progress"
+path = "internal/wrkqapi/task_update.go"
+symbol = "TaskUpdate"
+
+[[transitions]]
+machine = "task-lifecycle"
+trigger = "task.update"
+from = "open"
+to = "blocked"
+path = "internal/wrkqapi/task_update.go"
+symbol = "TaskUpdate"
+
+[[transitions]]
+machine = "task-lifecycle"
+trigger = "task.update"
+from = "in_progress"
+to = "blocked"
+path = "internal/wrkqapi/task_update.go"
+symbol = "TaskUpdate"
+
+[[transitions]]
+machine = "task-lifecycle"
+trigger = "task.update"
+from = "blocked"
+to = "open"
+path = "internal/wrkqapi/task_update.go"
+symbol = "TaskUpdate"
+
+[[transitions]]
+machine = "task-lifecycle"
+trigger = "task.update"
+from = "open"
+to = "completed"
+guard = "unclaimed || claim_match"
+effect = "unblock dependents"
+path = "internal/wrkqapi/task_update.go"
+symbol = "TaskUpdate"
+
+[[transitions]]
+machine = "task-lifecycle"
+trigger = "task.update"
+from = "in_progress"
+to = "completed"
+guard = "unclaimed || claim_match"
+effect = "unblock dependents"
+path = "internal/wrkqapi/task_update.go"
+symbol = "TaskUpdate"
+
+[[transitions]]
+machine = "task-lifecycle"
+trigger = "task.update"
+from = "open"
+to = "cancelled"
+effect = "unblock dependents"
+path = "internal/wrkqapi/task_update.go"
+symbol = "TaskUpdate"
+
+[[transitions]]
+machine = "task-lifecycle"
+trigger = "task.update"
+from = "in_progress"
+to = "cancelled"
+effect = "unblock dependents"
+path = "internal/wrkqapi/task_update.go"
+symbol = "TaskUpdate"
+
+[[transitions]]
+machine = "task-lifecycle"
+trigger = "container.archive"
+from = "idea"
+to = "cancelled"
+effect = "mark prior state"
+path = "internal/store/container_archive.go"
+symbol = "cascadeCancelTask"
+
+[[transitions]]
+machine = "task-lifecycle"
+trigger = "container.archive"
+from = "draft"
+to = "cancelled"
+effect = "mark prior state"
+path = "internal/store/container_archive.go"
+symbol = "cascadeCancelTask"
+
+[[transitions]]
+machine = "task-lifecycle"
+trigger = "container.archive"
+from = "open"
+to = "cancelled"
+effect = "mark prior state"
+path = "internal/store/container_archive.go"
+symbol = "cascadeCancelTask"
+
+[[transitions]]
+machine = "task-lifecycle"
+trigger = "container.archive"
+from = "in_progress"
+to = "cancelled"
+effect = "mark prior state"
+path = "internal/store/container_archive.go"
+symbol = "cascadeCancelTask"
+
+[[transitions]]
+machine = "task-lifecycle"
+trigger = "container.archive"
+from = "blocked"
+to = "cancelled"
+effect = "mark prior state"
+path = "internal/store/container_archive.go"
+symbol = "cascadeCancelTask"
+
+[[transitions]]
+machine = "task-lifecycle"
+trigger = "container.restore"
+from = "cancelled"
+to = "open"
+guard = "cascade_marker"
+effect = "restore prior state"
+path = "internal/store/container_archive.go"
+symbol = "restoreCascadeTask"
+
+[[transitions]]
+machine = "task-lifecycle"
+trigger = "task.update"
+from = "completed"
+to = "in_progress"
+effect = "reopen"
+path = "internal/wrkqapi/task_update.go"
+symbol = "TaskUpdate"
+
+[[transitions]]
+machine = "task-lifecycle"
+trigger = "task.update"
+from = "cancelled"
+to = "open"
+effect = "reopen"
+path = "internal/wrkqapi/task_update.go"
+symbol = "TaskUpdate"
+
+[[transitions]]
+machine = "task-lifecycle"
+trigger = "task.delete"
+from = "open"
+to = "archived"
+guard = "mode == archive"
+effect = "archive task"
+path = "internal/wrkqapi/task_lifecycle.go"
+symbol = "TaskDelete"
+
+[[transitions]]
+machine = "task-lifecycle"
+trigger = "task.delete"
+from = "completed"
+to = "archived"
+guard = "mode == archive"
+effect = "archive task"
+path = "internal/wrkqapi/task_lifecycle.go"
+symbol = "TaskDelete"
+
+[[transitions]]
+machine = "task-lifecycle"
+trigger = "task.delete"
+from = "cancelled"
+to = "archived"
+guard = "mode == archive"
+effect = "archive task"
+path = "internal/wrkqapi/task_lifecycle.go"
+symbol = "TaskDelete"
+
+[[transitions]]
+machine = "task-lifecycle"
+trigger = "task.delete"
+from = "open"
+to = "deleted"
+guard = "mode == default"
+effect = "delete resident subtasks"
+path = "internal/wrkqapi/task_lifecycle.go"
+symbol = "TaskDelete"
+
+[[transitions]]
+machine = "task-lifecycle"
+trigger = "task.delete"
+from = "archived"
+to = "deleted"
+guard = "mode == default"
+effect = "delete resident subtasks"
+path = "internal/wrkqapi/task_lifecycle.go"
+symbol = "TaskDelete"
+
+[[transitions]]
+machine = "task-lifecycle"
+trigger = "task.restore"
+from = "archived"
+to = "open"
+effect = "restore subtasks"
+path = "internal/wrkqapi/task_lifecycle.go"
+symbol = "TaskRestore"
+
+[[transitions]]
+machine = "task-lifecycle"
+trigger = "task.restore"
+from = "deleted"
+to = "open"
+effect = "restore subtasks"
+path = "internal/wrkqapi/task_lifecycle.go"
+symbol = "TaskRestore"
+
+# --- Behaviour: claim-lease ---
+
+[[states]]
+machine = "claim-lease"
+name = "unclaimed"
+path = "internal/wrkqapi/claims.go"
+symbol = "taskClaimRow"
+
+[[states]]
+machine = "claim-lease"
+name = "claimed"
+path = "internal/wrkqapi/claims.go"
+symbol = "taskClaimRow"
+
+[[transitions]]
+machine = "claim-lease"
+trigger = "task.claim"
+from = "unclaimed"
+to = "claimed"
+guard = "claimable && scope_match"
+effect = "generation + token"
+path = "internal/wrkqapi/claims.go"
+symbol = "TaskClaim"
+
+[[transitions]]
+machine = "claim-lease"
+trigger = "task.claim"
+from = "claimed"
+to = "claimed"
+guard = "claimable && take_over"
+effect = "supersede holder"
+path = "internal/wrkqapi/claims.go"
+symbol = "TaskClaim"
+
+[[transitions]]
+machine = "claim-lease"
+trigger = "task.update"
+from = "claimed"
+to = "claimed"
+guard = "completing && claim_match"
+effect = "retain claim"
+path = "internal/wrkqapi/task_update.go"
+symbol = "TaskUpdate"
+
+[[transitions]]
+machine = "claim-lease"
+trigger = "task.release"
+from = "claimed"
+to = "unclaimed"
+guard = "claim_match || force"
+effect = "clear holder"
+path = "internal/wrkqapi/claims.go"
+symbol = "TaskRelease"
+
+# --- Behaviour: mail-envelope ---
+
+[[states]]
+machine = "mail-envelope"
+name = "pending"
+path = "internal/domain/rooms.go"
+symbol = "EnvelopeStatePending"
+
+[[states]]
+machine = "mail-envelope"
+name = "presented"
+path = "internal/domain/rooms.go"
+symbol = "EnvelopeStatePresented"
+
+[[states]]
+machine = "mail-envelope"
+name = "deferred"
+path = "internal/domain/rooms.go"
+symbol = "EnvelopeStateDeferred"
+
+[[states]]
+machine = "mail-envelope"
+name = "acked"
+path = "internal/domain/rooms.go"
+symbol = "EnvelopeStateAcked"
+
+[[states]]
+machine = "mail-envelope"
+name = "failed"
+path = "internal/domain/rooms.go"
+symbol = "EnvelopeStateFailed"
+
+[[states]]
+machine = "mail-envelope"
+name = "expired"
+path = "internal/domain/rooms.go"
+symbol = "EnvelopeStateExpired"
+
+[[states]]
+machine = "mail-envelope"
+name = "withdrawn"
+path = "internal/domain/rooms.go"
+symbol = "EnvelopeStateWithdrawn"
+
+[[transitions]]
+machine = "mail-envelope"
+trigger = "envelope.present"
+from = "pending"
+to = "presented"
+guard = "reply_required"
+effect = "record receipt"
+path = "internal/store/envelope_lifecycle.go"
+symbol = "RecordPresentationWithAttribution"
+
+[[transitions]]
+machine = "mail-envelope"
+trigger = "envelope.present"
+from = "pending"
+to = "acked"
+guard = "fyi"
+effect = "record receipt"
+path = "internal/store/envelope_lifecycle.go"
+symbol = "RecordPresentationWithAttribution"
+
+[[transitions]]
+machine = "mail-envelope"
+trigger = "envelope.present"
+from = "deferred"
+to = "presented"
+guard = "reply_required"
+effect = "record receipt"
+path = "internal/store/envelope_lifecycle.go"
+symbol = "RecordPresentationWithAttribution"
+
+[[transitions]]
+machine = "mail-envelope"
+trigger = "room.say"
+from = "pending"
+to = "acked"
+guard = "reply && !report_required"
+effect = "ack on reply"
+path = "internal/store/envelope_send.go"
+symbol = "AckSenderObligationsWithAttribution"
+
+[[transitions]]
+machine = "mail-envelope"
+trigger = "room.say"
+from = "presented"
+to = "acked"
+guard = "reply && !report_required"
+effect = "ack on reply"
+path = "internal/store/envelope_send.go"
+symbol = "AckSenderObligationsWithAttribution"
+
+[[transitions]]
+machine = "mail-envelope"
+trigger = "room.say --discharges"
+from = "pending"
+to = "acked"
+guard = "named && addressee"
+effect = "ack named mail"
+path = "internal/store/envelope_send.go"
+symbol = "CreateEnvelopesAndDischargeWithAttribution"
+
+[[transitions]]
+machine = "mail-envelope"
+trigger = "room.say --discharges"
+from = "presented"
+to = "acked"
+guard = "named && addressee"
+effect = "ack named mail"
+path = "internal/store/envelope_send.go"
+symbol = "CreateEnvelopesAndDischargeWithAttribution"
+
+[[transitions]]
+machine = "mail-envelope"
+trigger = "room.say --discharges"
+from = "deferred"
+to = "acked"
+guard = "named && addressee"
+effect = "ack named mail"
+path = "internal/store/envelope_send.go"
+symbol = "CreateEnvelopesAndDischargeWithAttribution"
+
+[[transitions]]
+machine = "mail-envelope"
+trigger = "envelope.ack"
+from = "pending"
+to = "acked"
+guard = "operator || addressee"
+effect = "clear obligation"
+path = "internal/wrkqapi/envelope_dispositions.go"
+symbol = "EnvelopeAck"
+
+[[transitions]]
+machine = "mail-envelope"
+trigger = "envelope.ack"
+from = "presented"
+to = "acked"
+guard = "operator || addressee"
+effect = "clear obligation"
+path = "internal/wrkqapi/envelope_dispositions.go"
+symbol = "EnvelopeAck"
+
+[[transitions]]
+machine = "mail-envelope"
+trigger = "envelope.ack"
+from = "deferred"
+to = "acked"
+guard = "operator || fyi_addressee"
+effect = "clear obligation"
+path = "internal/wrkqapi/envelope_dispositions.go"
+symbol = "EnvelopeAck"
+
+[[transitions]]
+machine = "mail-envelope"
+trigger = "envelope.defer"
+from = "pending"
+to = "deferred"
+guard = "addressee && reason"
+effect = "pause obligation"
+path = "internal/wrkqapi/envelope_dispositions.go"
+symbol = "EnvelopeDefer"
+
+[[transitions]]
+machine = "mail-envelope"
+trigger = "envelope.defer"
+from = "presented"
+to = "deferred"
+guard = "addressee && reason"
+effect = "pause obligation"
+path = "internal/wrkqapi/envelope_dispositions.go"
+symbol = "EnvelopeDefer"
+
+[[transitions]]
+machine = "mail-envelope"
+trigger = "retry.due"
+from = "deferred"
+to = "pending"
+guard = "retry_at <= now"
+effect = "resolve retry promise"
+path = "internal/store/envelope_lifecycle.go"
+symbol = "RependDueDeferrals"
+
+[[transitions]]
+machine = "mail-envelope"
+trigger = "envelope.fail"
+from = "pending"
+to = "failed"
+guard = "undeliverable || unconfirmed"
+effect = "record reason"
+path = "internal/wrkqapi/envelope_dispositions.go"
+symbol = "EnvelopeFail"
+
+[[transitions]]
+machine = "mail-envelope"
+trigger = "envelope.fail"
+from = "presented"
+to = "failed"
+guard = "reason && (!runtime || newest_runtime)"
+effect = "record reason"
+path = "internal/wrkqapi/envelope_dispositions.go"
+symbol = "EnvelopeFail"
+
+[[transitions]]
+machine = "mail-envelope"
+trigger = "deadline.24h"
+from = "pending"
+to = "failed"
+guard = "!receipt && !pull"
+effect = "undeliverable"
+path = "internal/store/envelope_lifecycle.go"
+symbol = "ExpireDueEnvelopes"
+
+[[transitions]]
+machine = "mail-envelope"
+trigger = "deadline.ttl"
+from = "pending"
+to = "expired"
+guard = "!receipt && expires_at <= now"
+effect = "expire mail"
+path = "internal/store/envelope_lifecycle.go"
+symbol = "ExpireDueEnvelopes"
+
+[[transitions]]
+machine = "mail-envelope"
+trigger = "envelope.withdraw"
+from = "pending"
+to = "withdrawn"
+guard = "!receipt && (sender || operator)"
+effect = "cancel mail"
+path = "internal/store/envelope_lifecycle.go"
+symbol = "WithdrawEnvelopesWithAttribution"
+
+[[transitions]]
+machine = "mail-envelope"
+trigger = "deadline.24h"
+from = "deferred"
+to = "failed"
+guard = "!receipt && !pull"
+effect = "undeliverable"
+path = "internal/store/envelope_lifecycle.go"
+symbol = "ExpireDueEnvelopes"
+
+[[transitions]]
+machine = "mail-envelope"
+trigger = "deadline.ttl"
+from = "deferred"
+to = "expired"
+guard = "!receipt && expires_at <= now"
+effect = "expire mail"
+path = "internal/store/envelope_lifecycle.go"
+symbol = "ExpireDueEnvelopes"
+
+[[transitions]]
+machine = "mail-envelope"
+trigger = "envelope.withdraw"
+from = "deferred"
+to = "withdrawn"
+guard = "!receipt && (sender || operator)"
+effect = "cancel mail"
+path = "internal/store/envelope_lifecycle.go"
+symbol = "WithdrawEnvelopesWithAttribution"
+
+# --- Facts ---
+
+[[facts]]
+id = "fact:invariants:task-update"
+group = "invariants"
+label = "Task states"
+value = "any to any"
+path = "internal/store/task_update.go"
+symbol = "updateFieldsTx"
+
+[[facts]]
+id = "fact:invariants:claim-expiry"
+group = "invariants"
+label = "Claim expiry"
+value = "never automatic"
+path = "architecture/INVARIANTS.md"
+
+[[facts]]
+id = "fact:invariants:mail-horizon"
+group = "invariants"
+label = "Undelivered mail"
+value = "fails after 24h"
+path = "internal/store/envelope_lifecycle.go"
+symbol = "envelopeExpiryKindSQL"
+
+[[facts]]
+id = "fact:invariants:expiry-clock"
+group = "invariants"
+label = "Mail deadlines"
+value = "applied on read"
+path = "internal/store/envelope_lifecycle.go"
+symbol = "ExpireDueEnvelopes"
+
+[[facts]]
+id = "fact:invariants:webhooks"
+group = "invariants"
+label = "Webhooks"
+value = "hints, never required"
+path = "architecture/INVARIANTS.md"
