@@ -1,6 +1,7 @@
 package rpccli
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -20,6 +21,7 @@ import (
 	"time"
 
 	"github.com/lherron/wrkq/internal/id"
+	workrpcclient "github.com/lherron/wrkq/pkg/client"
 	"github.com/spf13/cobra"
 )
 
@@ -310,10 +312,81 @@ func runWrkpJustObserved(cmd *cobra.Command, justBin string, args []string, inv 
 			signalName = status.Signal().String()
 		}
 	}
-	if err := postWrkpJustSettled(cmd, inv, justfile, args, code, signalName, started, duration, load); err != nil {
+	run := wrkpJustRun{
+		Recipe: inv.recipe, Justfile: justfile, Args: args, Code: code, Signal: signalName,
+		Started: started, Duration: duration, Load: load,
+	}
+	err := postWrkpJustSettled(cmd, run)
+	var mismatch *workrpcclient.ProtocolMismatchError
+	if errors.As(err, &mismatch) {
+		// This process is as old as the run. If the client was upgraded while
+		// just ran, the binary now at our path speaks wrkqd's protocol. The
+		// handshake refused us, so nothing has been posted yet.
+		err = handOffWrkpJustRun(run)
+	}
+	if err != nil {
 		fmt.Fprintf(os.Stderr, "wrkp just: %s\n", strings.Join(strings.Fields(err.Error()), " "))
 	}
 	return code
+}
+
+// wrkpJustRun is one finished run, as posted. Its JSON form crosses from the
+// client that ran just to the one installed since, so a field may be added but
+// never renamed.
+type wrkpJustRun struct {
+	Recipe   string          `json:"recipe"`
+	Justfile string          `json:"justfile"`
+	Args     []string        `json:"args"`
+	Code     int             `json:"code"`
+	Signal   string          `json:"signal,omitempty"`
+	Started  time.Time       `json:"started"`
+	Duration time.Duration   `json:"durationNs"`
+	Load     []wrkpAttribute `json:"load,omitempty"`
+}
+
+// handOffWrkpJustRun posts run through the wrkp binary now on disk. It never
+// runs just: `wrkp just-settled` only posts, and does not hand off again.
+func handOffWrkpJustRun(run wrkpJustRun) error {
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	payload, err := json.Marshal(run)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*wrkpJustTimeout)
+	defer cancel()
+	child := exec.CommandContext(ctx, exe, "just-settled")
+	child.Stdin = bytes.NewReader(payload)
+	if out, err := child.CombinedOutput(); err != nil {
+		if text := strings.TrimSpace(string(out)); text != "" {
+			return errors.New(text)
+		}
+		return fmt.Errorf("post through %s: %w", exe, err)
+	}
+	return nil
+}
+
+func newWrkpJustSettledCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:    "just-settled",
+		Short:  "Post a finished just run read as JSON from stdin (internal to wrkp just)",
+		Hidden: true,
+		Args:   cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			var run wrkpJustRun
+			if err := json.NewDecoder(cmd.InOrStdin()).Decode(&run); err != nil {
+				return fmt.Errorf("read the finished run: %w", err)
+			}
+			if err := postWrkpJustSettled(cmd, run); err != nil {
+				// Bare text: the waiting `wrkp just` prints it as its own line.
+				fmt.Fprintln(cmd.ErrOrStderr(), err)
+				return exitErrorReported(1, err)
+			}
+			return nil
+		},
+	}
 }
 
 // resolveWrkpJustProject resolves the project a just run posts under from the
@@ -329,7 +402,7 @@ func resolveWrkpJustProject(ctx context.Context, tr Transport, git wrkpGitRunner
 	return project, repo, err
 }
 
-func postWrkpJustSettled(cmd *cobra.Command, inv wrkpJustInvocation, justfile string, args []string, code int, signalName string, started time.Time, duration time.Duration, load []wrkpAttribute) error {
+func postWrkpJustSettled(cmd *cobra.Command, run wrkpJustRun) error {
 	// A fresh context: the command's own is cancelled by the ^C that may have
 	// ended the run, and the fact of that run is still worth posting.
 	ctx, cancel := context.WithTimeout(context.Background(), wrkpJustTimeout)
@@ -344,7 +417,7 @@ func postWrkpJustSettled(cmd *cobra.Command, inv wrkpJustInvocation, justfile st
 		return err
 	}
 	defer closeFn()
-	project, repo, err := resolveWrkpJustProject(ctx, tr, runWrkpGitCommand, justfile)
+	project, repo, err := resolveWrkpJustProject(ctx, tr, runWrkpGitCommand, run.Justfile)
 	if err != nil {
 		return err
 	}
@@ -353,32 +426,32 @@ func postWrkpJustSettled(cmd *cobra.Command, inv wrkpJustInvocation, justfile st
 	repoName := filepath.Base(repo)
 
 	outcome := "ok"
-	if code != 0 {
-		outcome = fmt.Sprintf("failed (exit %d)", code)
-		if signalName != "" {
-			outcome = "interrupted (" + signalName + ")"
+	if run.Code != 0 {
+		outcome = fmt.Sprintf("failed (exit %d)", run.Code)
+		if run.Signal != "" {
+			outcome = "interrupted (" + run.Signal + ")"
 		}
 	}
 	attributes := []wrkpAttribute{
-		{"source", wrkpJustSource}, {"node", node}, {"recipe", clampWrkpJust(inv.recipe)},
-		{"repo", repoName}, {"status", strconv.Itoa(code)},
-		{"duration_ms", strconv.FormatInt(duration.Milliseconds(), 10)},
+		{"source", wrkpJustSource}, {"node", node}, {"recipe", clampWrkpJust(run.Recipe)},
+		{"repo", repoName}, {"status", strconv.Itoa(run.Code)},
+		{"duration_ms", strconv.FormatInt(run.Duration.Milliseconds(), 10)},
 	}
-	if signalName != "" {
-		attributes = append(attributes, wrkpAttribute{"signal", signalName})
+	if run.Signal != "" {
+		attributes = append(attributes, wrkpAttribute{"signal", run.Signal})
 	}
 	attributes = append(attributes,
-		wrkpAttribute{"argv", clampWrkpJust(strings.Join(args, " "))},
-		wrkpAttribute{"justfile", clampWrkpJust(justfile)},
-		wrkpAttribute{"started_at", started.UTC().Format(time.RFC3339)},
+		wrkpAttribute{"argv", clampWrkpJust(strings.Join(run.Args, " "))},
+		wrkpAttribute{"justfile", clampWrkpJust(run.Justfile)},
+		wrkpAttribute{"started_at", run.Started.UTC().Format(time.RFC3339)},
 	)
-	attributes = append(attributes, load...)
-	took := duration.Round(100 * time.Millisecond).String()
-	if duration < time.Second {
-		took = duration.Round(time.Millisecond).String()
+	attributes = append(attributes, run.Load...)
+	took := run.Duration.Round(100 * time.Millisecond).String()
+	if run.Duration < time.Second {
+		took = run.Duration.Round(time.Millisecond).String()
 	}
 	summary := truncateWrkpGitSummary(fmt.Sprintf("just %s %s in %s (%s)",
-		inv.recipe, outcome, took, repoName), 512)
+		run.Recipe, outcome, took, repoName), 512)
 
 	nonce := make([]byte, 12)
 	if _, err := rand.Read(nonce); err != nil {
