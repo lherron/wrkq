@@ -16,6 +16,11 @@ target_id = "store:wrkq-db"
 target_label = "wrkq-db"
 
 [[entities.edges]]
+relation = "owns"
+target_id = "store:wrkq-search-db"
+target_label = "wrkq-search-db"
+
+[[entities.edges]]
 relation = "notifies"
 target_id = "project:agent-control-plane"
 target_label = "agent-control-plane"
@@ -27,6 +32,19 @@ name = "wrkq.db"
 value = "SQLite WAL"
 path = "internal/db/db.go"
 symbol = "Open"
+
+[[entities.edges]]
+relation = "owned-by"
+target_id = "service:wrkqd"
+target_label = "wrkqd"
+
+[[entities]]
+id = "store:wrkq-search-db"
+kind = "store"
+name = "wrkq.db.search.sqlite"
+value = "SQLite WAL, derived"
+path = "internal/search/indexdb/db.go"
+symbol = "DefaultPath"
 
 [[entities.edges]]
 relation = "owned-by"
