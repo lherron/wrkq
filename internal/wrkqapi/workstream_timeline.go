@@ -193,6 +193,30 @@ func readWorkstreamTimelineMetadata(ctx context.Context, tx *sql.Tx, uuid string
 		return err
 	}
 
+	// Results stored one per record move the fence too. Clients read their
+	// bodies through ext.listView.
+	outputs, err := tx.QueryContext(ctx, `
+		SELECT id, uuid, etag FROM ext
+		WHERE coalesce(task_uuid, container_uuid, room_uuid) = ? AND task_uuid = ?
+			AND ns = 'acp' AND kind = 'thread.output' ORDER BY id`, uuid, uuid)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = outputs.Close() }()
+	for outputs.Next() {
+		var id, extUUID string
+		var etag int64
+		if err := outputs.Scan(&id, &extUUID, &etag); err != nil {
+			return err
+		}
+		if err := encode.Encode([]any{"output", id, extUUID, etag}); err != nil {
+			return err
+		}
+	}
+	if err := outputs.Err(); err != nil {
+		return err
+	}
+
 	// Exact, thread-owned attachment IDs claimed by live thought comments.
 	// An unrelated upload or another thread's attachment cannot move this fence.
 	attachments, err := tx.QueryContext(ctx, `

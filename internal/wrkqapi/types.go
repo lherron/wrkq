@@ -580,7 +580,7 @@ type AttachmentAddBytesParams struct {
 // set; the finalizing chunk additionally carries the committed WrkqAttachment.
 // Check committed on every chunk: a repeated idempotencyKey answers committed=true
 // on the first one, and the rest must not be sent. A chunk out of order discards
-// the upload.
+// the upload, and so do 15 minutes without a new chunk.
 type WrkqAttachmentAddBytesResult struct {
 	UploadID      string          `json:"uploadId"`
 	Seq           int             `json:"seq"`

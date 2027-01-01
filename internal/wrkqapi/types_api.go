@@ -32,7 +32,7 @@ type API struct {
 	// uploads tracks in-progress chunked byte uploads (wrkq.attachment.addBytes),
 	// keyed by server-generated uploadId. Each session stages bytes into a temp
 	// file under the attach dir; finalize atomically renames into place. The mutex
-	// guards the map; per-session writes are serialized by the monotonic seq check.
+	// guards the map; each session has its own lock.
 	uploadsMu sync.Mutex
 	uploads   map[string]*attachmentUpload
 }

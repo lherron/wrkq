@@ -3,12 +3,19 @@ package wrkqapi
 import (
 	"hash"
 	"os"
+	"sync"
+	"time"
 
 	"github.com/lherron/wrkq/internal/attribution"
 )
 
 // attachmentUpload is the staged state for one chunked byte upload.
 type attachmentUpload struct {
+	// mu serializes one session's pieces with its expiry.
+	mu          sync.Mutex
+	expiry      *time.Timer
+	touched     time.Time
+	closed      bool
 	replay      *WrkqAttachment
 	replayHash  hash.Hash
 	taskUUID    string

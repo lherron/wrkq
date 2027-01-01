@@ -13,6 +13,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/lherron/wrkq/internal/attach"
@@ -237,9 +238,14 @@ func (a *API) attachmentAddBytesBegin(ctx context.Context, p AttachmentAddBytesP
 		up.file, up.tmpPath = tmpFile, tmpFile.Name()
 	}
 	uploadID := uuid.NewString()
+	up.touched = time.Now()
+	// Hold mu until the session is registered, so an early expiry finds it.
+	up.mu.Lock()
+	up.expiry = time.AfterFunc(attachmentUploadIdle, func() { a.expireUpload(uploadID, up) })
 	a.uploadsMu.Lock()
 	a.uploads[uploadID] = up
 	a.uploadsMu.Unlock()
+	up.mu.Unlock()
 
 	res, err := a.attachmentAddBytesWrite(ctx, uploadID, up, p)
 	if err != nil {
@@ -258,7 +264,7 @@ func (a *API) attachmentAddBytesContinue(ctx context.Context, p AttachmentAddByt
 	up := a.uploads[p.UploadID]
 	a.uploadsMu.Unlock()
 	if up == nil {
-		return nil, NewNotFoundError(p.UploadID, "upload")
+		return nil, newUploadGoneError(p.UploadID)
 	}
 	res, err := a.attachmentAddBytesWrite(ctx, p.UploadID, up, p)
 	if err != nil {
@@ -272,6 +278,12 @@ func (a *API) attachmentAddBytesContinue(ctx context.Context, p AttachmentAddByt
 // limit, and finalizes when the chunk is marked final. On any error it discards
 // the upload session and removes the temp file.
 func (a *API) attachmentAddBytesWrite(ctx context.Context, uploadID string, up *attachmentUpload, p AttachmentAddBytesParams) (*WrkqAttachmentAddBytesResult, error) {
+	up.mu.Lock()
+	defer up.mu.Unlock()
+	if up.closed {
+		return nil, newUploadGoneError(uploadID)
+	}
+	defer func() { up.touched = time.Now() }()
 	if p.Seq != up.nextSeq {
 		a.discardUpload(uploadID, up)
 		return nil, NewValidationError("upload chunk out of order", map[string]any{
@@ -328,10 +340,7 @@ func (a *API) attachmentAddBytesWrite(ctx context.Context, uploadID string, up *
 // with its metadata row + event, and returns the committed DTO. The session + temp
 // file are always removed.
 func (a *API) finalizeUpload(ctx context.Context, uploadID string, up *attachmentUpload) (*WrkqAttachment, error) {
-
-	a.uploadsMu.Lock()
-	delete(a.uploads, uploadID)
-	a.uploadsMu.Unlock()
+	a.closeUpload(uploadID, up)
 
 	if prior := up.replay; prior != nil {
 
@@ -408,12 +417,43 @@ func (a *API) finalizeUpload(ctx context.Context, uploadID string, up *attachmen
 	return dto, nil
 }
 
-// discardUpload tears down a failed upload session (closes + removes the temp
-// file, drops the map entry).
-func (a *API) discardUpload(uploadID string, up *attachmentUpload) {
+// attachmentUploadIdle is how long an unfinished upload waits for its next piece.
+var attachmentUploadIdle = 15 * time.Minute
+
+func newUploadGoneError(uploadID string) error {
+	return newError(CodeNotFound, fmt.Sprintf("upload %s is unknown or expired: an upload is dropped after %s without a new piece; start again from seq 0", uploadID, attachmentUploadIdle), false,
+		map[string]any{"ref": uploadID, "kind": "upload"}, nil)
+}
+
+// expireUpload drops a session that has had no new piece for the idle limit. A
+// piece that arrived while the timer was firing rearms it instead.
+func (a *API) expireUpload(uploadID string, up *attachmentUpload) {
+	up.mu.Lock()
+	defer up.mu.Unlock()
+	if up.closed {
+		return
+	}
+	if left := attachmentUploadIdle - time.Since(up.touched); left > 0 {
+		up.expiry.Reset(left)
+		return
+	}
+	a.discardUpload(uploadID, up)
+}
+
+// closeUpload ends a session: no later piece or expiry touches it. The caller
+// holds up.mu.
+func (a *API) closeUpload(uploadID string, up *attachmentUpload) {
+	up.closed = true
+	up.expiry.Stop()
 	a.uploadsMu.Lock()
 	delete(a.uploads, uploadID)
 	a.uploadsMu.Unlock()
+}
+
+// discardUpload tears down a failed or expired upload session and removes its
+// temp file. The caller holds up.mu.
+func (a *API) discardUpload(uploadID string, up *attachmentUpload) {
+	a.closeUpload(uploadID, up)
 	if up.file != nil {
 		_ = up.file.Close()
 	}

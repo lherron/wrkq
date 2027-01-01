@@ -173,6 +173,7 @@ func (a *API) ExtDelete(ctx context.Context, p ExtDeleteParams) (*ExtDeleteResul
 // accidentally consume a cursor from another population.
 type extCursor struct {
 	UUID    string `json:"u"`
+	Row     int64  `json:"r,omitempty"`
 	Filters string `json:"f"`
 }
 
@@ -187,6 +188,10 @@ func (a *API) ExtListView(ctx context.Context, p ExtListViewParams) (*WrkqExtLis
 	if limit == 0 {
 		limit = 100
 	}
+	if p.Order != "" && p.Order != "newest" {
+		return nil, extInvalid("order must be newest or omitted")
+	}
+	newest := p.Order == "newest"
 	where := []string{"1=1"}
 	args := []any{}
 	if p.Subject != nil {
@@ -194,7 +199,9 @@ func (a *API) ExtListView(ctx context.Context, p ExtListViewParams) (*WrkqExtLis
 		if err != nil {
 			return nil, err
 		}
-		where = append(where, "e."+target.Type+"_uuid=?")
+		// The coalesce expression is ext_key's leading column; the type check
+		// matters because UUIDs can repeat across tables.
+		where = append(where, "coalesce(e.task_uuid,e.container_uuid,e.room_uuid)=?", "e."+target.Type+"_uuid IS NOT NULL")
 		args = append(args, target.UUID)
 	}
 	if p.NS != "" {
@@ -222,31 +229,42 @@ func (a *API) ExtListView(ctx context.Context, p ExtListViewParams) (*WrkqExtLis
 		if err != nil || json.Unmarshal(raw, &cursor) != nil || cursor.UUID == "" || cursor.Filters != filters {
 			return nil, extInvalid("invalid cursor for extension filters")
 		}
-		where = append(where, "e.uuid>?")
-		args = append(args, cursor.UUID)
+		if newest {
+			where = append(where, "e.rowid<?")
+			args = append(args, cursor.Row)
+		} else {
+			where = append(where, "e.uuid>?")
+			args = append(args, cursor.UUID)
+		}
+	}
+	// rowid follows insertion, so it orders records created in the same instant.
+	orderBy := "e.uuid"
+	if newest {
+		orderBy = "e.rowid DESC"
 	}
 	args = append(args, limit+1)
-	query := `SELECT e.uuid,CASE WHEN e.task_uuid IS NOT NULL THEN 'task' WHEN e.container_uuid IS NOT NULL THEN 'container' ELSE 'room' END,coalesce(t.id,c.id,r.id),coalesce(t.state,c.campaign_state,r.state,''),e.ns,e.kind,e.id,e.body,e.etag,e.created_at,e.updated_at,coalesce(e.updated_by_principal_ref,''),coalesce(e.updated_by_scope_ref,'') FROM ext e LEFT JOIN tasks t ON t.uuid=e.task_uuid LEFT JOIN containers c ON c.uuid=e.container_uuid LEFT JOIN rooms r ON r.uuid=e.room_uuid WHERE ` + strings.Join(where, " AND ") + ` ORDER BY e.uuid LIMIT ?`
+	query := `SELECT e.rowid,e.uuid,CASE WHEN e.task_uuid IS NOT NULL THEN 'task' WHEN e.container_uuid IS NOT NULL THEN 'container' ELSE 'room' END,coalesce(t.id,c.id,r.id),coalesce(t.state,c.campaign_state,r.state,''),e.ns,e.kind,e.id,e.body,e.etag,e.created_at,e.updated_at,coalesce(e.updated_by_principal_ref,''),coalesce(e.updated_by_scope_ref,'') FROM ext e LEFT JOIN tasks t ON t.uuid=e.task_uuid LEFT JOIN containers c ON c.uuid=e.container_uuid LEFT JOIN rooms r ON r.uuid=e.room_uuid WHERE ` + strings.Join(where, " AND ") + ` ORDER BY ` + orderBy + ` LIMIT ?`
 	rows, err := a.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, NewInternalError(err)
 	}
 	defer func() { _ = rows.Close() }()
 	result := &WrkqExtListView{Items: []WrkqExtListItem{}}
-	lastUUID := ""
+	lastUUID, lastRow := "", int64(0)
 	for rows.Next() {
 		var uid, state string
+		var row int64
 		record := store.ExtRecord{}
-		if err := rows.Scan(&uid, &record.Subject.Type, &record.Subject.ID, &state, &record.NS, &record.Kind, &record.ID, &record.Body, &record.ETag, &record.CreatedAt, &record.UpdatedAt, &record.UpdatedByPrincipalRef, &record.UpdatedByScopeRef); err != nil {
+		if err := rows.Scan(&row, &uid, &record.Subject.Type, &record.Subject.ID, &state, &record.NS, &record.Kind, &record.ID, &record.Body, &record.ETag, &record.CreatedAt, &record.UpdatedAt, &record.UpdatedByPrincipalRef, &record.UpdatedByScopeRef); err != nil {
 			return nil, NewInternalError(err)
 		}
 		if len(result.Items) == limit {
-			encoded, _ := json.Marshal(extCursor{UUID: lastUUID, Filters: filters})
+			encoded, _ := json.Marshal(extCursor{UUID: lastUUID, Row: lastRow, Filters: filters})
 			result.NextCursor = base64.RawURLEncoding.EncodeToString(encoded)
 			break
 		}
 		result.Items = append(result.Items, WrkqExtListItem{WrkqExt: extDTO(&record), Subject: ExtSubjectRef{Type: record.Subject.Type, ID: record.Subject.ID, State: state}})
-		lastUUID = uid
+		lastUUID, lastRow = uid, row
 	}
 	if err := rows.Err(); err != nil {
 		return nil, NewInternalError(fmt.Errorf("extension list: %w", err))

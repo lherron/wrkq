@@ -1,7 +1,8 @@
 # 10. RPC and @wrkq/client
 
 wrkq and wrkf share one JSON-RPC protocol (`protocolVersion` `2026-06-30`, pinned by `protocolSchemaHash`;
-`sha256:e5418b422198ca72...` since 8475809 added `wrkq.comment.update`; it was `sha256:8bad5cda395c7005...` since
+`sha256:961682b476da48ec...` since `wrkq.ext.listView` took `order` (T-16121); `sha256:e5418b422198ca72...` from
+8475809 (`wrkq.comment.update`); it was `sha256:8bad5cda395c7005...` since
 1af571d, after six moves since `ec61561e` for typed codes, workstream coverage and reads, and container detail;
 `sha256:ec61561e0e7994d0...` since cb84f74 added `wrkq.project.setShort` and `short` (T-14699); `sha256:3f36f085...`
 from c0e607e (`failureDetail`/`dischargedBy` on `WrkqEnvelope`, T-13013); it was

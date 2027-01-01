@@ -47,6 +47,8 @@ export interface WrkqExtListViewParams {
   subjectStates?: WrkqTaskState[];
   limit?: number;
   cursor?: string;
+  /** "newest" lists the last created first. Omitted, the order is arbitrary but stable. */
+  order?: "newest";
 }
 export interface WrkqExtListView {
   items: WrkqExtListItem[];

@@ -99,7 +99,7 @@ import (
 // T-16850 adds comment.update and its request DTO.
 // T-18087 adds optional reportRequired to RoomSayParams and WrkqEnvelope.
 // T-18185 adds the derived optional pull to WrkqEnvelope.
-const pinnedProtocolSchemaHash = "sha256:72c6719fc9f7ef2a347fdd1fcf8a57f7e08b260b890f8acb60d9b70016ccfc4a"
+const pinnedProtocolSchemaHash = "sha256:961682b476da48ecb7e1bdcafa8e3f41b8d1a65ec49ae5a1eb96248b5616c7dc"
 
 func TestProtocolSchemaHashPinned(t *testing.T) {
 	if got := ProtocolSchemaHash(); got != pinnedProtocolSchemaHash {

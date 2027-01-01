@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -71,10 +72,10 @@ func (s *Store) ExtPut(attr attribution.Attribution, target ExtTarget, ns, kind,
 		}
 		now := time.Now().UTC().Format(time.RFC3339Nano)
 		// The 256-row cap guards task and room subjects against a runaway
-		// writer. Containers are long-lived and accumulate rows (one per
-		// feedback report, for example), so they are not capped.
+		// writer. Containers and workstreams are long-lived and accumulate rows
+		// (one per feedback report or thread result), so they are not capped.
 		if created {
-			if target.Type != "container" {
+			if target.Type != "container" && !strings.HasPrefix(target.ID, "W-") {
 				var count int
 				if err := tx.QueryRow("SELECT count(*) FROM ext WHERE "+column+"=?", target.UUID).Scan(&count); err != nil {
 					return err

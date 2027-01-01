@@ -35,7 +35,7 @@ type WrkqExtListItem struct {
 
 // ExtPutParams writes one record. ifMatch omitted means last write wins, 0 means
 // create only, and a positive value must match. A body holds at most 64 KiB and a
-// task or room at most 256 records; containers have no cap. A write logs an event
+// task or room at most 256 records; containers and workstreams have no cap. A write logs an event
 // without the body, sends no webhook and leaves the subject's etag alone.
 type ExtPutParams struct {
 	Subject      ExtSubject `json:"subject"`
@@ -72,7 +72,8 @@ type ExtDeleteResult struct {
 }
 
 // ExtListViewParams pages records. Limit defaults to 100, maximum 500.
-// subjectStates filters on the subject task's state.
+// subjectStates filters on the subject task's state. Order "newest" returns the
+// last created first; omitted, the order is stable but arbitrary.
 type ExtListViewParams struct {
 	Subject       *ExtSubject `json:"subject,omitempty"`
 	NS            string      `json:"ns,omitempty"`
@@ -80,6 +81,7 @@ type ExtListViewParams struct {
 	SubjectStates []string    `json:"subjectStates,omitempty"`
 	Limit         int         `json:"limit,omitempty"`
 	Cursor        string      `json:"cursor,omitempty"`
+	Order         string      `json:"order,omitempty"`
 }
 type WrkqExtListView struct {
 	Items      []WrkqExtListItem `json:"items"`
