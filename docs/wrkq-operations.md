@@ -137,8 +137,7 @@ A snapshot is the complete *task-ledger domain* (T-07498):
   archived containers and tasks, deleted-state tasks and soft-deleted comments
   included, because live rows reference them;
 - every domain column of those rows, written back verbatim on import (ids,
-  etags, timestamps, attribution, claims), except `tasks.covers`: a
-  workstream's coverage is not yet exported and restores as NULL (T-12717);
+  etags, timestamps, attribution, claims, workstream coverage);
 - friendly-id high-water marks (`meta.sequences`), so a restore never reissues
   the id of a purged row.
 

@@ -86,9 +86,8 @@ and `internal/store/` (rooms, envelopes, `envelope_send.go`, `envelope_lifecycle
   no comment was recorded."`, printed to stderr). Rooms also protect their task, resident subtasks, and owning
   container/campaign from hard purge (`b950bcb`, features 2 and 5). Driven 2026-12-21, T-17074.
 - **Reads.** `wrkc show <EN|R>`, `wrkc log <room>`, `wrkc members <room>` (`items[].memberRef`, `source`),
-  `wrkc ls` (a bare JSON array of rooms), and `hide`/`unhide`, `join`/`leave`/`invite`. `wrkc ack` is labelled
-  operator-only, but the daemon doesn't enforce it: an agent scope acked an envelope (`terminalActor: agent:cody`).
-  Product task T-10358 (2026-10-05, T-10349 `06-rooms/drive.txt`; still reproduces at 401c525, 2026-11-09).
+  `wrkc ls` (a bare JSON array of rooms), and `hide`/`unhide`, `join`/`leave`/`invite`. `wrkc ack` is meant
+  for operators and the help says nothing enforces that: the actor is recorded (`terminalActor: agent:cody`).
 - **Wait for the reply.** `wrkc say ... --wait --timeout 20s` parks on `wrkq.commit.wait` (feature 1) and returns
   when the addressee's reply lands (about 2 s after it here), with both envelopes `acked`. A timeout prints `wrkc say
   --wait ended timeout; still open: EN-<n>` and exits 1, with no `-32603` in the request log. Driven 2026-11-09,
@@ -207,7 +206,7 @@ know you owe.
 Driven 2026-12-21 on wv `t-17074` (T-17074 upkeep) with installed c895f14: `var/wrkq-artifacts/T-17074/06-rooms/drive.txt`
 (the T-16549 replay plus W52 drift drives for 2785a49 duplicate `--idempotency-key` `WRKQ_CONFLICT`, `--record` notice
 on taskless room, atomic defer/re-defer in `04-claims-promises/drive.txt`, and 61c5710 `wrkq.envelope.memberPage`).
-T-10358 and T-14443 still reproduce at c895f14. Live inbox read: `live/reads.txt`.
+T-14443 still reproduces at c895f14. Live inbox read: `live/reads.txt`.
 
 Verified 2026-12-28 on installed `73e108d`. See `var/wrkq-artifacts/T-17843/`
 under `06-rooms/drive.txt` and `redrive/06-rooms/drive.txt`.

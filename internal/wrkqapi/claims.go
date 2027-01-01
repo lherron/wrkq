@@ -11,6 +11,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"time"
 
@@ -147,7 +148,7 @@ func (a *API) TaskClaimValidate(ctx context.Context, p TaskClaimValidateParams) 
 		return nil, NewInternalError(err)
 	}
 	if parsedScope.TaskID != row.taskID || !claimMatches(row, attr.PrincipalRef, attr.ScopeRef, nodeID, p.ClaimGeneration, p.ClaimToken) {
-		return nil, NewClaimSupersededError(claimHolderData(row))
+		return nil, claimRefusal(row, attr.PrincipalRef, attr.ScopeRef, nodeID, p.ClaimGeneration)
 	}
 	return claimProjection(row), nil
 }
@@ -192,7 +193,7 @@ func (a *API) TaskRelease(ctx context.Context, p TaskReleaseParams) (*WrkqTaskCl
 		return nil, NewValidationError("task is not claimed", map[string]any{"task": row.taskID})
 	}
 	if !p.Force && !claimMatches(row, attr.PrincipalRef, claimScope, nodeID, p.ClaimGeneration, p.ClaimToken) {
-		return nil, NewClaimSupersededError(claimHolderData(row))
+		return nil, claimRefusal(row, attr.PrincipalRef, claimScope, nodeID, p.ClaimGeneration)
 	}
 	prior := claimProjection(row)
 	if _, err := tx.Exec(`
@@ -291,6 +292,18 @@ func claimMatches(row taskClaimRow, principalRef, scopeRef, nodeID string, gener
 	got := []byte(hashClaimToken(token))
 	want := []byte(row.claimTokenHash.String)
 	return len(got) == len(want) && subtle.ConstantTimeCompare(got, want) == 1
+}
+
+// claimRefusal explains a failed claimMatches. The code is the same either way;
+// the message tells a holder who sent no valid token apart from a takeover.
+func claimRefusal(row taskClaimRow, principalRef, scopeRef, nodeID string, generation int64) *DomainError {
+	refusal := NewClaimSupersededError(claimHolderData(row))
+	if row.claimedBy.String == principalRef && row.claimedNode.String == nodeID &&
+		(scopeRef == "" || row.claimedScope.String == scopeRef) &&
+		(generation == 0 || row.generation == generation) {
+		refusal.message = fmt.Sprintf("you hold this claim, but its token is missing or wrong: pass the claim token and generation %d, or force-release the claim", row.generation)
+	}
+	return refusal
 }
 
 func claimHolderData(row taskClaimRow) map[string]any {

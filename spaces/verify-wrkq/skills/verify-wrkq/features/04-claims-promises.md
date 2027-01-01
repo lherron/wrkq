@@ -24,12 +24,12 @@ It is renewed, resolved or abandoned after review. Code: `internal/rpccli/claim.
   `task` (d1e7b9c; driven 2026-11-16, T-13642).
   `--take-over` supersedes and bumps the generation.
 - **Release.** `wrkq release <task> --scope ... --claim-token ... --claim-generation N`, run as the holder's
-  principal. A superseded holder is refused (`claim_superseded: ...`), and so is a token that doesn't match the
-  current claim, with the same message. Release prints the prior claim, records `task.claim_released`, and leaves
+  principal. A superseded holder is refused (`claim_superseded: ...`), and so is the holder with a missing or
+  wrong token (same code, message `you hold this claim, but its token is missing or wrong`). Release prints the prior claim, records `task.claim_released`, and leaves
   the task state as it is. A holder re-claiming its own task is refused `already_claimed`. `--force` is the operator path.
   Releasing a task nobody holds is refused `task is not claimed` (`--json` code `WRKQ_VALIDATION`; T-12766).
 - **Updating a claimed task.** A `set` on a claimed task needs the holder's credentials, or it is refused
-  `claim_superseded: holder=...`: `WRKQ_CLAIM_TOKEN=<token> WRKQ_CLAIM_GENERATION=<n> AGENT_SCOPE_REF=<claim scope>
+  (`claim_superseded: holder=...`, or the missing-token message above for the holder): `WRKQ_CLAIM_TOKEN=<token> WRKQ_CLAIM_GENERATION=<n> AGENT_SCOPE_REF=<claim scope>
   wrkq set <task> --state completed --as agent:<holder>` succeeds. A raw `wrkq.task.update` with an `idempotencyKey`
   replays its first result even after a takeover moved the generation (a30b776), and a changed request under the
   key is `WRKQ_CONFLICT`. RPC-only `wrkq.task.claimValidate {task, principalRef, scope, claimGeneration,

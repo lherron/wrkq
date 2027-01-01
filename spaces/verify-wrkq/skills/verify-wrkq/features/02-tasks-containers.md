@@ -63,8 +63,7 @@ its cascade, named subtasks, relations, subject extensions (`wrkq ext`), workstr
   is a no-op success. Covers on any other kind refuse `covers_requires_workstream`, and a missing covered task is
   `task not found`. A workstream can't be a named subtask (`WRKQ_VALIDATION` "workstream cannot be a named subtask"),
   can't be claimed (`WRKQ_WORKSTREAM_NOT_CLAIMABLE`, feature 4), lists in `find --type t --kind workstream` (the
-  `--kind` help text doesn't name `workstream` yet; `set --kind` help still offers it), and its `covers` is lost by
-  `state export` (T-12717, feature 1). Driven 2026-11-16, T-13642.
+  `--kind` help text doesn't name `workstream` yet; `set --kind` help still offers it). Driven 2026-11-16, T-13642.
 - **Workstream coverage writes** (563ca91; RPC and `@wrkq/client` only, no CLI verb). `wrkq.task.createLinked
   {workstreamId, idempotencyKey, ...create}` creates a task and appends it to the workstream's `covers.tasks` in one
   transaction; `wrkq.workstream.linkTask {workstreamId, taskId, idempotencyKey}` appends an existing `T-` task or named

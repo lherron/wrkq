@@ -34,7 +34,7 @@ func transitionCmd() *cobra.Command {
 	}
 	cmd.Flags().Int64Var(&expectRevision, "expect-revision", 0, "Expected workflow revision")
 	cmd.Flags().StringVar(&idempotencyKey, "idempotency-key", "", "Idempotency key")
-	cmd.Flags().BoolVar(&runChecks, "run-checks", false, "Run transition checks before committing")
+	cmd.Flags().BoolVar(&runChecks, "run-checks", false, "Run transition checks before committing. Each run mints new check ids, so repeating the command with its --idempotency-key is refused; replay with --check <id> instead")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "Validate without committing")
 	cmd.Flags().StringArrayVar(&checks, "check", nil, "Check run id")
 	return cmd

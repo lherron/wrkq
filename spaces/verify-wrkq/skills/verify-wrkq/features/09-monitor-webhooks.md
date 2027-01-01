@@ -20,7 +20,7 @@ downward) or global, on the internal root. Code: `internal/rpccli/monitor.go`, `
 - **monitor watch.** `wrkq monitor watch [TASK...] [--state-only] [--until ...] [--raw] [--since <event id>]
   [--timeout D]` streams events. `--raw` gives event-log rows (`id`, `event_type`, `resource_id`, `principal_ref`,
   `scope_ref`, `payload` as a JSON string, so use `fromjson`). Without `--since` it **replays the whole log from
-  event 1**, and it ignores task selectors (`monitor watch T-99999 --raw` still streams every event). Every watch
+  event 1**, and it refuses task selectors (exit 2). Every watch
   ends with a `{"type":"wrkq.monitor.terminal",...}` row. A watch without `--until` that runs out of time exits 0
   (`result: timeout`). `--stall-after D` ends a wait or a watch after D with no new events, with or without
   `--until`: `monitor wait` reports `result: stall` and exits 1 (`Error: monitor wait ended: stall`), a watch without
@@ -37,7 +37,7 @@ downward) or global, on the internal root. Code: `internal/rpccli/monitor.go`, `
   `envelope`/`envelope.*`/`room`/`room.*`/`collaboration`, or an exact event name (an unknown name such as
   `nope.event` is accepted, rc 0). `container set --help` lists all five classes and each one's placeholders. A bare
   `/bare/{ticket_id}` URL also gets `envelope.created` and `promise.created`, POSTed to the **literal**
-  `/bare/%7Bticket_id%7D`: the placeholder doesn't expand for those families (product task T-14444). Use
+  `/bare/%7Bticket_id%7D`: the placeholder doesn't expand for those families, as the help says. Use
   `{envelope_id}` with `collaboration` and `{promise_id}` with `promise` (`/env/EN-<n>`, `/pr/PR-<n>`). A standalone or
   detached promise (no task or container) sends no webhook, not even to a global webhook (`container set --help`,
   08b1cbd). Driven 2026-11-23, T-14442; help check driven 2026-12-21, T-17074.

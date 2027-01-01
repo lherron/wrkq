@@ -2,7 +2,7 @@ package rpccli
 
 // wrkc_envelope.go — the envelope verbs that act on obligations rather than
 // rooms: list your own (inbox) and the notes sent to you (notes), pause one
-// (defer), take back unpresented mail (withdraw), and the operator-only ack.
+// (defer), take back unpresented mail (withdraw), and the operator ack.
 
 import (
 	"errors"
@@ -253,9 +253,10 @@ func newWrkcAckCmd() *cobra.Command {
 	var output promiseOutputFlags
 	cmd := &cobra.Command{
 		Use:   "ack <EN-xxxxx>...",
-		Short: "Operator-only: clear envelopes without replying",
-		Long: `Clear envelopes without replying. This is an OPERATOR verb, intended for a human
-principal (wrkc ack EN-00042 --as agent:lance) discharging an obligation by hand.
+		Short: "Clear envelopes without replying (for operators; agents reply or defer)",
+		Long: `Clear envelopes without replying. This verb is meant for a human
+operator (wrkc ack EN-00042 --as agent:lance) discharging an obligation by hand.
+Nothing enforces that: the daemon records whoever acks as the terminal actor.
 A failed envelope is terminal and ack refuses it.
 
 Agents do not ack: for an agent the reply IS the ack. If you are an agent and you

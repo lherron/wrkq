@@ -43,7 +43,9 @@ func (s *Service) InstallTemplateContent(data []byte, actor string, catalog *Hoo
 // immutable same-id/version-hash-mismatch rejection (supersede=false).
 func (s *Service) installTemplateCanonical(tpl *Template, canonical []byte, hash, actor string, catalog *HookCatalog, supersede bool) (map[string]interface{}, error) {
 	if errs := ValidateTemplate(tpl, canonical, catalog); len(errs) > 0 {
-		return nil, fmt.Errorf("invalid template: %s", strings.Join(errs, "; "))
+		// Coded here: a listed task state such as "blocked" would otherwise be
+		// read as a blocked transition.
+		return nil, validationError("template", "invalid template: "+strings.Join(errs, "; "), "", nil, "")
 	}
 	catalogCanonical, catalogHash, err := canonicalHookCatalog(catalog)
 	if err != nil {

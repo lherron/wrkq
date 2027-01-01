@@ -198,6 +198,9 @@ func formatClaimRPCError(err error) error {
 	case "WRKQ_ALREADY_CLAIMED":
 		return rewordRefusal(rpcErr, "already_claimed: holder=%s node=%s scope=%s generation=%d", data.ClaimedBy, data.ClaimedNode, data.ClaimedScope, data.ClaimGeneration)
 	case "WRKQ_CLAIM_SUPERSEDED":
+		if rpcErr.Message != "claim_superseded" {
+			return rewordRefusal(rpcErr, "%s (WRKQ_CLAIM_TOKEN, WRKQ_CLAIM_GENERATION)", rpcErr.Message)
+		}
 		return rewordRefusal(rpcErr, "claim_superseded: holder=%s node=%s scope=%s generation=%d", data.ClaimedBy, data.ClaimedNode, data.ClaimedScope, data.ClaimGeneration)
 	case "WRKQ_WRONG_STATE":
 		return rewordRefusal(rpcErr, "wrong_state: %s", data.State)

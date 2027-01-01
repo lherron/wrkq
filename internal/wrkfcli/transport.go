@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/lherron/wrkq/internal/attribution"
 	"github.com/lherron/wrkq/internal/config"
 	workrpcclient "github.com/lherron/wrkq/pkg/client"
 	"github.com/spf13/cobra"
@@ -27,6 +28,9 @@ func withTransport(fn func(*app, *cobra.Command, []string) error) func(*cobra.Co
 			return err
 		}
 		defer closeTransport()
+		if cfg.RemoteEndpoint != "" {
+			cmd.SetContext(attribution.WithCallerPrincipal(cmd.Context(), principalRef))
+		}
 		a := &app{
 			principalRef: principalRef,
 			role:         roleDefault(),

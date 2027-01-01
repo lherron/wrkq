@@ -102,11 +102,7 @@ T-10349 `08-workflows/drive.txt`).
 - Template validation and installation reject unknown effect placeholders (including nested data) and
   invalid literal `set_task_state` values in transition and suspension effects. Known placeholders remain
   subject to runtime context/state checks (2026-10-26, T-11953 `08-workflows/drive.txt`).
-- **An invalid literal `set_task_state` install is misreported.** `validate` names the bad state, but `install`
-  refuses it as `WRKF_TRANSITION_BLOCKED "transition is blocked"`: wrkfapi's error fallback matches the word
-  `blocked` in the list of valid states. An unknown placeholder is correctly `WRKF_VALIDATION`. Read `validate`
-  for the reason. Product task T-12313 (2026-11-02, T-12309 `08-workflows/drive.txt`; also in T-11953's drive;
-  replay identical at 401c525, 2026-11-09).
+- **Installing an invalid template is `WRKF_VALIDATION`** with the same reasons `validate` gives.
 
 - **The workflow's closed state doesn't change the task's state.** After the workflow closed `completed`,
   `wrkq cat` still said `state: open` (2026-10-05, T-10298 `08-workflows/drive.txt`). Task state and workflow
@@ -126,12 +122,9 @@ T-10349 `08-workflows/drive.txt`).
 - **A keyed `--run-checks` command doesn't replay.** Repeating the same `transition ... --idempotency-key K` returns the
   stored result, but with `--run-checks` the repeat runs the hook again, mints a new `chk_` id and is refused
   `WRKF_IDEMPOTENCY_MISMATCH`, because the request hash covers the check ids. Nothing commits twice. To read the stored
-  result, pass the original run: `--check chk_<n> --idempotency-key K`. Product task T-16551 (2026-12-14, T-16549
-  `08-workflows/drive.txt`).
-- **`wrkf ledger append` over `rpc://` is refused even with `--principal-ref`** (`requires an explicit canonical
-  agent:<id> principal`). The same call in local mode succeeds. The wrkf remote transport doesn't send the
-  principal. Product task T-10357 (still reproduces at 401c525, 2026-11-09; `ledger append` also needs
-  `--about`, or it refuses `--task, --kind, --about, and --body are required` first).
+  result, pass the original run: `--check chk_<n> --idempotency-key K`. The flag's help says so.
+- **`wrkf ledger append`** needs `--task`, `--kind`, `--about` and `--body`, and stamps `writtenBy` from
+  `--principal-ref` in local and `rpc://` mode.
 - A remote client can't pass `--hook-catalog`. The catalog belongs to the canonical node, and `@wrkq/client`
   throws `hookCatalogPath is local-only` in remote mode. The wrkf CLI refuses with `--hook-catalog is local-only;
   hook catalog is canonical-node configuration in remote mode`.
@@ -149,8 +142,7 @@ transition.
 Driven 2026-12-21 on wv `t-17074` (T-17074 upkeep) with installed c895f14:
 `var/wrkq-artifacts/T-17074/08-workflows/drive.txt`, the T-16549 replay plus W52 drift drives for 8b5446b (duplicate
 non-supersede attach `WRKF_VALIDATION`, `requiresNoActiveRun` `active_run` blocker on `wv_flow_guard@1`, and
-`wrkf.action.start` dual-selector mismatch `WRKF_VALIDATION`). T-10357, T-12313 and T-16551 still reproduce at
-c895f14. `wrkf watch` parks on `wrkq.commit.wait`, so a daemon stop answers it through feature 1's drain. Live reads:
+`wrkf.action.start` dual-selector mismatch `WRKF_VALIDATION`). `wrkf watch` parks on `wrkq.commit.wait`, so a daemon stop answers it through feature 1's drain. Live reads:
 `wrkf workflow list --json` and `scripts/check-wrkf-adoption.sh` in `live/reads.txt`.
 
 T-12376 candidate metadata-closure drive, 2026-11-04Z:

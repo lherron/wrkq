@@ -129,6 +129,7 @@ type TaskEntry struct {
 	RequesterScopeRef     *string `json:"requester_scope_ref,omitempty"`
 	Meta                  *string `json:"meta,omitempty"`
 	Outcome               *string `json:"outcome,omitempty"`
+	Covers                *string `json:"covers,omitempty"`
 	CPProjectID           *string `json:"cp_project_id,omitempty"`
 	CPRunID               *string `json:"cp_run_id,omitempty"`
 	CPSessionID           *string `json:"cp_session_id,omitempty"`

@@ -98,8 +98,8 @@ the store's lifecycle: `init`, `migrate`, `doctor`, `db`, `state`, `attach`. Cod
   serving scratch store. `wrkqadm config doctor` prints the effective DB, attachment dir, project root and
   principal, with the source of each. `wrkqadm db snapshot --out F [--json]` takes an online-backup copy.
   `wrkqadm state export --out F` writes the canonical task-ledger JSON snapshot (containers, tasks, comments,
-  promises, links; not rooms, handoffs, workflows, events or `ext` rows; a workstream's `covers` exports as null,
-  product task T-12717, reproduced 2026-11-09 T-12762; a workstream row exports under its `W-` id and the export
+  promises, links; not rooms, handoffs, workflows, events or `ext` rows; a workstream's `covers` round-trips
+  since 2027-01; a workstream row exports under its `W-` id and the export
   still verifies canonical, 2026-11-16 T-13642), and `state verify F` checks the file is
   byte-identical to the canonical encoding of its content: a `state export --no-canonical` file or a `jq -S`
   reformat fails `✗ snapshot is not canonical: difference at byte N`, exit 4 (8bc0075; before it, every

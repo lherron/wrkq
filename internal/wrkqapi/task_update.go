@@ -164,7 +164,7 @@ func (a *API) taskUpdateTx(ctx context.Context, p TaskUpdateParams, attr attribu
 				return NewNodeIdentityError()
 			}
 			if !claimMatches(row, attr.PrincipalRef, p.ClaimScope, nodeID, p.ClaimGeneration, p.ClaimToken) {
-				return NewClaimSupersededError(claimHolderData(row))
+				return claimRefusal(row, attr.PrincipalRef, p.ClaimScope, nodeID, p.ClaimGeneration)
 			}
 			return nil
 		}

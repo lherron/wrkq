@@ -603,9 +603,9 @@ func importTasks(tx *sql.Tx, snap *Snapshot) error {
 		                   sdk_session_id, run_status,
 		                   claimed_by_principal_ref, claimed_scope_ref, claimed_node, claimed_at,
 		                   claim_token_hash, claim_generation,
-		                   requester_principal_ref, requester_scope_ref)
+		                   requester_principal_ref, requester_scope_ref, covers)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-		        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`)
 	if err != nil {
 		return err
@@ -647,7 +647,8 @@ func importTasks(tx *sql.Tx, snap *Snapshot) error {
 			nullableSnapshotPointer(t.ClaimedByPrincipalRef), nullableSnapshotPointer(t.ClaimedScopeRef),
 			nullableSnapshotPointer(t.ClaimedNode), nullableSnapshotPointer(t.ClaimedAt),
 			nullableSnapshotPointer(t.ClaimTokenHash), t.ClaimGeneration,
-			nullableSnapshotPointer(t.RequesterPrincipalRef), nullableSnapshotPointer(t.RequesterScopeRef)); err != nil {
+			nullableSnapshotPointer(t.RequesterPrincipalRef), nullableSnapshotPointer(t.RequesterScopeRef),
+			nullableSnapshotPointer(t.Covers)); err != nil {
 			return fmt.Errorf("failed to import task %s: %w", uuid, err)
 		}
 	}

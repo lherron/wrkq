@@ -343,7 +343,7 @@ func exportTasks(db *sql.DB, snap *Snapshot) error {
 		       sdk_session_id, run_status,
 		       claimed_by_principal_ref, claimed_scope_ref, claimed_node, claimed_at,
 		       claim_token_hash, claim_generation,
-		       requester_principal_ref, requester_scope_ref
+		       requester_principal_ref, requester_scope_ref, covers
 		FROM tasks
 		ORDER BY uuid
 	`)
@@ -361,7 +361,7 @@ func exportTasks(db *sql.DB, snap *Snapshot) error {
 		var workflowPreset, phase, riskClass sql.NullString
 		var presetVersion sql.NullInt64
 		var assignee, meta, outcome sql.NullString
-		var requesterPrincipal, requesterScope sql.NullString
+		var requesterPrincipal, requesterScope, covers sql.NullString
 		var deletedAt, deletedByPrincipal, deletedByScope sql.NullString
 		var createdByPrincipal, createdByScope, updatedByPrincipal, updatedByScope sql.NullString
 		var cpProject, cpRun, cpSession, cpWorkItem, sdkSession, runStatus sql.NullString
@@ -379,7 +379,7 @@ func exportTasks(db *sql.DB, snap *Snapshot) error {
 			&cpProject, &cpRun, &cpSession, &cpWorkItem, &sdkSession, &runStatus,
 			&claimedBy, &claimedScope, &claimedNode, &claimedAt,
 			&claimTokenHash, &entry.ClaimGeneration,
-			&requesterPrincipal, &requesterScope); err != nil {
+			&requesterPrincipal, &requesterScope, &covers); err != nil {
 			return err
 		}
 
@@ -420,6 +420,7 @@ func exportTasks(db *sql.DB, snap *Snapshot) error {
 		entry.RequesterScopeRef = snapshotNullString(requesterScope)
 		entry.Meta = snapshotNullString(meta)
 		entry.Outcome = snapshotNullString(outcome)
+		entry.Covers = snapshotNullString(covers)
 		entry.DeletedAt = snapshotNullString(deletedAt)
 		entry.DeletedByPrincipalRef = snapshotNullString(deletedByPrincipal)
 		entry.DeletedByScopeRef = snapshotNullString(deletedByScope)

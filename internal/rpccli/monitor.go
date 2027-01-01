@@ -181,6 +181,9 @@ Invalid selectors fail with exit code 2 before any streaming.
 			// Its clocks end the follow with the same terminal line and exit 0 as
 			// a bounded follow with no --until (T-10234).
 			if raw {
+				if len(args) > 0 {
+					return monitorUsageError(errOut, fmt.Errorf("--raw streams the whole log and takes no selectors; drop --raw to follow %s", strings.Join(args, " ")))
+				}
 				result, err := watchTailLoop(cmd.Context(), tr, out, since, timeout, stallAfter)
 				if err != nil {
 					return err
@@ -598,34 +601,21 @@ func monitorInitialCursor(ctx context.Context, tr Transport, opts monitorStreamO
 	return opts.startCursor, nil
 }
 
-// monitorHighWater returns the current MAX(event_log.id) by reading a zero-cursor
-// tail page's high_water (the tail returns the last scanned id). An empty log
-// yields 0. Used to start a --until stream from "now" so only NEW events emit.
+// monitorHighWater returns the current MAX(event_log.id), which the tail reports
+// as head on every page. An empty log yields 0. Used to start a stream from
+// "now" so only NEW events emit.
 func monitorHighWater(ctx context.Context, tr Transport) (int64, error) {
-	// A bounded page from cursor 0 advances high_water to the last scanned id; for
-	// the high-water "start from now" we want the absolute MAX. Page forward until a
-	// short page (fewer than the cap) is returned.
-	cursor := int64(0)
-	for {
-		raw, err := tr.Call(ctx, "wrkq.history.tailView", map[string]any{"cursor": cursor})
-		if err != nil {
-			return 0, monitorStripError(err)
-		}
-		var res struct {
-			Items     []json.RawMessage `json:"items"`
-			HighWater int64             `json:"high_water"`
-		}
-		if jerr := json.Unmarshal(raw, &res); jerr != nil {
-			return 0, jerr
-		}
-		if res.HighWater <= cursor {
-			return res.HighWater, nil
-		}
-		cursor = res.HighWater
-		if len(res.Items) == 0 {
-			return cursor, nil
-		}
+	raw, err := tr.Call(ctx, "wrkq.history.tailView", map[string]any{"cursor": 0, "limit": 1})
+	if err != nil {
+		return 0, monitorStripError(err)
 	}
+	var res struct {
+		Head int64 `json:"head"`
+	}
+	if err := json.Unmarshal(raw, &res); err != nil {
+		return 0, err
+	}
+	return res.Head, nil
 }
 
 // cursorForLastEvents resolves the start cursor for `--last N` by asking the
