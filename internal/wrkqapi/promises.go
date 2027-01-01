@@ -500,10 +500,8 @@ func (a *API) promiseDTO(ctx context.Context, promise *domain.Promise) (*WrkqPro
 	}
 	if promise.SubjectTaskUUID != nil {
 		ref := &WrkqPromiseSubjectRef{Type: "task", UUID: *promise.SubjectTaskUUID}
-		err := a.db.QueryRowContext(ctx, `
-			SELECT t.id, COALESCE(tp.path, t.slug)
-			  FROM tasks t LEFT JOIN v_task_paths tp ON tp.uuid = t.uuid
-			 WHERE t.uuid = ?`, *promise.SubjectTaskUUID).Scan(&ref.ID, &ref.Path)
+		err := a.db.QueryRowContext(ctx, timelineTaskPaths(
+			"SELECT t.id, COALESCE(TASK_PATH(t), t.slug) FROM tasks t WHERE t.uuid = ?"), *promise.SubjectTaskUUID).Scan(&ref.ID, &ref.Path)
 		if err != nil {
 			if err == sql.ErrNoRows {
 				return nil, NewNotFoundError(*promise.SubjectTaskUUID, "promise subject task")
@@ -514,10 +512,17 @@ func (a *API) promiseDTO(ctx context.Context, promise *domain.Promise) (*WrkqPro
 	}
 	if promise.SubjectContainerUUID != nil {
 		ref := &WrkqPromiseSubjectRef{Type: "container", UUID: *promise.SubjectContainerUUID}
+		// Walked up from the container: joining v_container_paths builds every path.
 		err := a.db.QueryRowContext(ctx, `
-			SELECT c.id, COALESCE(v.path, c.slug)
-			  FROM containers c LEFT JOIN v_container_paths v ON v.uuid = c.uuid
-			 WHERE c.uuid = ?`, *promise.SubjectContainerUUID).Scan(&ref.ID, &ref.Path)
+			WITH RECURSIVE up(parent_uuid, path) AS (
+			  SELECT parent_uuid, slug FROM containers WHERE uuid = ?1
+			  UNION ALL
+			  SELECT c.parent_uuid, c.slug || '/' || up.path
+			    FROM up JOIN containers c ON c.uuid = up.parent_uuid
+			   WHERE up.parent_uuid <> ?2
+			)
+			SELECT c.id, COALESCE((SELECT path FROM up WHERE parent_uuid = ?2), c.slug)
+			  FROM containers c WHERE c.uuid = ?1`, *promise.SubjectContainerUUID, domain.RootContainerUUID).Scan(&ref.ID, &ref.Path)
 		if err != nil {
 			if err == sql.ErrNoRows {
 				return nil, NewNotFoundError(*promise.SubjectContainerUUID, "promise subject container")

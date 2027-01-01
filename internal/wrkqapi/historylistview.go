@@ -12,7 +12,6 @@ import (
 	"github.com/lherron/wrkq/internal/cursor"
 	"github.com/lherron/wrkq/internal/id"
 	"github.com/lherron/wrkq/internal/selectors"
-	"github.com/lherron/wrkq/internal/taskfamily"
 )
 
 // HistoryListView reproduces legacy `wrkq log` byte-for-byte: the same resource
@@ -118,6 +117,47 @@ func (a *API) resolveLogResource(ctx context.Context, target string) (string, st
 	return "", "", NewValidationError(fmt.Sprintf("resource not found: %s", target), nil)
 }
 
+// taskHistoryEventIDs selects the event ids of a task, its named subtasks, and
+// their comments and envelopes. It starts from the task and seeks
+// event_log_resource_idx: testing each log row for membership instead walks the
+// whole log whenever a task has fewer events than the page. CROSS JOIN fixes that
+// order, which SQLite otherwise reverses.
+//
+// The last two arms find events of comments that no longer exist. A purge records
+// comment.purged with the task's id. Comments removed before purges were recorded
+// have only their own events, all between the task's creation and the log's first
+// comment.purged, so that range is empty for any newer task.
+const taskHistoryEventIDs = `
+	WITH family(uuid, id) AS MATERIALIZED (
+	  SELECT uuid, id FROM tasks WHERE uuid = ? OR subtask_owner_uuid = ?
+	), names(name) AS MATERIALIZED (
+	  SELECT uuid FROM family UNION SELECT id FROM family
+	)
+	SELECT e.id FROM family f
+	  CROSS JOIN event_log e ON e.resource_type = 'task' AND e.resource_uuid = f.uuid
+	UNION ALL
+	SELECT e.id FROM family f
+	  CROSS JOIN envelopes n ON n.task_uuid = f.uuid
+	  CROSS JOIN event_log e ON e.resource_type = 'envelope' AND e.resource_uuid = n.uuid
+	UNION ALL
+	SELECT e.id FROM family f
+	  CROSS JOIN comments c ON c.task_uuid = f.uuid
+	  CROSS JOIN event_log e ON e.resource_type = 'comment' AND e.resource_uuid = c.uuid
+	UNION ALL
+	SELECT e.id FROM event_log purged
+	  CROSS JOIN event_log e ON e.resource_type = 'comment' AND e.resource_uuid = purged.resource_uuid
+	 WHERE purged.event_type = 'comment.purged'
+	   AND json_extract(purged.payload, '$.task_id') IN (SELECT name FROM names)
+	   AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.uuid = purged.resource_uuid)
+	UNION ALL
+	SELECT e.id FROM event_log e
+	 WHERE e.id >= (SELECT COALESCE(MIN(created.id), 0) FROM family f
+	                  CROSS JOIN event_log created ON created.resource_type = 'task' AND created.resource_uuid = f.uuid)
+	   AND e.id < (SELECT MIN(id) FROM event_log WHERE event_type = 'comment.purged')
+	   AND e.resource_type = 'comment'
+	   AND json_extract(e.payload, '$.task_id') IN (SELECT name FROM names)
+	   AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.uuid = e.resource_uuid)`
+
 // queryLogEventLog reproduces legacy queryEventLog: cursor.Apply over e.id DESC,
 // since/until time filters with legacy error text, limit+1 hasMore detection, and
 // the LEFT JOIN to actors for slug/id. Server default limit = 50 (0 = unlimited)
@@ -145,8 +185,8 @@ func (a *API) queryLogEventLog(ctx context.Context, resourceUUID, resourceType s
 	`
 	args := []any{resourceUUID, resourceType}
 	if resourceType == "task" {
-		query = query[:strings.Index(query, "WHERE e.resource_uuid")] + "WHERE ((e.resource_type='task' AND " + taskfamily.Filter("e.resource_uuid") + ") OR (e.resource_type='comment' AND " + taskfamily.Filter("COALESCE((SELECT task_uuid FROM comments WHERE uuid=e.resource_uuid),(SELECT uuid FROM tasks WHERE uuid=json_extract(e.payload,'$.task_id') OR id=json_extract(e.payload,'$.task_id')))") + ") OR (e.resource_type='envelope' AND " + taskfamily.Filter("(SELECT task_uuid FROM envelopes WHERE uuid=e.resource_uuid)") + "))"
-		args = []any{resourceUUID, resourceUUID, resourceUUID, resourceUUID, resourceUUID, resourceUUID}
+		query = query[:strings.Index(query, "WHERE e.resource_uuid")] + "WHERE e.id IN (" + taskHistoryEventIDs + ")"
+		args = []any{resourceUUID, resourceUUID}
 	}
 
 	if p.Since != "" {
