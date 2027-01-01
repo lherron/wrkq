@@ -11,10 +11,20 @@ import (
 
 var trackedDocs = []string{
 	"AGENTS.md",
-	"internal/search/README.md",
-	"docs/wrkf-rpc.md",
+	"README.md",
+	"architecture/INVARIANTS.md",
+	"docs/README.md",
 	"docs/change-validation.md",
+	"docs/project-guarantees.md",
+	"docs/rule-template.md",
+	"docs/wrkf-rpc.md",
+	"docs/wrkq-concepts.md",
+	"docs/wrkq-operations.md",
 	"internal/rpccli/embedded/WRKQ-USAGE.md",
+	"internal/search/README.md",
+	"packages/client/README.md",
+	"pkg/client/README.md",
+	"tools/hooks/README.md",
 }
 
 func main() {

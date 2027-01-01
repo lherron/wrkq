@@ -5,6 +5,7 @@ import (
 	"bufio"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -18,10 +19,11 @@ type Violation struct {
 	Message string // full diagnostic
 }
 
-// Check scans each doc (repo-relative path) under root, extracts repo-relative
-// references, and returns one Violation per reference that does NOT resolve to an
-// existing file/dir under root. External URLs (http/https/mailto) and pure #anchors
-// are skipped.
+// Check scans each doc (repo-relative path) under root and returns one Violation
+// per reference that does NOT resolve to an existing file/dir. Markdown links and
+// reference definitions resolve from the doc's own directory, as they render;
+// @path references and inline code paths resolve from root. External URLs
+// (http/https/mailto) and pure #anchors are skipped.
 func Check(root string, docs []string) ([]Violation, error) {
 	var violations []Violation
 	for _, doc := range docs {
@@ -36,16 +38,19 @@ func Check(root string, docs []string) ([]Violation, error) {
 		for scanner.Scan() {
 			lineNo++
 			for _, ref := range extractRefs(scanner.Text()) {
-				normalized, ok := normalizeRef(ref)
+				normalized, ok := normalizeRef(ref.text)
 				if !ok {
 					continue
+				}
+				if ref.fromPage && !strings.HasPrefix(normalized, "/") {
+					normalized = path.Join(path.Dir(filepath.ToSlash(doc)), normalized)
 				}
 				if !existsUnderRoot(root, normalized) {
 					violations = append(violations, Violation{
 						Doc:     filepath.ToSlash(doc),
 						Line:    lineNo,
-						Ref:     ref,
-						Message: diagnosticMessage(doc, lineNo, ref, normalized),
+						Ref:     ref.text,
+						Message: diagnosticMessage(doc, lineNo, ref.text, normalized),
 					})
 				}
 			}
@@ -63,6 +68,7 @@ func Check(root string, docs []string) ([]Violation, error) {
 
 var (
 	markdownLinkRE = regexp.MustCompile(`!?\[[^\]]*\]\(([^)\s]+)(?:\s+[^)]*)?\)`)
+	linkDefRE      = regexp.MustCompile(`^ {0,3}\[[^\]^][^\]]*\]:\s*(\S+)`)
 	inlineCodeRE   = regexp.MustCompile("`([^`]+)`")
 	knownSourceExt = map[string]struct{}{
 		".go":    {},
@@ -77,17 +83,27 @@ var (
 	}
 )
 
-func extractRefs(line string) []string {
-	var refs []string
+// reference is a path as written; fromPage marks one that resolves from the
+// doc's directory instead of the repo root.
+type reference struct {
+	text     string
+	fromPage bool
+}
+
+func extractRefs(line string) []reference {
+	var refs []reference
 
 	for _, match := range markdownLinkRE.FindAllStringSubmatch(line, -1) {
-		refs = append(refs, strings.Trim(match[1], "<>"))
+		refs = append(refs, reference{strings.Trim(match[1], "<>"), true})
+	}
+	if match := linkDefRE.FindStringSubmatch(line); match != nil {
+		refs = append(refs, reference{strings.Trim(match[1], "<>"), true})
 	}
 
 	if strings.HasPrefix(line, "@") {
 		fields := strings.Fields(line[1:])
 		if len(fields) > 0 {
-			refs = append(refs, fields[0])
+			refs = append(refs, reference{fields[0], false})
 		}
 	}
 
@@ -97,8 +113,9 @@ func extractRefs(line string) []string {
 		if !ok {
 			continue
 		}
-		if strings.Contains(normalized, "/") && hasKnownSourceExt(normalized) {
-			refs = append(refs, token)
+		isGlob := strings.Contains(normalized, "*")
+		if strings.Contains(normalized, "/") && !isGlob && hasKnownSourceExt(normalized) {
+			refs = append(refs, reference{token, false})
 		}
 	}
 
@@ -136,8 +153,7 @@ func hasKnownSourceExt(ref string) bool {
 }
 
 func existsUnderRoot(root, ref string) bool {
-	path := filepath.Join(root, filepath.FromSlash(ref))
-	_, err := os.Stat(path)
+	_, err := os.Stat(filepath.Join(root, filepath.FromSlash(ref)))
 	return err == nil
 }
 
@@ -145,7 +161,7 @@ func diagnosticMessage(doc string, line int, ref, normalized string) string {
 	location := fmt.Sprintf("%s:%d", filepath.ToSlash(doc), line)
 	return fmt.Sprintf(`✗ DOC-LINK unreachable reference at %s
 expected: referenced repo path exists under --root; got: %q did not resolve
-FIX → Update the reference to an existing repo-relative file/dir, or create the missing target: %s
+FIX → Point the reference at an existing file/dir (links: relative to this page; code paths: relative to the repo root), or create the missing target: %s
 WHY → AGENTS.md and canonical docs are router surfaces; dead paths strand agents during disclosure.
 EXCEPTION → // EXCEPTION(T-04375): keep only with coordinator-approved non-file prose reference.
 do not suppress or delete the reference to hide this.`,

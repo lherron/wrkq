@@ -1,9 +1,5 @@
 package doclink_test
 
-// RED test — T-04375
-// This file will NOT compile until internal/doclink is implemented by larry.
-// Compile failure IS the intended red signal.
-
 import (
 	"os"
 	"path/filepath"
@@ -146,6 +142,30 @@ Dead backtick: ` + "`internal/nope/missing.go`" + `
 	}
 }
 
-// ---------------------------------------------------------------------------
-// Test 3: skip-external — http(s), mailto, pure #anchor → zero violations
-// ---------------------------------------------------------------------------
+// A Markdown link renders relative to its page, so a repo-relative target in a
+// docs/ page is broken even though the file exists. Code paths stay repo-relative.
+func TestCheck_LinksResolveFromPage(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "internal", "a.go"), "package a\n")
+	writeFile(t, filepath.Join(root, "docs", "sibling.md"), "# Sibling\n")
+	writeFile(t, filepath.Join(root, "docs", "guide.md"), `[ok](../internal/a.go) [ok](sibling.md#part) [ok](/internal/a.go)
+`+"`internal/a.go` and the pattern `internal/*_x.go`"+`
+[broken](internal/a.go)
+[good-def]: ../internal/a.go
+[bad-def]: docs/sibling.md "title"
+[web]: https://example.com
+[^note]: prose footnote
+`)
+
+	violations, err := doclink.Check(root, []string{"docs/guide.md"})
+	if err != nil {
+		t.Fatalf("Check: %v", err)
+	}
+	got := map[string]int{}
+	for _, v := range violations {
+		got[v.Ref] = v.Line
+	}
+	if len(violations) != 2 || got["internal/a.go"] != 3 || got["docs/sibling.md"] != 5 {
+		t.Errorf("want internal/a.go at line 3 and docs/sibling.md at line 5; got %+v", violations)
+	}
+}
