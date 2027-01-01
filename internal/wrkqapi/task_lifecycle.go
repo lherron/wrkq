@@ -348,7 +348,10 @@ func (a *API) restoreTaskTx(taskUUID string, opts restoreOptions, attr attributi
 		return webhooks.EventContext{}, NewInternalError(eerr)
 	}
 
-	payloadMap := map[string]any{"action": "restored", "target_state": opts.targetState}
+	payloadMap := map[string]any{
+		"action": "restored", "target_state": opts.targetState,
+		"state_from": currentState, "changed": webhookSortedKeys(fields),
+	}
 	if opts.newProjectUUID != nil {
 		payloadMap["moved_to"] = *opts.newProjectUUID
 	}

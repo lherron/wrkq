@@ -401,7 +401,8 @@ func nextSeqID(tx *sql.Tx, table, prefix string) (string, error) {
 
 // updateTaskWorkflowMeta mirrors the instance into the task's meta and logs a
 // task.updated row. step is the attach or transition behind the change; every
-// other caller passes nil, and its row carries no workflow_event.
+// other caller passes nil, and its row carries workflow_refresh instead, which
+// tells it apart from a person's own meta edit.
 func updateTaskWorkflowMeta(tx *sql.Tx, taskUUID string, inst Instance, actor string, step *workflowEventMetadata) error {
 	var metaText sql.NullString
 	var taskETag int64
@@ -454,6 +455,8 @@ func updateTaskWorkflowMeta(tx *sql.Tx, taskUUID string, inst Instance, actor st
 	payload := map[string]any{"meta": string(b)}
 	if step != nil {
 		payload["workflow_event"] = workflowEventSummary(*step, inst)
+	} else {
+		payload["workflow_refresh"] = true
 	}
 	if err := store.StampTaskCampaignContext(tx, taskUUID, payload); err != nil {
 		return err
