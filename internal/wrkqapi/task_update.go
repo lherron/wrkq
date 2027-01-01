@@ -381,6 +381,7 @@ func (a *API) TaskMove(ctx context.Context, p TaskMoveParams) (*WrkqTask, error)
 	if rerr != nil {
 		return nil, rerr
 	}
+	target := store.MoveTarget{ProjectUUID: targetProjectUUID, Slug: targetSlug}
 	var existingTaskUUID string
 	existingErr := a.db.QueryRow(
 		`SELECT uuid FROM tasks WHERE slug = ? AND project_uuid = ? AND `+taskmember.Filter("", false),
@@ -396,17 +397,10 @@ func (a *API) TaskMove(ctx context.Context, p TaskMoveParams) (*WrkqTask, error)
 				map[string]any{"targetPath": p.TargetPath},
 			)
 		}
-		if _, perr := a.store.Tasks.PurgeWithAttribution(attr, existingTaskUUID, 0); perr != nil {
-			return nil, mapStoreError(perr, p.TargetPath)
-		}
+		target.OverwriteUUID = existingTaskUUID
 	}
-
-	fields := map[string]any{
-		"slug":         targetSlug,
-		"project_uuid": targetProjectUUID,
-	}
-	if _, uerr := a.store.Tasks.UpdateFieldsWithViaAttribution(attr, uuid, fields, ifMatch, "rpc"); uerr != nil {
-		return nil, mapStoreError(uerr, p.Task)
+	if _, merr := a.store.Tasks.MoveToPath(attr, uuid, target, ifMatch, "rpc"); merr != nil {
+		return nil, mapStoreError(merr, p.Task)
 	}
 	return a.loadTask(ctx, uuid)
 }

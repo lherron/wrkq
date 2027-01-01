@@ -146,142 +146,150 @@ func (ts *TaskStore) PurgeWithAttribution(attr attribution.Attribution, taskUUID
 	if err := requireAttribution(attr); err != nil {
 		return nil, err
 	}
-	var result *PurgeResult
-	var webhookInfo *webhooks.TaskInfo
-	var webhookCtx webhooks.EventContext
-
+	var purged *purgedTask
 	err := ts.store.withTx(func(tx *sql.Tx, ew *events.Writer) error {
-		// Get current state
-		var currentETag int64
-		var id, slug, currentState string
-		err := tx.QueryRow("SELECT etag, id, slug, state FROM tasks WHERE uuid = ?", taskUUID).Scan(&currentETag, &id, &slug, &currentState)
-		if err != nil {
-			if err == sql.ErrNoRows {
-				return fmt.Errorf("task not found: %s", taskUUID)
-			}
-			return fmt.Errorf("failed to get task: %w", err)
-		}
-
-		var forbidden int
-		if err := tx.QueryRow("SELECT count(*) FROM tasks WHERE (uuid = ? AND subtask_owner_uuid IS NOT NULL) OR subtask_owner_uuid = ?", taskUUID, taskUUID).Scan(&forbidden); err != nil {
-			return err
-		}
-		if forbidden > 0 {
-			return fmt.Errorf("cannot purge a subtask or an owner with subtasks; archive instead")
-		}
-
-		// Check etag if ifMatch was provided
-		if err := checkETag(currentETag, ifMatch); err != nil {
-			return err
-		}
-
-		// Guard causal lineage: refuse to hard-purge a task that surviving tasks
-		// still attribute their defect/rework to. The caller must clear those
-		// dependents' caused_by first (or purge them too). This mirrors the DB-level
-		// ON DELETE RESTRICT but yields a stable, explanatory error.
-		var causedByReferrers int
-		if err := tx.QueryRow(
-			"SELECT COUNT(*) FROM task_causes WHERE caused_by_task_uuid = ?", taskUUID,
-		).Scan(&causedByReferrers); err != nil {
-			return fmt.Errorf("failed to check caused_by referrers: %w", err)
-		}
-		if causedByReferrers > 0 {
-			return fmt.Errorf("cannot purge task %s: it is referenced by the caused_by lineage of %d surviving task(s); clear those references first", slug, causedByReferrers)
-		}
-
-		if err := refuseTaskRoomTx(tx, taskUUID, slug); err != nil {
-			return err
-		}
-
-		// Capture webhook payload info before deletion
-		info, err := webhooks.LookupTaskInfoWith(tx, taskUUID)
-		if err != nil {
-			return fmt.Errorf("failed to load webhook info: %w", err)
-		}
-		webhookInfo = &info
-
-		campaignUUID := ""
-		if !domain.IsTaskTerminal(currentState) {
-			campaignUUID, err = campaignUUIDForTaskTx(tx, taskUUID)
-			if err != nil {
-				return err
-			}
-		}
-
-		// Count attachments for statistics
-		var attachmentCount int
-		var totalBytes int64
-		rows, err := tx.Query("SELECT size_bytes FROM attachments WHERE task_uuid = ?", taskUUID)
-		if err != nil {
-			return fmt.Errorf("failed to query attachments: %w", err)
-		}
-		defer func() { _ = rows.Close() }()
-
-		for rows.Next() {
-			var size int64
-			if err := rows.Scan(&size); err != nil {
-				return fmt.Errorf("failed to scan attachment: %w", err)
-			}
-			attachmentCount++
-			totalBytes += size
-		}
-
-		// Log event BEFORE deleting (so we can still reference the task)
-		payload := map[string]interface{}{
-			"slug":      slug,
-			"purged_by": attr.PrincipalRef,
-		}
-		if attachmentCount > 0 {
-			payload["attachment_count"] = attachmentCount
-			payload["bytes_freed"] = totalBytes
-		}
-		meta, err := logTaskEvent(tx, ew, attr, taskUUID, "task.purged", nil, payload)
-		if err != nil {
-			return err
-		}
-		webhookCtx = webhooks.EventContext{
-			Metadata:     meta,
-			Event:        "purged",
-			PrincipalRef: attr.PrincipalRef,
-			Via:          "cli",
-			Transition:   nil,
-			Changed:      []string{},
-			Changes:      map[string]webhooks.Change{},
-		}
-
-		if err := detachExternalSubtasks(tx, attr, taskUUID); err != nil {
-			return fmt.Errorf("failed to detach external subtasks: %w", err)
-		}
-		subtaskUUIDs, err := purgeResidentSubtasks(tx, ew, attr, taskUUID)
-		if err != nil {
-			return fmt.Errorf("failed to purge resident subtasks: %w", err)
-		}
-		if err := retargetPromisesForPurgedTask(tx, ew, attr, taskUUID, id, slug); err != nil {
-			return err
-		}
-
-		// Hard delete (CASCADE will delete attachments and comments)
-		_, err = tx.Exec("DELETE FROM tasks WHERE uuid = ?", taskUUID)
-		if err != nil {
-			return fmt.Errorf("failed to delete task: %w", err)
-		}
-		if err := maybeLogCampaignCloseNudge(tx, ew, attr, campaignUUID); err != nil {
-			return err
-		}
-
-		result = &PurgeResult{
-			AttachmentsDeleted: attachmentCount,
-			BytesFreed:         totalBytes,
-			TaskUUIDs:          append(subtaskUUIDs, taskUUID),
-		}
-		return nil
+		var err error
+		purged, err = purgeTaskTx(tx, ew, attr, taskUUID, ifMatch)
+		return err
 	})
+	if err != nil {
+		return nil, err
+	}
+	webhooks.DispatchTaskInfoEvent(ts.store.db, purged.webhookInfo, purged.webhookCtx)
+	return purged.result, nil
+}
 
-	if err == nil && webhookInfo != nil {
-		webhooks.DispatchTaskInfoEvent(ts.store.db, *webhookInfo, webhookCtx)
+// purgedTask carries what the caller reports and dispatches after the commit.
+type purgedTask struct {
+	result      *PurgeResult
+	webhookInfo webhooks.TaskInfo
+	webhookCtx  webhooks.EventContext
+}
+
+func purgeTaskTx(tx *sql.Tx, ew *events.Writer, attr attribution.Attribution, taskUUID string, ifMatch int64) (*purgedTask, error) {
+	// Get current state
+	var currentETag int64
+	var id, slug, currentState string
+	err := tx.QueryRow("SELECT etag, id, slug, state FROM tasks WHERE uuid = ?", taskUUID).Scan(&currentETag, &id, &slug, &currentState)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, fmt.Errorf("task not found: %s", taskUUID)
+		}
+		return nil, fmt.Errorf("failed to get task: %w", err)
 	}
 
-	return result, err
+	var forbidden int
+	if err := tx.QueryRow("SELECT count(*) FROM tasks WHERE (uuid = ? AND subtask_owner_uuid IS NOT NULL) OR subtask_owner_uuid = ?", taskUUID, taskUUID).Scan(&forbidden); err != nil {
+		return nil, err
+	}
+	if forbidden > 0 {
+		return nil, fmt.Errorf("cannot purge a subtask or an owner with subtasks; archive instead")
+	}
+
+	// Check etag if ifMatch was provided
+	if err := checkETag(currentETag, ifMatch); err != nil {
+		return nil, err
+	}
+
+	// Guard causal lineage: refuse to hard-purge a task that surviving tasks
+	// still attribute their defect/rework to. The caller must clear those
+	// dependents' caused_by first (or purge them too). This mirrors the DB-level
+	// ON DELETE RESTRICT but yields a stable, explanatory error.
+	var causedByReferrers int
+	if err := tx.QueryRow(
+		"SELECT COUNT(*) FROM task_causes WHERE caused_by_task_uuid = ?", taskUUID,
+	).Scan(&causedByReferrers); err != nil {
+		return nil, fmt.Errorf("failed to check caused_by referrers: %w", err)
+	}
+	if causedByReferrers > 0 {
+		return nil, fmt.Errorf("cannot purge task %s: it is referenced by the caused_by lineage of %d surviving task(s); clear those references first", slug, causedByReferrers)
+	}
+
+	if err := refuseTaskRoomTx(tx, taskUUID, slug); err != nil {
+		return nil, err
+	}
+
+	// Capture webhook payload info before deletion
+	info, err := webhooks.LookupTaskInfoWith(tx, taskUUID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to load webhook info: %w", err)
+	}
+
+	campaignUUID := ""
+	if !domain.IsTaskTerminal(currentState) {
+		campaignUUID, err = campaignUUIDForTaskTx(tx, taskUUID)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	// Count attachments for statistics
+	var attachmentCount int
+	var totalBytes int64
+	rows, err := tx.Query("SELECT size_bytes FROM attachments WHERE task_uuid = ?", taskUUID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query attachments: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	for rows.Next() {
+		var size int64
+		if err := rows.Scan(&size); err != nil {
+			return nil, fmt.Errorf("failed to scan attachment: %w", err)
+		}
+		attachmentCount++
+		totalBytes += size
+	}
+
+	// Log event BEFORE deleting (so we can still reference the task)
+	payload := map[string]interface{}{
+		"slug":      slug,
+		"purged_by": attr.PrincipalRef,
+	}
+	if attachmentCount > 0 {
+		payload["attachment_count"] = attachmentCount
+		payload["bytes_freed"] = totalBytes
+	}
+	meta, err := logTaskEvent(tx, ew, attr, taskUUID, "task.purged", nil, payload)
+	if err != nil {
+		return nil, err
+	}
+	webhookCtx := webhooks.EventContext{
+		Metadata:     meta,
+		Event:        "purged",
+		PrincipalRef: attr.PrincipalRef,
+		Via:          "cli",
+		Transition:   nil,
+		Changed:      []string{},
+		Changes:      map[string]webhooks.Change{},
+	}
+
+	if err := detachExternalSubtasks(tx, attr, taskUUID); err != nil {
+		return nil, fmt.Errorf("failed to detach external subtasks: %w", err)
+	}
+	subtaskUUIDs, err := purgeResidentSubtasks(tx, ew, attr, taskUUID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to purge resident subtasks: %w", err)
+	}
+	if err := retargetPromisesForPurgedTask(tx, ew, attr, taskUUID, id, slug); err != nil {
+		return nil, err
+	}
+
+	// Hard delete (CASCADE will delete attachments and comments)
+	_, err = tx.Exec("DELETE FROM tasks WHERE uuid = ?", taskUUID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to delete task: %w", err)
+	}
+	if err := maybeLogCampaignCloseNudge(tx, ew, attr, campaignUUID); err != nil {
+		return nil, err
+	}
+
+	result := &PurgeResult{
+		AttachmentsDeleted: attachmentCount,
+		BytesFreed:         totalBytes,
+		TaskUUIDs:          append(subtaskUUIDs, taskUUID),
+	}
+	return &purgedTask{result: result, webhookInfo: info, webhookCtx: webhookCtx}, nil
 }
 
 // AttachmentInfo contains info about an attachment for file cleanup.

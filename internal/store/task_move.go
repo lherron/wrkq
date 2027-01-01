@@ -23,6 +23,21 @@ func (ts *TaskStore) MoveWithAttribution(attr attribution.Attribution, taskUUID,
 
 // MoveWithViaAttribution moves a task subtree and records the ingress surface.
 func (ts *TaskStore) MoveWithViaAttribution(attr attribution.Attribution, taskUUID, newProjectUUID string, ifMatch int64, via string) (int64, error) {
+	return ts.MoveToPath(attr, taskUUID, MoveTarget{ProjectUUID: newProjectUUID}, ifMatch, via)
+}
+
+// MoveTarget is where a task goes. Slug renames the task on the way; empty
+// keeps its slug. OverwriteUUID names a task to purge first, in the same
+// transaction, so a refused move never loses it.
+type MoveTarget struct {
+	ProjectUUID   string
+	Slug          string
+	OverwriteUUID string
+}
+
+// MoveToPath moves and optionally renames a task. A change of container takes
+// its resident children along; a rename in place is a plain field update.
+func (ts *TaskStore) MoveToPath(attr attribution.Attribution, taskUUID string, target MoveTarget, ifMatch int64, via string) (int64, error) {
 	if err := requireAttribution(attr); err != nil {
 		return 0, err
 	}
@@ -30,9 +45,49 @@ func (ts *TaskStore) MoveWithViaAttribution(attr attribution.Attribution, taskUU
 		via = "cli"
 	}
 	var newETag int64
-	var webhooksToDispatch []pendingWebhook
-
+	var pending []pendingWebhook
+	var purged *purgedTask
 	err := ts.store.withTx(func(tx *sql.Tx, ew *events.Writer) error {
+		if target.OverwriteUUID != "" {
+			var err error
+			if purged, err = purgeTaskTx(tx, ew, attr, target.OverwriteUUID, 0); err != nil {
+				return err
+			}
+		}
+		if target.Slug != "" {
+			var currentProjectUUID string
+			if err := tx.QueryRow("SELECT project_uuid FROM tasks WHERE uuid = ?", taskUUID).Scan(&currentProjectUUID); err != nil {
+				if err == sql.ErrNoRows {
+					return fmt.Errorf("task not found: %s", taskUUID)
+				}
+				return fmt.Errorf("failed to get task: %w", err)
+			}
+			if currentProjectUUID == target.ProjectUUID {
+				var err error
+				newETag, err = ts.updateFieldsTx(tx, ew, attr, taskUUID, map[string]any{
+					"slug": target.Slug, "project_uuid": target.ProjectUUID,
+				}, ifMatch, via, nil, &pending)
+				return err
+			}
+		}
+		var err error
+		newETag, err = moveTaskTx(tx, ew, attr, taskUUID, target, ifMatch, via, &pending)
+		return err
+	})
+	if err != nil {
+		return newETag, err
+	}
+	if purged != nil {
+		webhooks.DispatchTaskInfoEvent(ts.store.db, purged.webhookInfo, purged.webhookCtx)
+	}
+	dispatchTaskWebhooks(ts.store.db, pending)
+	return newETag, nil
+}
+
+func moveTaskTx(tx *sql.Tx, ew *events.Writer, attr attribution.Attribution, taskUUID string, target MoveTarget, ifMatch int64, via string, pending *[]pendingWebhook) (int64, error) {
+	newProjectUUID := target.ProjectUUID
+	var newETag int64
+	err := func() error {
 		var owner sql.NullString
 		if err := tx.QueryRow("SELECT subtask_owner_uuid FROM tasks WHERE uuid=?", taskUUID).Scan(&owner); err != nil {
 			return err
@@ -42,6 +97,7 @@ func (ts *TaskStore) MoveWithViaAttribution(attr attribution.Attribution, taskUU
 		}
 		type moveTask struct {
 			uuid             string
+			slug             string
 			oldProjectUUID   string
 			oldContainerPath string
 		}
@@ -86,7 +142,7 @@ func (ts *TaskStore) MoveWithViaAttribution(attr attribution.Attribution, taskUU
 				  JOIN subtree s ON t.parent_task_uuid = s.uuid
 				 WHERE t.project_uuid = s.project_uuid AND `+taskmember.Filter("t", false)+`
 			)
-			SELECT t.uuid, t.project_uuid, COALESCE(cp.path, '')
+			SELECT t.uuid, t.slug, t.project_uuid, COALESCE(cp.path, '')
 			  FROM tasks t
 			  JOIN subtree s ON s.uuid = t.uuid
 			  LEFT JOIN v_container_paths cp ON cp.uuid = t.project_uuid
@@ -98,7 +154,7 @@ func (ts *TaskStore) MoveWithViaAttribution(attr attribution.Attribution, taskUU
 		moveSet := []moveTask{}
 		for rows.Next() {
 			var mt moveTask
-			if err := rows.Scan(&mt.uuid, &mt.oldProjectUUID, &mt.oldContainerPath); err != nil {
+			if err := rows.Scan(&mt.uuid, &mt.slug, &mt.oldProjectUUID, &mt.oldContainerPath); err != nil {
 				_ = rows.Close()
 				return fmt.Errorf("failed to scan task subtree: %w", err)
 			}
@@ -133,7 +189,11 @@ func (ts *TaskStore) MoveWithViaAttribution(attr attribution.Attribution, taskUU
 		moveUUIDs := make([]string, 0, len(moveSet))
 		for _, mt := range moveSet {
 			moveUUIDs = append(moveUUIDs, mt.uuid)
-			if _, err := tx.Exec("UPDATE tasks SET project_uuid = ? WHERE uuid = ?", newProjectUUID, mt.uuid); err != nil {
+			slug := mt.slug
+			if mt.uuid == taskUUID && target.Slug != "" {
+				slug = target.Slug
+			}
+			if _, err := tx.Exec("UPDATE tasks SET project_uuid = ?, slug = ? WHERE uuid = ?", newProjectUUID, slug, mt.uuid); err != nil {
 				return fmt.Errorf("failed to stage task move: %w", err)
 			}
 		}
@@ -175,11 +235,22 @@ func (ts *TaskStore) MoveWithViaAttribution(attr attribution.Attribution, taskUU
 			if mt.uuid != taskUUID {
 				payload["cascadeRootTaskUuid"] = taskUUID
 			}
+			changed := []string{"container_path", "project_uuid"}
+			changes := map[string]webhooks.Change{
+				"container_path": {From: mt.oldContainerPath, To: newContainerPath},
+				"project_uuid":   {From: mt.oldProjectUUID, To: newProjectUUID},
+			}
+			if mt.uuid == taskUUID && target.Slug != "" && target.Slug != mt.slug {
+				payload["old_slug"] = mt.slug
+				payload["slug"] = target.Slug
+				changed = append(changed, "slug")
+				changes["slug"] = webhooks.Change{From: mt.slug, To: target.Slug}
+			}
 			meta, err := logTaskEvent(tx, ew, attr, mt.uuid, "task.moved", &taskETag, payload)
 			if err != nil {
 				return err
 			}
-			webhooksToDispatch = append(webhooksToDispatch, pendingWebhook{
+			*pending = append(*pending, pendingWebhook{
 				taskUUID: mt.uuid,
 				ctx: webhooks.EventContext{
 					Metadata:     meta,
@@ -187,20 +258,12 @@ func (ts *TaskStore) MoveWithViaAttribution(attr attribution.Attribution, taskUU
 					PrincipalRef: attr.PrincipalRef,
 					Via:          via,
 					Transition:   nil,
-					Changed:      []string{"container_path", "project_uuid"},
-					Changes: map[string]webhooks.Change{
-						"container_path": {From: mt.oldContainerPath, To: newContainerPath},
-						"project_uuid":   {From: mt.oldProjectUUID, To: newProjectUUID},
-					},
+					Changed:      changed,
+					Changes:      changes,
 				},
 			})
 		}
 		return nil
-	})
-
-	if err == nil {
-		dispatchTaskWebhooks(ts.store.db, webhooksToDispatch)
-	}
-
+	}()
 	return newETag, err
 }
