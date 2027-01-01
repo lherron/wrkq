@@ -145,7 +145,7 @@ that stopped you.
 | --- | --- | --- |
 | Doc drift | The build is right and the file is stale | Fix the feature file (a Gotcha with the date and evidence) |
 | Harness gap | `wv` or this skill can't reach or observe it | Fix `wv` or SKILL.md, and re-drive |
-| Product gap | The build is wrong | File a task under `wrkq/inbox` with the failing drive. Never paper over it in the map |
+| Product gap | The build is wrong | File it under `wrkq/inbox` with the failing drive, using `prae task create … --kind bug`: Foundry's scheduled bug-fix job finds faults by kind. Never paper over it in the map |
 
 ## 6. Ship
 
