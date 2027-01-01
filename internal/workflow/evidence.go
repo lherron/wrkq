@@ -41,7 +41,7 @@ func (s *Service) AddEvidence(params AddEvidenceParams) (*Evidence, error) {
 		if _, err := tx.Exec(`UPDATE workflow_instances SET task_doc_etag = ?, task_doc_hash = ?, updated_at = ? WHERE id = ?`, inst.TaskDocEtag, inst.TaskDocHash, inst.UpdatedAt, inst.ID); err != nil {
 			return err
 		}
-		return updateTaskWorkflowMeta(tx, inst.TaskUUID, *inst, params.PrincipalRef)
+		return updateTaskWorkflowMeta(tx, inst.TaskUUID, *inst, params.PrincipalRef, nil)
 	})
 	return ev, err
 }

@@ -159,7 +159,7 @@ func (s *Service) ResolveSuspension(params ResolveSuspensionParams) (map[string]
 		}
 
 		if resolved.Status == "closed" {
-			return updateTaskWorkflowMeta(tx, resolved.TaskUUID, resolved, params.PrincipalRef)
+			return updateTaskWorkflowMeta(tx, resolved.TaskUUID, resolved, params.PrincipalRef, nil)
 		}
 		return nil
 	})

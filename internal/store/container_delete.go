@@ -308,6 +308,9 @@ func (cs *ContainerStore) DeleteRecursiveWithAttribution(attr attribution.Attrib
 				"slug":      task.Slug,
 				"purged_by": attr.PrincipalRef,
 			}
+			if err := describePurgedTask(tx, task.UUID, payload); err != nil {
+				return err
+			}
 			if task.AttachmentCount > 0 {
 				payload["attachment_count"] = task.AttachmentCount
 				payload["bytes_freed"] = task.Bytes

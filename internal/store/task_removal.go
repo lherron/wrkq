@@ -159,6 +159,20 @@ func (ts *TaskStore) PurgeWithAttribution(attr attribution.Attribution, taskUUID
 	return purged.result, nil
 }
 
+// describePurgedTask adds what a log reader can no longer look up once the task
+// is gone. Call it before the delete.
+func describePurgedTask(tx *sql.Tx, taskUUID string, payload map[string]any) error {
+	var id, title, containerPath string
+	if err := tx.QueryRow(`
+		SELECT t.id, t.title, COALESCE(cp.path, '')
+		  FROM tasks t LEFT JOIN v_container_paths cp ON cp.uuid = t.project_uuid
+		 WHERE t.uuid = ?`, taskUUID).Scan(&id, &title, &containerPath); err != nil {
+		return fmt.Errorf("failed to describe purged task: %w", err)
+	}
+	payload["id"], payload["title"], payload["container_path"] = id, title, containerPath
+	return nil
+}
+
 // purgedTask carries what the caller reports and dispatches after the commit.
 type purgedTask struct {
 	result      *PurgeResult
@@ -245,6 +259,9 @@ func purgeTaskTx(tx *sql.Tx, ew *events.Writer, attr attribution.Attribution, ta
 	payload := map[string]interface{}{
 		"slug":      slug,
 		"purged_by": attr.PrincipalRef,
+	}
+	if err := describePurgedTask(tx, taskUUID, payload); err != nil {
+		return nil, err
 	}
 	if attachmentCount > 0 {
 		payload["attachment_count"] = attachmentCount
@@ -451,6 +468,9 @@ func purgeResidentSubtasks(tx *sql.Tx, ew *events.Writer, attr attribution.Attri
 			"slug":                st.slug,
 			"purged_by":           attr.PrincipalRef,
 			"cascadeRootTaskUuid": parentTaskUUID,
+		}
+		if err := describePurgedTask(tx, st.uuid, payloadMap); err != nil {
+			return nil, err
 		}
 		if _, err := logTaskEvent(tx, ew, attr, st.uuid, "task.purged", nil, payloadMap); err != nil {
 			return nil, err

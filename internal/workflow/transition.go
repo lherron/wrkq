@@ -281,7 +281,7 @@ func commitTransitionOutcomeTx(tx *sql.Tx, c transitionCommit) (Instance, map[st
 		return Instance{}, nil, workflowEventMetadata{}, err
 	}
 	if chosen.Suspend == nil {
-		if err := updateTaskWorkflowMeta(tx, updated.TaskUUID, updated, c.principalRef); err != nil {
+		if err := updateTaskWorkflowMeta(tx, updated.TaskUUID, updated, c.principalRef, &eventMeta); err != nil {
 			return Instance{}, nil, workflowEventMetadata{}, err
 		}
 	}

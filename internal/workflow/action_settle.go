@@ -441,7 +441,7 @@ func (s *Service) refreshInstanceContextTx(tx *sql.Tx, inst *Instance, actor str
 		inst.TaskDocEtag, inst.TaskDocHash, inst.UpdatedAt, inst.ID); err != nil {
 		return err
 	}
-	return updateTaskWorkflowMeta(tx, inst.TaskUUID, *inst, actor)
+	return updateTaskWorkflowMeta(tx, inst.TaskUUID, *inst, actor, nil)
 }
 
 func (s *Service) applyActionTransitionTx(tx *sql.Tx, inst *Instance, tpl *Template, transitionID, actor, role, runID string) (TransitionResult, error) {

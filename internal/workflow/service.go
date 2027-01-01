@@ -219,7 +219,7 @@ func (s *Service) AttachTask(taskSelector, templateRef, actor string, opts ...At
 			return err
 		}
 		dispatchAttachedWebhook = true
-		return updateTaskWorkflowMeta(tx, taskUUID, *inst, actor)
+		return updateTaskWorkflowMeta(tx, taskUUID, *inst, actor, &attachedEvent)
 	})
 	if err != nil {
 		return nil, err
@@ -399,7 +399,10 @@ func nextSeqID(tx *sql.Tx, table, prefix string) (string, error) {
 	return fmt.Sprintf("%s_%06d", prefix, id), nil
 }
 
-func updateTaskWorkflowMeta(tx *sql.Tx, taskUUID string, inst Instance, actor string) error {
+// updateTaskWorkflowMeta mirrors the instance into the task's meta and logs a
+// task.updated row. step is the attach or transition behind the change; every
+// other caller passes nil, and its row carries no workflow_event.
+func updateTaskWorkflowMeta(tx *sql.Tx, taskUUID string, inst Instance, actor string, step *workflowEventMetadata) error {
 	var metaText sql.NullString
 	var taskETag int64
 	if err := tx.QueryRow(`SELECT meta, etag FROM tasks WHERE uuid = ?`, taskUUID).Scan(&metaText, &taskETag); err != nil {
@@ -449,6 +452,9 @@ func updateTaskWorkflowMeta(tx *sql.Tx, taskUUID string, inst Instance, actor st
 		return err
 	}
 	payload := map[string]any{"meta": string(b)}
+	if step != nil {
+		payload["workflow_event"] = workflowEventSummary(*step, inst)
+	}
 	if err := store.StampTaskCampaignContext(tx, taskUUID, payload); err != nil {
 		return err
 	}
@@ -465,4 +471,30 @@ func updateTaskWorkflowMeta(tx *sql.Tx, taskUUID string, inst Instance, actor st
 		ETag:         &taskETag,
 		Payload:      &payloadText,
 	})
+}
+
+// workflowEventSummary lets an event_log reader follow workflow steps without
+// reading the instance's own ledger. seq counts within one instance. An attach
+// has no "from", "transition" or "outcome"; outcome is the one the transition chose.
+func workflowEventSummary(step workflowEventMetadata, inst Instance) map[string]any {
+	summary := map[string]any{
+		"type": step.Type, "event_id": step.ID, "seq": step.Seq, "instance_id": inst.ID,
+		"to": workflowStateSummary(inst.State()),
+	}
+	if details, ok := step.Payload.(map[string]interface{}); ok {
+		if from, ok := details["from"].(State); ok {
+			summary["from"] = workflowStateSummary(from)
+		}
+		if transition, ok := details["transition"].(string); ok {
+			summary["transition"] = transition
+		}
+		if outcome, ok := details["outcome"].(string); ok {
+			summary["outcome"] = outcome
+		}
+	}
+	return summary
+}
+
+func workflowStateSummary(state State) State {
+	return State{Status: state.Status, Phase: state.Phase, Outcome: state.Outcome}
 }

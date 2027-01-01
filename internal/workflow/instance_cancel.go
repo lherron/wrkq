@@ -83,7 +83,7 @@ func (s *Service) CancelInstance(params CancelInstanceParams) (map[string]interf
 		if err != nil {
 			return err
 		}
-		if err := updateTaskWorkflowMeta(tx, cancelled.TaskUUID, cancelled, params.PrincipalRef); err != nil {
+		if err := updateTaskWorkflowMeta(tx, cancelled.TaskUUID, cancelled, params.PrincipalRef, nil); err != nil {
 			return err
 		}
 		resultTask := strings.TrimSpace(params.Task)
