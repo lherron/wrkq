@@ -157,11 +157,45 @@ func TestRunChecksRefusesOversizedRemoteTimeoutBeforeExecution(t *testing.T) {
 	}
 }
 
+// expiringContext reports a passed deadline once expired is closed.
+type expiringContext struct {
+	context.Context
+	expired chan struct{}
+}
+
+func (c expiringContext) Done() <-chan struct{} { return c.expired }
+
+func (c expiringContext) Err() error {
+	select {
+	case <-c.expired:
+		return context.DeadlineExceeded
+	default:
+		return nil
+	}
+}
+
+// expireOnceFileExists returns a context whose deadline passes when path
+// appears. A wall-clock deadline would also time fixture reads and process
+// startup, so a busy machine could spend it before the hook began.
+func expireOnceFileExists(t *testing.T, path string) context.Context {
+	t.Helper()
+	ctx := expiringContext{Context: t.Context(), expired: make(chan struct{})}
+	go func() {
+		for t.Context().Err() == nil {
+			if _, err := os.Stat(path); err == nil {
+				close(ctx.expired)
+				return
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+	}()
+	return ctx
+}
+
 func TestRunChecksCancellationStopsBeforePersistence(t *testing.T) {
 	marker := filepath.Join(t.TempDir(), "started")
 	svc, taskUUID, catalog := hookIsolationFixture(t, []string{"sh", "-c", `touch "$1"; exec sleep 5`, "hook", marker}, 5_000)
-	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
-	defer cancel()
+	ctx := expireOnceFileExists(t, marker)
 
 	_, err := svc.RunChecksWithOptions(taskUUID, "complete", "agent:runner", "coordinator", catalog, "", HookExecutionOptions{Context: ctx})
 	if !errors.Is(err, context.DeadlineExceeded) {
