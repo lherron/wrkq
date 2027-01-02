@@ -113,13 +113,21 @@ install-windows-client host="alphawin":
   #!/usr/bin/env bash
   set -euo pipefail
   just build-portable windows amd64
-  scp -q dist/portable/wrkq-windows-amd64.exe "{{host}}:.local/bin/wrkq.exe.new"
-  got="$(ssh "{{host}}" '$ErrorActionPreference="Stop"; Set-Location "$HOME\.local\bin";
-    Get-ChildItem wrkq.exe.old-* -ErrorAction SilentlyContinue | Remove-Item -ErrorAction SilentlyContinue;
-    if (Test-Path wrkq.exe) { Move-Item wrkq.exe ("wrkq.exe.old-" + [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()) };
-    Move-Item wrkq.exe.new wrkq.exe; (.\wrkq.exe version --json | ConvertFrom-Json).commit' 2>/dev/null | tr -d '\r' | tail -1)"
   want="$(git rev-parse --short=7 HEAD)"
-  [ "${got:0:7}" = "$want" ] || { echo "✗ {{host}} reports wrkq ${got:-?}, expected $want" >&2; exit 1; }
+  # Defender on alphawin excludes the path wrkq.exe and nothing else, so the new
+  # build is copied straight to that name, never to a staging name beside it.
+  ssh "{{host}}" '$ErrorActionPreference="Stop"; Set-Location "$HOME\.local\bin";
+    if (Test-Path wrkq.exe) { Move-Item wrkq.exe ("wrkq.exe.old-" + [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()) }'
+  got=""
+  if scp -q dist/portable/wrkq-windows-amd64.exe "{{host}}:.local/bin/wrkq.exe"; then
+    got="$(ssh "{{host}}" '(& "$HOME\.local\bin\wrkq.exe" version --json | ConvertFrom-Json).commit' 2>/dev/null | tr -d '\r' | tail -1)" || true
+  fi
+  if [ "${got:0:7}" != "$want" ]; then
+    echo "✗ {{host}} reports wrkq ${got:-?}, expected $want; the previous binary, if Defender left it, is wrkq.exe.old-*" >&2
+    exit 1
+  fi
+  # A copy still held by a running process stays until the next install.
+  ssh "{{host}}" 'Get-ChildItem "$HOME\.local\bin\wrkq.exe.old-*" -ErrorAction SilentlyContinue | Remove-Item -ErrorAction SilentlyContinue; exit 0'
   echo "✓ {{host}}: ~/.local/bin/wrkq.exe at $got"
 
 # Build the portable client for every target we ship to
