@@ -214,7 +214,10 @@ func TestCommitWaitCapAndDisconnect(t *testing.T) {
 	cancel()
 	for i := 0; i < 512; i++ {
 		select {
-		case <-done:
+		case err := <-done:
+			if err == nil {
+				t.Fatal("cancelled wait answered as if it had timed out")
+			}
 		case <-time.After(time.Second):
 			t.Fatal("disconnect did not cancel")
 		}
