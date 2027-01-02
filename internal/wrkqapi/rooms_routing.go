@@ -318,7 +318,7 @@ func (a *API) routeToHandle(ctx context.Context, attr attribution.Attribution, s
 }
 
 // taskScopedID returns the task selector when a scope handle's task segment is
-// a real task id. ":primary", ":minisvc", ":hrcdev" are lanes, not work.
+// a real task id. ":primary", ":minisvc", ":alphawin" are lanes, not work.
 func taskScopedID(taskID string) string {
 	taskID = strings.TrimSpace(taskID)
 	if taskID == "" {

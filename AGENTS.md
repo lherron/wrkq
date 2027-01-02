@@ -30,8 +30,8 @@ Migration dry-run and status use read-only connections and remain available.
 Never migrate under a serving daemon. Doing so corrupted the canonical store
 in T-10158.
 
-Upgrade mini first, then hrcdev and thestill because a new client refuses an old
-server. The [operations runbook](docs/wrkq-operations.md) covers daemon deployment,
+Upgrade mini first, then max3, alphawin and thestill because a new client refuses
+an old server. The [operations runbook](docs/wrkq-operations.md) covers daemon deployment,
 the [per-node upgrade steps](docs/wrkq-operations.md#upgrading-other-nodes-from-max3),
 and database configuration.
 

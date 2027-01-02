@@ -381,10 +381,10 @@ there and compare `commit` to max3's.
   first, then `cd ~/praesidium/wrkq && git pull --ff-only && just install`.
   A migration release follows the offline sequence above. Upgrade mini first
   and the other nodes after it: a new client refuses an old server.
-- **hrcdev**: same PATH export, then `git pull --ff-only && just install no-sync=1`.
-  Its clients point at mini (`HRC_WRKQ_DB=rpc://…:7171`). Seed its loopback
-  registry with the exact timestamped `@wrkq/client` version published by mini
-  for the release. A new producer publish generates a different version.
+- **alphawin** (Windows HRC node): a client-only node. From max3, run
+  `just install-windows-client`. It builds `wrkq.exe`, copies it to
+  `~/.local/bin` and checks the commit it reports. Windows Defender excludes
+  that one file path and nothing beside it.
 - **thestill** (Lance's laptop): a client-only node with no wrkqd, no HRC and
   just `~/.local/bin/wrkq` plus `~/.config/wrkq/node-token`. Don't build there.
   From max3, run `just install-thestill`. It copies max3's installed `wrkq`,
