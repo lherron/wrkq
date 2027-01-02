@@ -19,8 +19,8 @@ info:
   @echo "Stack:       Go with SQLite"
   @echo ""
   @echo "Key commands:"
-  @echo "  just build     - Build wrkq, wrkf, wrkqadm, wrkqd binaries"
-  @echo "  just install   - Publish binaries + @wrkq/client (refuses a dirty"
+  @echo "  just build     - Build wrkq, wrkf, wrkc, wrkp, wrkqadm, wrkqd"
+  @echo "  just install   - Install changed binaries and producer client (refuses a dirty"
   @echo "                   worktree; override with allow-dirty=1)"
   @echo "  just test      - Run Go tests"
   @echo "  just lint      - Run golangci-lint"
@@ -61,13 +61,8 @@ build:
   set -euo pipefail
   echo "Building wrkq, wrkf, wrkc, wrkp, wrkqadm, and wrkqd binaries..."
   rm -f bin/wrkq-rpccli bin/wrkq-legacy
-  LDFLAGS="$(scripts/ldflags.sh)"
-  go build -tags "{{go_tags}}" -ldflags "$LDFLAGS" -o bin/wrkq ./cmd/wrkq
-  go build -tags "{{go_tags}}" -ldflags "$LDFLAGS" -o bin/wrkf ./cmd/wrkf
-  go build -tags "{{go_tags}}" -ldflags "$LDFLAGS" -o bin/wrkc ./cmd/wrkc
-  go build -tags "{{go_tags}}" -ldflags "$LDFLAGS" -o bin/wrkp ./cmd/wrkp
-  go build -tags "{{go_tags}}" -ldflags "$LDFLAGS" -o bin/wrkqadm ./cmd/wrkqadm
-  go build -tags "{{go_tags}}" -ldflags "$LDFLAGS" -o bin/wrkqd ./cmd/wrkqd
+  source scripts/install-inputs.sh
+  build_commands bin/.build bin/ "{{go_tags}}" wrkq wrkf wrkc wrkp wrkqadm wrkqd
 
 # Build the portable, CGO-free, REMOTE-ONLY wrkq and wrkf clients (T-07090,
 # T-07092).
@@ -112,14 +107,18 @@ build-portable goos="" goarch="":
 install-windows-client host="alphawin":
   #!/usr/bin/env bash
   set -euo pipefail
-  just build-portable windows amd64
+  # Only wrkq ships here. Explicit build-portable still builds both clients.
   want="$(git rev-parse --short=7 HEAD)"
+  exe=dist/portable/wrkq-windows-amd64.exe
+  mkdir -p dist/portable
+  source scripts/install-inputs.sh
+  CGO_ENABLED=0 GOOS=windows GOARCH=amd64 build_commands dist/portable/.build-windows "$exe" "" wrkq
   # Defender on alphawin excludes the path wrkq.exe and nothing else, so the new
   # build is copied straight to that name, never to a staging name beside it.
   ssh "{{host}}" '$ErrorActionPreference="Stop"; Set-Location "$HOME\.local\bin";
     if (Test-Path wrkq.exe) { Move-Item wrkq.exe ("wrkq.exe.old-" + [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()) }'
   got=""
-  if scp -q dist/portable/wrkq-windows-amd64.exe "{{host}}:.local/bin/wrkq.exe"; then
+  if scp -q "$exe" "{{host}}:.local/bin/wrkq.exe"; then
     got="$(ssh "{{host}}" '(& "$HOME\.local\bin\wrkq.exe" version --json | ConvertFrom-Json).commit' 2>/dev/null | tr -d '\r' | tail -1)" || true
   fi
   if [ "${got:0:7}" != "$want" ]; then
@@ -185,7 +184,7 @@ test-coverage:
 # Install CLI binaries to ~/.local/bin and, on producer nodes, publish @wrkq/client.
 #
 #   just install                  # clean worktree required
-#   just install no-sync=1        # skip syncing downstream repos on a producer node
+#   just install no-sync=1        # accepted for compatibility; sync is explicit
 #   just install allow-dirty=1    # install over uncommitted tracked changes
 #
 # Options are parsed here rather than declared as recipe parameters because just
@@ -197,14 +196,13 @@ install *flags:
   #!/usr/bin/env bash
   set -euo pipefail
   allow_dirty=""
-  no_sync=""
   install_armed=""
   dirty=""
   for flag in {{flags}} ""; do
     [ -n "$flag" ] || continue
     case "$flag" in
       allow-dirty=*) allow_dirty="${flag#allow-dirty=}" ;;
-      no-sync=*)     no_sync="${flag#no-sync=}" ;;
+      no-sync=*)     : ;; # Legacy spelling. Sync is now explicit.
       *)
         echo "install: unknown option '$flag'" >&2
         echo "         want: just install [no-sync=1] [allow-dirty=1]" >&2
@@ -214,7 +212,7 @@ install *flags:
   done
   # DIRTY-TREE GUARD (T-07631). `just install` publishes whatever is on disk:
   # binaries to ~/.local/bin, and on a producer node @wrkq/client to the local
-  # registry every downstream repo then syncs from. Several implementation seats
+  # registry downstream repos can sync from. Several implementation seats
   # share this worktree, so an uncommitted tracked edit that rides along is often
   # a *different* seat's half-finished fix — and once published, nothing records
   # what actually shipped. Refuse before `just build`, so a refused install
@@ -246,54 +244,53 @@ install *flags:
       echo ""
     fi
   fi
-  just build
-  echo "Installing to ~/.local/bin/..."
-  mkdir -p ~/.local/bin
-  # Remove old binaries first to avoid crashes when overwriting running binaries
-  # Replace wrkqd by remove-then-copy. Overwriting in place kills handoff with OS_REASON_CODESIGNING.
-  rm -f ~/.local/bin/wrkq ~/.local/bin/wrkf ~/.local/bin/wrkc ~/.local/bin/wrkp ~/.local/bin/wrkqadm ~/.local/bin/wrkqd ~/.local/bin/wrkq-rpccli
-  cp bin/wrkq ~/.local/bin/wrkq
-  cp bin/wrkf ~/.local/bin/wrkf
-  cp bin/wrkc ~/.local/bin/wrkc
-  cp bin/wrkp ~/.local/bin/wrkp
-  cp bin/wrkqadm ~/.local/bin/wrkqadm
-  cp bin/wrkqd ~/.local/bin/wrkqd
-  chmod +x ~/.local/bin/wrkq
-  chmod +x ~/.local/bin/wrkf
-  chmod +x ~/.local/bin/wrkc
-  chmod +x ~/.local/bin/wrkp
-  chmod +x ~/.local/bin/wrkqadm
-  chmod +x ~/.local/bin/wrkqd
-  if [ -n "$dirty" ]; then
-    echo "Skipping wrkq client staging for the dirty build"
+  source scripts/install-inputs.sh
+  state="$HOME/.local/share/wrkq"
+  dest="$HOME/.local/bin"
+  mkdir -p "$dest" "$state"
+  bins=(wrkq wrkf wrkc wrkp wrkqadm wrkqd)
+  installed=()
+  for name in "${bins[@]}"; do installed+=("$dest/$name"); done
+  receipt="$state/native-install"
+  key="$(native_inputs | git hash-object --stdin)" || key=""
+  staged=""
+  if [ -n "$key" ] && [ -f "$receipt" ]; then
+    staged="$(sed -n '2p' "$receipt")"
+  fi
+  if [ -n "$staged" ] && outputs="$(installed_outputs "${installed[@]}" "$staged")" &&
+     [ "$(<"$receipt")" = "$(printf '%s\n' "$key" "$staged" "$outputs")" ]; then
+    echo "[install] native binaries and staged client unchanged"
   else
-    bash scripts/stage-wrkq-client.sh
+    just build
+    rm -f "$receipt" "$dest/wrkq-rpccli"
+    for name in "${bins[@]}"; do
+      # Replace the inode. In-place writes break running signed executables.
+      cp "bin/$name" "$dest/.$name.$$"
+      chmod +x "$dest/.$name.$$"
+      mv -f "$dest/.$name.$$" "$dest/$name"
+    done
+    if [ -z "$dirty" ]; then
+      staged="$(bash scripts/stage-wrkq-client.sh)"
+    else
+      echo "Skipping wrkq client staging for the dirty build"
+    fi
+    # Keep TCC grants across rebuilds. A failed signing attempt must be retried.
+    if bash scripts/codesign-local.sh "$dest/wrkqd" com.praesidium.wrkqd &&
+       [ -n "$key" ] && outputs="$(installed_outputs "${installed[@]}" "$staged")"; then
+      record_install "$receipt" "$key" "$staged" "$outputs"
+    fi
+    echo "[install] installed ${bins[*]} in $dest"
   fi
-  # launchd runs wrkqd from this fixed path; a stable signature keeps its TCC
-  # grants across rebuilds (T-12226). A signing failure is reported but does not
-  # stop the install: the ad-hoc binary still runs.
-  bash scripts/codesign-local.sh ~/.local/bin/wrkqd com.praesidium.wrkqd || true
-  # The just shim hands every `just` to `wrkp just`, which posts run.settled
-  # for justfiles that opt in (`wrkp info`) and otherwise execs the real
-  # just (T-08917). ~/.local/bin must precede the real just on PATH.
-  rm -f ~/.local/bin/just
-  cp tools/just/just ~/.local/bin/just
-  chmod +x ~/.local/bin/just
-  echo "✓ Installed to ~/.local/bin/wrkq"
-  echo "✓ Installed to ~/.local/bin/wrkf"
-  echo "✓ Installed to ~/.local/bin/wrkc"
-  echo "✓ Installed to ~/.local/bin/wrkp"
-  echo "✓ Installed to ~/.local/bin/wrkqadm"
-  echo "✓ Installed to ~/.local/bin/wrkqd"
-  echo "✓ Installed just shim to ~/.local/bin/just (real just: $(WRKP_JUST_BIN= ~/.local/bin/just --version 2>&1 | head -1))"
-  echo ""
-  if [[ ":$PATH:" != *":$HOME/.local/bin:"* ]]; then
-    echo "⚠️  Add ~/.local/bin to your PATH:"
-    echo "   export PATH=\"\$HOME/.local/bin:\$PATH\""
-    echo ""
+  # The shim is independent of the Go build.
+  if [ ! -x "$dest/just" ] || ! cmp -s tools/just/just "$dest/just"; then
+    cp tools/just/just "$dest/.just.$$"
+    chmod +x "$dest/.just.$$"
+    mv -f "$dest/.just.$$" "$dest/just"
   fi
-  echo "✓ Run 'wrkq version', 'wrkf --help', 'wrkc info', 'wrkp info', 'wrkqadm version', and 'wrkqd --help' to verify"
-  echo ""
+  if [[ ":$PATH:" != *":$dest:"* ]]; then
+    echo "Add $dest to your PATH"
+  fi
+  # Even a no-op install must detect a previously interrupted activation.
   # A rebuilt wrkqd carries a fresh adhoc cdhash, so a launchd job still running
   # the previous image is armed to die on its next respawn (keepalive, crash,
   # reboot, anyone's restart) with OS_REASON_CODESIGNING. Say so at install time:
@@ -379,11 +376,17 @@ install *flags:
   fi
   node_role="$(bash scripts/resolve-node-role.sh)"
   if [ "$node_role" = "producer" ]; then
-    just client-publish-dev
-    if [ -z "$no_sync" ]; then
-      just sync-downstream
+    receipt="$state/client-publish"
+    key="$(client_inputs | git hash-object --stdin)" || key=""
+    if [ -n "$key" ] && [ -f "$receipt" ] && [ "$(<"$receipt")" = "$key" ]; then
+      echo "[install] @wrkq/client inputs unchanged"
     else
-      echo "[install] skipping downstream sync (no-sync=1)"
+      rm -f "$receipt"
+      just client-publish-dev
+      if [ -n "$key" ]; then
+        record_install "$receipt" "$key"
+      fi
+      echo "[install] run just sync-downstream when consumers need the new client"
     fi
   else
     echo "[install] consumer node role; skipping client publish and downstream sync"
@@ -476,13 +479,8 @@ install-system:
   #!/usr/bin/env bash
   set -euo pipefail
   echo "Building wrkq binaries..."
-  LDFLAGS="$(scripts/ldflags.sh)"
-  go build -tags "{{go_tags}}" -ldflags "$LDFLAGS" -o bin/wrkq ./cmd/wrkq
-  go build -tags "{{go_tags}}" -ldflags "$LDFLAGS" -o bin/wrkf ./cmd/wrkf
-  go build -tags "{{go_tags}}" -ldflags "$LDFLAGS" -o bin/wrkc ./cmd/wrkc
-  go build -tags "{{go_tags}}" -ldflags "$LDFLAGS" -o bin/wrkp ./cmd/wrkp
-  go build -tags "{{go_tags}}" -ldflags "$LDFLAGS" -o bin/wrkqadm ./cmd/wrkqadm
-  go build -tags "{{go_tags}}" -ldflags "$LDFLAGS" -o bin/wrkqd ./cmd/wrkqd
+  source scripts/install-inputs.sh
+  build_commands bin/.build-system bin/ "{{go_tags}}" wrkq wrkf wrkp wrkqadm wrkqd
   echo "Installing to /usr/local/bin/wrkq (requires sudo)..."
   # Remove old binary first to avoid crashes when overwriting running binaries
   sudo rm -f /usr/local/bin/wrkq

@@ -258,9 +258,6 @@ async function main(): Promise<void> {
   const options = parseArgs(process.argv.slice(2))
   const publishTag = options.tag ?? 'latest'
 
-  const ping = run('npm', ['ping', '--registry', REGISTRY])
-  if (ping.status !== 0) throw new Error(`Verdaccio is not reachable at ${REGISTRY}: ${ping.out}`)
-
   const manifest = (await Bun.file(join(ROOT, 'package.json')).json()) as Manifest
   if (!manifest.version) throw new Error('packages/client/package.json must include version')
   const publishVersion = resolvePublishVersion(manifest.version, options)

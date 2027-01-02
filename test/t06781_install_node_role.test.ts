@@ -13,7 +13,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 
 // The install body runs for real, but hermetically: cwd is a scratch dir holding
-// only scripts/resolve-node-role.sh, HOME is a scratch home, and every command
+// the install helpers, HOME is a scratch home, and every command
 // that could reach the host (just, cp, git, uname, launchctl, codesign, go, bun,
 // wrkq, wrkqadm) is a PATH stub. uname reports a non-Darwin host, so the launchd
 // restart section (covered by t08927/t10825) is skipped; reaching launchctl or
@@ -52,6 +52,9 @@ function createFixture(options: FixtureOptions = {}): Fixture {
   mkdirSync(stubs, { recursive: true });
   mkdirSync(join(cwd, "scripts"), { recursive: true });
   copyFileSync(resolverPath, join(cwd, "scripts", "resolve-node-role.sh"));
+  for (const name of ["install-inputs.sh", "codesign-local.sh"]) {
+    copyFileSync(join(repoRoot, "scripts", name), join(cwd, "scripts", name));
+  }
   writeFileSync(callsPath, "");
   writeFileSync(registryPath, registryBaseline);
 
@@ -85,6 +88,8 @@ mkdir -p "$(dirname "$destination")"
   );
   writeExecutable(join(stubs, "hostname"), `#!/usr/bin/env bash\nprintf '%s\\n' '${options.hostIdentity ?? "fixture-host"}'\n`);
   writeExecutable(join(stubs, "uname"), `#!/usr/bin/env bash\nprintf '%s\\n' '${options.hostIdentity ?? "fixture-host"}'\n`);
+  // Staging reads the daemon revision and host tuple. No real binaries here.
+  writeExecutable(join(cwd, "scripts", "stage-wrkq-client.sh"), "#!/bin/sh\nexit 0\n");
   // Not a work tree: the dirty-tree guard is out of scope here.
   writeExecutable(join(stubs, "git"), "#!/usr/bin/env bash\nexit 128\n");
   for (const hostCommand of ["launchctl", "codesign", "go", "bun", "wrkq", "wrkqadm"]) {
@@ -203,12 +208,12 @@ describe("T-06781 install node-role gate", () => {
     }
   });
 
-  test("producer env and persistent file roles publish while retaining no-sync semantics", () => {
+  test("producer roles publish without pulling other checkouts, including legacy no-sync", () => {
     const fileFixture = createFixture({ defaultRole: "producer" });
     try {
       const install = runInstall(fileFixture);
       expect(install.status, install.output).toBe(0);
-      expect(install.calls).toEqual(["build", "client-publish-dev", "sync-downstream"]);
+      expect(install.calls).toEqual(["build", "client-publish-dev"]);
       expect(install.registry).not.toBe(registryBaseline);
 
       const resolution = resolveRole(fileFixture);
@@ -223,7 +228,7 @@ describe("T-06781 install node-role gate", () => {
       const install = runInstall(envFixture, "no-sync=1");
       expect(install.status, install.output).toBe(0);
       expect(install.calls).toEqual(["build", "client-publish-dev"]);
-      expect(install.output).toContain("[install] skipping downstream sync (no-sync=1)");
+      expect(install.output).toContain("just sync-downstream");
 
       const resolution = resolveRole(envFixture);
       expect(resolution.status, resolution.output).toBe(0);

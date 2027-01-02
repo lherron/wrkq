@@ -46,8 +46,8 @@ Requires the Go toolchain named in `go.mod` (currently Go 1.25) and
 ```bash
 git clone https://github.com/lherron/wrkq.git
 cd wrkq
-just build      # binaries in ./bin
-just install    # install to ~/.local/bin
+just install    # build as needed and install to ~/.local/bin
+# For repo-local binaries only, use just build.
 ```
 
 ### Agent startup hook

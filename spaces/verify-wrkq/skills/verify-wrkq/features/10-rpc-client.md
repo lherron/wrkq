@@ -62,7 +62,7 @@ stdio server and exposes `client.wrkq.*` and `client.wrkf.*`. Every CLI also rid
   `client.wrkq.task.createLinked`, `client.wrkq.workstream.linkTask|taskSummary`, and `client.wrkq.comment.update`).
   Over HTTP `/v1/rpc`, `rpc.shutdown` and `rpc.exit` are refused `-32602 WRKQ_VALIDATION` ("only available over stdio")
   without shutting down the shared server (2785a49; feature 1; driven 2026-12-21, T-17074).
-- **Publishing.** A main-checkout `just install` on a producer node with a clean tracked tree (source read: `justfile`) publishes a timestamped `@wrkq/client` to the node's
+- **Publishing.** A main-checkout `just install` on a producer node with a clean tracked tree (source read: `justfile`) publishes changed `@wrkq/client` inputs as a timestamped release to the node's
   Verdaccio (`npm view @wrkq/client dist-tags`). Consumers pin it. Only the **Go** client (every Go CLI over `rpc://`)
   refuses a server whose protocol hash differs (`pkg/client/transport.go#validateInitializeResult`): a staged 44ccf3b
   `wrkq` against 161d208 fails `incompatible with wrkqd (rpc protocol mismatch)`, naming both hashes, exit 1 (2026-12-07,

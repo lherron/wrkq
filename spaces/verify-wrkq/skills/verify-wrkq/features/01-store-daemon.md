@@ -54,7 +54,7 @@ the store's lifecycle: `init`, `migrate`, `doctor`, `db`, `state`, `attach`. Cod
   with a token serves `$WRKQD_CLIENTS_DIR` (default `~/.local/share/wrkq/clients`)`/<daemon revision>/wrkq-<os>-<arch>`
   for **any** staged platform: 200 `application/octet-stream` with `X-Wrkq-Revision: <40-hex>`. A selector outside
   `^[a-z0-9]+$` (`Darwin`), a missing one, or an unstaged platform (`plan9`) is 404 `{"code":"client_unavailable"}`;
-  no token 401, POST 405. `just install` stages darwin/arm64 and linux/amd64 per revision (newest 5 kept). The route's
+  no token 401, POST 405. `just install` stages the host client per build revision (newest 5 kept). The route's
   request-log lines carry `node` (the token's node id). Driven 2026-11-30, T-14888: both platforms, bytes equal to the
   staged file. Feature 10 drives the client side (`wrkq self-update`).
 - **Health.** `wrkq server health --addr H:P` reads `/v1/health` with the caller's token. A node-token daemon

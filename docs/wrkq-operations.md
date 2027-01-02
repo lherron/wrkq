@@ -371,6 +371,20 @@ differs from the repo copy and prints the diff (T-08044); never pass
 from the per-node bearer token presented to `wrkqd` — a claiming caller
 cannot supply or spoof which node it's claiming from.
 
+### Repeated installs
+
+A clean `just install` reuses the installed Go binaries and staged host client
+when their inputs and files match. A documentation-only commit can therefore
+leave the reported build revision unchanged. Embedded guides and migrations
+are build inputs. The launchd safety checks still run. Remove
+`~/.local/share/wrkq/native-install` to force a fresh copy from the checkout.
+
+On a producer, changed client inputs trigger a timestamped publication.
+Unchanged installs use the last successful local publication record without
+contacting the registry. If the registry was reset, run `just client-publish-dev`.
+Run `just sync-downstream` separately when the four consumer checkouts need to
+pull the release. The legacy `no-sync=1` argument is accepted.
+
 ### Upgrading other nodes from max3
 
 All nodes are reachable by `ssh <host>`. Check first with `wrkq version --json`

@@ -21,7 +21,8 @@ to choose a validation tier. For offline or sandboxed validation, use
 Commit before `just install`. Untracked files and the install-rewritten
 `packages/client/bun.lock` do not trip its dirty-tree check. Seed each fleet
 consumer's loopback registry with the exact immutable `@wrkq/client` version
-already published by the producer. Each producer install generates a new version.
+already published by the producer. A producer install publishes only when the client inputs
+change. Run `just sync-downstream` explicitly when consumer checkouts need it.
 
 On the canonical daemon node, install and restart together. For migrations, take
 a file-level database backup, boot out the launchd job, and wait until both the

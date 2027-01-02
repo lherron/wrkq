@@ -1,4 +1,6 @@
 [commands]
 prep = "if [ -f .git ]; then G=$(git rev-parse --absolute-git-dir) && rm .git && ln -s \"$G\" .git; fi && mkdir -p .git/hooks && printf '#!/bin/sh\njust verify\n' > .git/hooks/pre-push && chmod +x .git/hooks/pre-push"
-install = "go build ./..."
+# Batch worktrees already have vendored Go dependencies. Provision only the
+# local output directory. The requested build or test compiles its own inputs.
+install = "mkdir -p bin"
 test = "go test ./..."
